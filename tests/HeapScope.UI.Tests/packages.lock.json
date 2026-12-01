@@ -626,20 +626,20 @@
           "Avalonia.Desktop": "[12.2.0, )",
           "Avalonia.Fonts.Inter": "[12.2.0, )",
           "Avalonia.Headless": "[12.2.0, )",
-          "Avalonia.Themes.Fluent": "[12.1.6, )",
+          "Avalonia.Themes.Fluent": "[12.2.0, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "HeapScope.Application": "[4.9.0, )",
-          "HeapScope.Contracts": "[4.9.0, )",
-          "HeapScope.UI.ViewModels": "[4.9.0, )",
+          "HeapScope.Application": "[4.12.0, )",
+          "HeapScope.Contracts": "[4.12.0, )",
+          "HeapScope.UI.ViewModels": "[4.12.0, )",
           "Microsoft.Extensions.Hosting": "[10.0.15, )"
         }
       },
       "heapscope.application": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Capture": "[4.9.0, )",
-          "HeapScope.Contracts": "[4.9.0, )",
-          "HeapScope.Core": "[4.9.0, )",
+          "HeapScope.Capture": "[4.12.0, )",
+          "HeapScope.Contracts": "[4.12.0, )",
+          "HeapScope.Core": "[4.12.0, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[10.0.15, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
           "Microsoft.Extensions.Options": "[10.0.15, )",
@@ -649,8 +649,8 @@
       "heapscope.capture": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Core": "[4.9.0, )",
-          "HeapScope.ThirdParty.GcDump": "[4.9.0, )",
+          "HeapScope.Core": "[4.12.0, )",
+          "HeapScope.ThirdParty.GcDump": "[4.12.0, )",
           "Microsoft.Diagnostics.NETCore.Client": "[0.2.750501, )",
           "Microsoft.Diagnostics.Tracing.TraceEvent": "[4.0.2, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )"
@@ -673,8 +673,8 @@
         "type": "Project",
         "dependencies": {
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "HeapScope.Application": "[4.9.0, )",
-          "HeapScope.Contracts": "[4.9.0, )"
+          "HeapScope.Application": "[4.12.0, )",
+          "HeapScope.Contracts": "[4.12.0, )"
         }
       },
       "Avalonia": {
@@ -722,11 +722,11 @@
       },
       "Avalonia.Themes.Fluent": {
         "type": "CentralTransitive",
-        "requested": "[12.1.6, )",
-        "resolved": "12.1.6",
-        "contentHash": "CafSFU8q6I2ij7VRWy3D5qw3ObrDEOXRqIvFqVuEh7vqk1EC9ob94KYRmbHLZRsyj3Ob2xsF/tgcF5YF2uiKzQ==",
+        "requested": "[12.2.0, )",
+        "resolved": "12.2.0",
+        "contentHash": "YjQJdDq3oodw21stIFyk55yqacDBe6Tw0nfgZgFHklegHW01T5iPjLN8t4W9nLDZ6ezMCH4fHdvavxYmCzMQ3w==",
         "dependencies": {
-          "Avalonia": "12.1.6"
+          "Avalonia": "12.2.0"
         }
       },
       "CommunityToolkit.Mvvm": {
