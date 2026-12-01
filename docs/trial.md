@@ -52,7 +52,7 @@ What we most want to hear:
 
 ## Known not to work yet
 
-- **macOS** is built but untested: the packages have never been run, and they are not signed or notarized.
+- **macOS** is built and checked on Linux and still needs validation on a Mac: the packages have not been run on a Mac yet, and they are not signed or notarized.
 - **Nothing is signed.** Windows SmartScreen may warn before the first start, and the download may need unblocking (INSTALL.md
   says how). Check a download against the release's `SHA256SUMS` or its attestation instead.
 - **x64 only on Windows and Linux.** There are no Arm64 builds for them.

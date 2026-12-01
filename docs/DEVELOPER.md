@@ -762,7 +762,7 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   attest: the nine files the release holds are named one by one (a missing or an extra file stops it), `SHA256SUMS` is made of
   them, and each of the ten gets a build provenance attestation (`gh attestation verify <file> --repo klundt-org/HeapScope`
   checks one; attestations need a public repository or GitHub Enterprise). Publish, in a job that builds nothing: the files
-  are attached without replacing any (an upload of a name already there fails), the note that the macOS packages are untested
+  are attached without replacing any (an upload of a name already there fails), the note that the macOS packages await validation on a Mac
   goes at the top of the notes, and the draft is published. A failure before Publish leaves a draft, visible to maintainers
   only: rerun the failed jobs, or delete the draft and run again. To try it without a release:
   `gh workflow run release.yml --ref <branch or tag> -f tag=<a name for its files>` (it builds the ref the run is on) builds and runs everything and creates, attests and

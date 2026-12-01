@@ -1,18 +1,18 @@
 # Installing HeapScope
 
-HeapScope ships on [GitHub Releases](https://github.com/klundt-org/HeapScope/releases) for Windows and Linux (x64), plus untested macOS packages. Each
+HeapScope ships on [GitHub Releases](https://github.com/klundt-org/HeapScope/releases) for Windows and Linux (x64), plus macOS packages, built and checked on Linux and awaiting validation on a Mac. Each
 release has:
 
 | File | What it is |
 |---|---|
 | `HeapScope-vX.Y.Z-win-x64.zip` | The app (`HeapScope.exe`) and the CLI (`heapscope-cli.exe`) for Windows. No .NET install needed. |
 | `HeapScope-vX.Y.Z-linux-x64.tar.gz` | The app (`HeapScope`) and the CLI (`heapscope-cli`) for Linux. No .NET install needed. |
-| `HeapScope-vX.Y.Z-osx-arm64.tar.gz`, `HeapScope-vX.Y.Z-osx-x64.tar.gz` | The app and the CLI for macOS (Apple silicon, Intel). **Untested: built on Linux, not on a Mac.** See [macOS](#macos-untested). |
+| `HeapScope-vX.Y.Z-osx-arm64.tar.gz`, `HeapScope-vX.Y.Z-osx-x64.tar.gz` | The app and the CLI for macOS (Apple silicon, Intel). **Built and checked on Linux, awaiting validation on a Mac.** See [macOS](#macos-awaiting-validation-on-a-mac). |
 | `HeapScope.Cli.X.Y.Z.nupkg` | The CLI alone as a `dotnet tool`, for systems with the .NET 10 SDK. |
 | `HeapScope-vX.Y.Z-sbom-*.cdx.json` | Software bills of materials (CycloneDX) of the app, the CLI, the worker and the tutorial's sample. |
 | `SHA256SUMS` | The SHA-256 checksum of every file above. |
 
-Capturing a snapshot of a running process works on Windows and Linux. On macOS it is built but untested; HeapScope also
+Capturing a snapshot of a running process works on Windows and Linux. On macOS it is built and checked on Linux and awaits validation on a Mac; HeapScope also
 opens dumps taken with `dotnet-dump` (see [Your first snapshot](#your-first-snapshot)).
 
 ## Check the download
@@ -61,17 +61,17 @@ HeapScope's files are not signed. Check them against the release's checksums and
 4. Run `heapscope` for the app, `heapscope-cli --help` for the CLI. If they are not found, log out and in again: Ubuntu adds
    `~/.local/bin` to your `PATH` when you log in, once the folder exists; elsewhere add it in your shell's profile.
 
-## macOS (untested)
+## macOS (awaiting validation on a Mac)
 
-**These packages are built on Linux, not on a Mac, and have not been run.** They are not signed or notarized, so macOS may
-refuse to open them. The steps below are what should work; nobody has confirmed them yet.
+**These packages are built and checked on Linux, and have not been run on a Mac yet.** They are not signed or notarized, so macOS may
+refuse to open them. The steps below are what should work; they still need validation on a Mac.
 
 1. Download `HeapScope-vX.Y.Z-osx-arm64.tar.gz` (Apple silicon) or `HeapScope-vX.Y.Z-osx-x64.tar.gz` (Intel).
 2. Extract it in Terminal: `tar -xzf HeapScope-vX.Y.Z-osx-arm64.tar.gz`. Keep the folder whole: the `worker` folder in it
    does the analysis.
 3. Run `./HeapScope` from that folder, or `./heapscope-cli` for the CLI.
 
-Capturing is built for macOS since 4.2.0, and untested too. HeapScope captures the processes that run as your user. macOS may
+Capturing is built for macOS since 4.2.0, and awaits validation on a Mac too. HeapScope captures the processes that run as your user. macOS may
 refuse a full dump of an application that is not signed to allow it; a gcdump does not need that. If capturing fails, take
 a dump with `dotnet-dump` and open the file in the app or the CLI (see [Your first snapshot](#your-first-snapshot)).
 
@@ -91,7 +91,7 @@ folders: read it, then put it in the issue. When something failed it also prints
 your processes and folders, so paste only the lines about the failure into the issue (SUPPORT.md says how).
 
 To build on your Mac instead, with the .NET 10 SDK, run `bash build/publish.sh osx-arm64 <folder>` (or `osx-x64`) in a clone
-of the repository. That build is untested too.
+of the repository. That build awaits validation on a Mac too.
 
 ## The CLI as a dotnet tool
 
@@ -108,7 +108,7 @@ dotnet tool install --global HeapScope.Cli
 
 Its page, https://www.nuget.org/packages/HeapScope.Cli, links back to this repository. To update: `dotnet tool update
 --global HeapScope.Cli`. To remove it: `dotnet tool uninstall --global HeapScope.Cli`. The tool works like the CLI in
-the archives (capture on Windows and Linux, and untested on macOS).
+the archives (capture on Windows and Linux, and on macOS awaiting validation on a Mac).
 
 Or install it from the release's file, without nuget.org:
 
@@ -158,7 +158,7 @@ To update, put the new version's file in that folder and run `dotnet tool update
   another (`kernel.yama.ptrace_scope` of 2 or 3, or a container without `SYS_PTRACE`); HeapScope then says what to
   change, and changes nothing itself. A process that keeps its diagnostics socket in another temp folder (its `TMPDIR`)
   is found when HeapScope runs with the same `TMPDIR`.
-- macOS (untested): in the app or with `heapscope-cli`, for the processes that run as your user. If that fails, take the dump
+- macOS (awaiting validation on a Mac): in the app or with `heapscope-cli`, for the processes that run as your user. If that fails, take the dump
   with `dotnet-dump collect --process-id <pid> --type Full` (`dotnet tool install --global dotnet-dump` installs it) and open
   the file.
 
