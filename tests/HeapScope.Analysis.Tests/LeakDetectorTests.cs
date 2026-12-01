@@ -43,7 +43,7 @@ public sealed class LeakDetectorTests
     {
         var detectors = InspectionCatalog.All.Where(i => i.Kind == InspectionKind.Leak).Select(i => i.Name).ToList();
 
-        detectors.ShouldBe(["growing-static-collections", "event-handler-leaks", "timer-leaks", "disposed-but-referenced", "httpclient-instances", "undisposed-service-scopes", "pending-async-methods", "finalizer-backlog", "type-growth"]);
+        detectors.ShouldBe(["growing-static-collections", "event-handler-leaks", "timer-leaks", "disposed-but-referenced", "httpclient-instances", "undisposed-service-scopes", "pending-async-methods", "finalizer-backlog", "type-growth", "wpf-binding-leaks", "wpf-collection-binding-leaks", "wpf-value-changed-handlers"]);
         InspectionCatalog.All.Where(i => i.UsesBaseline).Select(i => i.Name).ShouldBe(["growing-static-collections", "type-growth"]);
         InspectionCatalog.All.Where(i => i.UsesReferrers).Select(i => i.Name).ShouldBe(["event-handler-leaks"]);
         InspectionCatalog.All.Where(i => i.Kind == InspectionKind.Leak).ShouldAllBe(i => i.Parameters.Length > 0);
@@ -636,7 +636,7 @@ public sealed class LeakDetectorTests
         // The host walks them once per snapshot and keeps them; a detector never walks them itself.
         var (graph, reader) = Clients(owning: 3, sharing: 0);
         var users = InspectionCatalog.All.Where(i => i.UsesReachable).Select(i => i.Name).ToList();
-        users.ShouldBe(["event-handler-leaks", "timer-leaks", "disposed-but-referenced", "httpclient-instances", "undisposed-service-scopes", "pending-async-methods", "type-growth"], ignoreOrder: true);
+        users.ShouldBe(["event-handler-leaks", "timer-leaks", "disposed-but-referenced", "httpclient-instances", "undisposed-service-scopes", "pending-async-methods", "type-growth", "wpf-binding-leaks", "wpf-collection-binding-leaks", "wpf-value-changed-handlers"], ignoreOrder: true);
         var detector = InspectionCatalog.Find("httpclient-instances")!;
         Should.Throw<InvalidOperationException>(() => detector.Run(new InspectionContext(graph, s_info, reader, null, Ct)));
     }
@@ -722,7 +722,7 @@ public sealed class LeakDetectorTests
         }
 
         new InspectionCounts(3, 1).ToString().ShouldBe("scanned 3, left out 1");
-        InspectionCatalog.All.Count.ShouldBe(17);
+        InspectionCatalog.All.Count.ShouldBe(20);
     }
 
     [Fact]

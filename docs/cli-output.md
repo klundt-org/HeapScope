@@ -39,7 +39,7 @@ the LeakyConsole fixture's dump and compares its members with this table; a chan
 | `instances` | `Format`, `TypeName`, `Module`, `MatchedTypes`, `TotalObjects`, `TotalBytes`, `MatchingObjects`, `ValuesAvailable`, `Dominators`, `Rows` |
 | `object` | `Format`, `Address`, `TypeName`, `Bytes`, `HeapKind`, `IsRooted`, `ReferenceCount`, `Text`, `FieldsUnavailable`, `Fields`, `References`, `Retained` |
 | `inspect` (every inspection) | `Format`, `Inspections` |
-| `inspect <name>` | `Format`, `Name`, `Kind`, `Title`, `Cause`, `Fix`, `Baseline`, `Count`, `Bytes`, `WastedBytes`, `Note`, `Rows` |
+| `inspect <name>` | `Format`, `Name`, `Kind`, `Title`, `Cause`, `Fix`, `Baseline`, `Count`, `Bytes`, `WastedBytes`, `Note`, `NotApplicable`, `Rows` |
 | `paths --type` | `Format`, `Paths`, `MatchedTypes`, `Objects`, `Unreachable`, `UnreachableBytes`, `OtherPaths`, `OtherObjects`, `OtherBytes`, `CompleteGraph`, `TreeSeconds`, `UnreachableNote` |
 | `paths --address` | `Format`, `Nodes`, `RootNodeIds`, `KeyPaths`, `Reachable`, `StoppedEarly`, `Visited`, `FieldsNote`, `CompleteGraph`, `Index`, `Truncated`, `UnreachableNote` |
 | `referrers --type` | `Format`, `TypeName`, `Module`, `MatchedTypes`, `TargetObjects`, `ReferenceCount`, `ReferrerTypes`, `CompleteGraph`, `Index`, `Rows` |

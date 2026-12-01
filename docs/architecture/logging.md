@@ -376,6 +376,16 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   ("references written to a temporary file and mapped (N MB, count, its path or folder)", or "in memory: ..." with why: the
   free space short, or the file not created, written or mapped). A load that falls back says so when it happens, as a warning
   ("References of {dump} kept in memory ...", with the next step), so a load that fails afterwards still has its cause.
+- Applies (sprint 4.12): the inspection list logs each inspection that does not apply to the snapshot with why ("Inspection {name}
+  does not apply to snapshot {id}: {reason}"), as it logs an unavailable one, and a run of one logs the same with the rule's version.
+  The reason says how many types were checked and how many had no module name. The WPF detectors' basis gives each holder type
+  (present or absent, its objects and the unreachable ones left out), the holders read, unreadable and released (a null source,
+  view or element: let go, not unread), those whose objects the app still reaches (live, left out), the collections left out as
+  notifying or binding lists and those whose interfaces could not be read (by type), the handlers on a static method or cached lambda,
+  the targets unread or not in the snapshot (a tracker with some is "read in part", said in handlers in the note; one with all
+  unread is unread), the descriptor tables avoided (none found: every tracker unread, so the run is refused with the layout message)
+  and the records whose table could not be read (unread), the handler lists cut at the cap; then the first 50 kept types with their counts and what fell
+  under the threshold. "Scanned" and "left out" count holders. Their parameters name the threshold, the holder type and the rule.
 - Right answers (sprint 4.6): an inspection that could not read some of what it checks logs "could not read N of M {what}" with its rule,
   version and basis (which names what it probed), and says it in the answer's note; one that read none is refused with the same line before
   it. The growing static collections detector's basis names the collections in static storage no field names, by type, and the counts it

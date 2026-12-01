@@ -393,6 +393,11 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   reverse index. Application: `RunInspectionAsync(..., baseline)`. UI.ViewModels: the Inspections tab's detector group
   and `BaselineChoice`. Cli: `inspect --baseline`. Fixtures: `DetectorLeaks.cs` (`TimerLeak`, `DisposedReferencedLeak`,
   `CleanWorkload`), LeakyApi's `Leaks:Detected` and `Clean:Enabled`, LeakyConsole's `--detected`.
+  The WPF leak detectors [4.12]: `WpfLeakDetector` (their base: "applies" when a type of the snapshot is from WindowsBase.dll or is
+  named as one of WPF's own, such as its dispatcher, for a snapshot without module names; the rows by type), `WpfBindingLeaksDetector`, `WpfCollectionBindingLeaksDetector`, `WpfValueChangedHandlersDetector`, the holders' field names in
+  `RuntimeLayouts.Wpf`; "applies" is `IInspection.NotApplicable` and `InspectionResult.DoesNotApply`, listed and answered by
+  `InspectionHandler` and `InspectionRunner`, shown by `InspectionTileViewModel.Reason` and by `inspect`; what only the holders keep,
+  by `Reachability.ComputeAvoiding`; an inspection row of one that does not apply is refused with why (`ObjectSetResolver`).
 - **Allocation traces [2.5, ADR-028].** Capture: `TraceProfile.Allocations` (GC events at verbose with loader and JIT
   events; the rundown on stop). Core: `Allocations/AllocationTrace` (frames, a deduplicated stack tree, types, and per
   sample its time, innermost stack node, type and bytes; `NoStackFrame`, unnamed frames labeled
@@ -419,7 +424,8 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   on `ProcessesViewModel`. UI: `Views/Pages/AllocationsPage` and `Controls/AllocationTimeline` (drag selects the
   interval). Cli: `trace --profile allocations` and `AllocationsCommand` (`allocations`). Benchmarks: `allocations`.
 - **Fixtures.** The leak fixtures and known answers (ADR-013), `WasteFixtures` (LeakyConsole `--waste`) and `Waste.json`
-  [1.6].
+  [1.6]. `LeakyWpf` (a WPF app in code only, Windows targeting, run on Windows only: `--leak`, `--count`, `--clean`, `--live`) and `Wpf.json`,
+  checked by `WpfDetectorTests` [4.12].
 - **build/.** The worker deployment targets [0.1]; since 3.6 the scripts CI and the local gate share: `gate.sh` (the
   full gate, bash, replacing 1.9's `gate.ps1`), `test.sh` (a test tier: `fast` or `integration`, projects found rather
   than listed, TRX results), `fixture-dump.sh` (start LeakyConsole, dump it), `publish.sh` (self-contained builds, 2.3.6),

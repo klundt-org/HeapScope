@@ -82,6 +82,11 @@ Rules:
   the `FinalizerRegistrations` fact. The UI shows the listed reason; the CLI shows it for generations and otherwise relays
   the worker's refusal, which carries the same text. An id the worker did not list counts as unavailable. What differs by kind (whether a snapshot holds garbage, what an unreached object means, whether objects
   can be matched by address) is a property of the kind handler (`SnapshotKinds`), not a check of the kind.
+- Since sprint 4.12 (peer review 4.5 M12, ADR-020 amended) an inspection can also not apply to a snapshot: there is nothing
+  for it to look at (a WPF detector in a process without WPF). That is decided from the snapshot's own types, before its
+  capabilities, and said apart from "unavailable" (`InspectionInfo.NotApplicable`); a run of one answers no rows with the reason,
+  never "0 found". It is a rule of inspections only: features and lessons with a platform or environment requirement are the
+  other half of M12, in the Backlog.
 - Analysis entry points declare their required capabilities; calling one without them throws
   `CapabilityNotSupportedException` and the CLI reports it with a non-zero exit code.
 - Diffs across snapshot kinds are allowed on type summaries; the result carries the intersection of both

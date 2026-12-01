@@ -237,9 +237,11 @@ dotnet test --solution HeapScope.sln
   (one line each); with a name (`duplicate-strings`, `empty-collections`, `oversized-collections`, `sparse-arrays`,
   `large-arrays`, `loh`, `finalizable`, `fragmentation`, or a detector: `growing-static-collections`,
   `event-handler-leaks`, `timer-leaks`, `disposed-but-referenced`, `httpclient-instances`,
-  `undisposed-service-scopes`, and since 3.5 `pending-async-methods`, `finalizer-backlog`, `type-growth`), its cause,
+  `undisposed-service-scopes`, and since 3.5 `pending-async-methods`, `finalizer-backlog`, `type-growth`, and since 4.12 the WPF
+  detectors `wpf-binding-leaks`, `wpf-collection-binding-leaks`, `wpf-value-changed-handlers`), its cause,
   fix and rows. `--baseline` is an earlier dump of the same process: the growth detectors report what grew since it
-  (`type-growth` needs one). An unknown or unavailable inspection exits 1. A dump opened
+  (`type-growth` needs one). An unknown or unavailable inspection exits 1; one that does not apply to the dump (a WPF detector on
+  a process without WPF) says "does not apply" with why and exits 0 (the summary's CSV has a `NotApplicable` column). A dump opened
   from an index cache written before 1.6 has no free space or reference-array marks: reopen it with `open --rebuild`.
   `monitor --pid <id> [--interval 1] [--duration N] [--every 5m] [--above 500MB] [--growth 100MB|50%]
   [--rearm once|below|step] [--max N] [--format table|csv] [--kind full|gcdump]` watches a process's GC heap (the heap now and after the
@@ -469,6 +471,11 @@ of debuggable code) and exit when the process given as parent exits.
   `TestFolders` since 4.7). The fixtures (Leaks, LeakyConsole, LeakyApi) build for net8.0, net9.0 and net10.0 since 4.7, and
   `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests run (net10.0 when unset); the tests take full dumps of .NET 8, whose heap
   dumps on Windows leave out the statics.
+- `fixtures/LeakyWpf` (sprint 4.12): `LeakyWpf --leak all|none|binding,collection,dp,xname --count N [--clean] [--live]`, a WPF app
+  in code only (no window shown) on its own dispatcher thread: each WPF leak N times, `--clean` the same work done right, `--live` the
+  same patterns N times still in use, and N helpers per shown element that only their handler keeps (look-alikes no detector may count). net10.0-windows only, built with Windows targeting; the
+  integration project builds it on Windows only (`FixtureProcess.StartWpfAsync`, `WpfDetectorTests`, `Wpf.json`), and its tests skip
+  elsewhere and say why.
 
 ### 3.1 The tutorial's sample (sprint 3.13, ADR-042)
 

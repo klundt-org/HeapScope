@@ -22,6 +22,17 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 4.12.0: WPF leak detectors (sprint 4.12)
+
+- **WPF leak detectors**: in a dump of a WPF app, three new leak detectors find what only WPF itself keeps alive: binding sources
+  without change notification (WPF binding leaks), collections without change notification bound to an items control (WPF
+  collection binding leaks), and handlers added with DependencyPropertyDescriptor.AddValueChanged and never removed. What the app
+  still reaches, such as the bindings of an open window, is not counted. Each reports a type once it has 10 such objects.
+- **Does not apply**: in a process without WPF these detectors say they do not apply, with why and what to do, instead of "0 found":
+  on the Inspections tab (listed last in their group, not run) and in `inspect` (exit 0; JSON without a count, CSV with the reason).
+- Limited: x:Name leaks (an element out of the tree but still in its name scope) are not detected, since one kept out on purpose looks
+  the same; the WPF holders were verified on .NET 10's WPF only; a DataView or BindingList bound to an items control is left out.
+
 ## 4.11.0: Sunburst (sprint 4.11)
 
 - **Sunburst**: the Retainers tab draws what its focus keeps alive as an icicle or, by your choice, a sunburst of the same chart:

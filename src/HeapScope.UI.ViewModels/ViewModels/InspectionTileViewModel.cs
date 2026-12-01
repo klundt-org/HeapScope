@@ -38,7 +38,14 @@ public sealed partial class InspectionTileViewModel(InspectionInfo info) : Obser
 
     public string Fix => Info.Fix;
 
-    public bool IsAvailable => Info.Unavailable is null;
+    /// <summary>Whether it runs: it applies to the snapshot and the snapshot has what it needs.</summary>
+    public bool IsAvailable => Info.Unavailable is null && Info.NotApplicable is null;
+
+    /// <summary>Whether there is anything for it to find in this snapshot (a WPF detector needs a WPF process).</summary>
+    public bool IsApplicable => Info.NotApplicable is null;
+
+    /// <summary>What the tile says instead of a finding: why it does not apply, or why it cannot run; null when it runs.</summary>
+    public string? Reason => Info.NotApplicable is { } notApplicable ? "Does not apply. " + notApplicable : Info.Unavailable;
 
     /// <summary>A leak detector, shown in its own group above the waste inspections.</summary>
     public bool IsDetector => Info.Kind == InspectionKinds.Leak;
