@@ -13,7 +13,7 @@ Outside a sprint:
 Built in sprint 4.8:
 - The memory the drop before the mapped switch did not return (from 4.7): a local of the frame that loaded the graph kept it alive
   through the collection, in the worker and in `load-dump` (budgets.md); the switch runs after that frame returns now. The 8 GB
-  dump's figure is still to be measured again on claude-dev-2.
+  dump, measured again on 2026-12-01 (v4.12.0, claude-dev-2): 51 MB after the drop (1,866 MB in 4.7), the worker 44 MB (budgets.md).
 - A snapshot note when a load kept its references in memory (F12), and the graph's columns split into private and file-backed
   bytes for the memory mode's log (F13; the choice still counts all the columns, review M4).
 - A session document read during a save on Windows (the readers test, one run in five): read again briefly before "missing".
