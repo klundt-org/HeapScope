@@ -61,6 +61,7 @@ HeapScope's files are not signed. Check them against the release's checksums and
 4. Run `heapscope` for the app, `heapscope-cli --help` for the CLI. If they are not found, log out and in again: Ubuntu adds
    `~/.local/bin` to your `PATH` when you log in, once the folder exists; elsewhere add it in your shell's profile.
 
+<a id="macos-untested"></a>
 ## macOS (awaiting validation on a Mac)
 
 **These packages are built and checked on Linux, and have not been run on a Mac yet.** They are not signed or notarized, so macOS may
