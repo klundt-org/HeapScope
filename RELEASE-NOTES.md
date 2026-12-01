@@ -9,6 +9,7 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 | Version | Released |
 |---|---|
+| 4.12.0 | 2026-12-01, `v4.12.0` |
 | 4.5.0 | 2026-11-25, `v4.5.0` |
 | 4.2.1 | 2026-11-24, `v4.2.1` |
 | 4.2.0 | 2026-11-24, `v4.2.0` |
@@ -21,6 +22,39 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 | 2.2.0 | 2026-10-25, `v2.2.0` |
 
 Everything else was built on `develop` and first shipped in the next release above it.
+
+## 4.12.0: WPF leak detectors (sprint 4.12)
+
+- **WPF leak detectors**: in a dump of a WPF app, three new leak detectors find what only WPF itself keeps alive: binding sources
+  without change notification (WPF binding leaks), collections without change notification bound to an items control (WPF
+  collection binding leaks), and handlers added with DependencyPropertyDescriptor.AddValueChanged and never removed. What the app
+  still reaches, such as the bindings of an open window, is not counted. Each reports a type once it has 10 such objects.
+- **Does not apply**: in a process without WPF these detectors say they do not apply, with why and what to do, instead of "0 found":
+  on the Inspections tab (listed last in their group, not run) and in `inspect` (exit 0; JSON without a count, CSV with the reason).
+- Limited: x:Name leaks (an element out of the tree but still in its name scope) are not detected, since one kept out on purpose looks
+  the same; the WPF holders were verified on .NET 10's WPF only; a DataView or BindingList bound to an items control is left out.
+
+## 4.11.0: Sunburst (sprint 4.11)
+
+- **Sunburst**: the Retainers tab draws what its focus keeps alive as an icicle or, by your choice, a sunburst of the same chart:
+  the focus in the center and each level a ring around it, each arc's angle its share. Hover names an arc, a click selects it and
+  a double-click focuses on it, as with the icicle's bars. Each tab keeps the shape you chose.
+- **A chart of the allocation trees**: the Allocations page draws its back traces or call tree above the tree, as an icicle or a
+  sunburst. A click on a segment opens its row in the tree, and a selected row lights its segment.
+- Limited: the allocation chart shows six levels and leaves out frames under 0.1 percent of the sampled bytes with what lies below
+  them (the tree lists every frame); a trace still being recorded has none; the shape is not kept across restarts.
+
+## 4.10.0: Analysis tabs (sprint 4.10)
+
+- **Analysis tabs**: open several tabs on one snapshot, each with its own types grid (filter, sort, grouping), analysis path and
+  Retainers tab, to follow two leads in one dump without losing either. New tab (Ctrl+T, Cmd+T on macOS) starts at the types grid;
+  Close tab (Ctrl+W) closes the one shown. The inspections run once per snapshot and are shared by its tabs.
+- **Links land in their tab**: a link from a tab's views opens in that tab; a link into another open snapshot shows that
+  snapshot's current tab.
+- **The tab on screen keeps its results first**: the worker lets go of other snapshots' result sets first, then of the other tabs',
+  and the log names the tab of every path step and link.
+- Limited: at most 8 tabs per snapshot, and the last one cannot be closed (close the snapshot instead); tabs are not kept across
+  restarts; opening a row in a new tab comes later.
 
 ## 4.9.0: Workspaces (sprint 4.9)
 

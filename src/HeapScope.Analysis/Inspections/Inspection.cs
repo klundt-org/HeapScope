@@ -52,6 +52,13 @@ public interface IInspection
     SnapshotFacts RequiresFacts => SnapshotFacts.None;
 
     /// <summary>
+    /// Why the inspection does not apply to this snapshot (a WPF detector on a process that did not load WPF), or null when it
+    /// applies (ADR-020). Decided from the snapshot itself, before its capabilities: one that does not apply is listed with
+    /// why and answers no rows with that reason, never "0 found", since nothing was looked for.
+    /// </summary>
+    string? NotApplicable(HeapGraph graph) => null;
+
+    /// <summary>
     /// The rule's version: raised whenever what the inspection counts or its thresholds change, so a result disputed
     /// after an upgrade is traced to the rule that produced it. Logged with every result.
     /// </summary>
@@ -127,7 +134,13 @@ public sealed record InspectionProgress(string Phase, long Done, long Total);
 /// </summary>
 /// <paramref name="Counts"/> is the same for every inspection: what it scanned, what it left out (unread,
 /// excluded by a rule) and the cap on rows its log line lists. <paramref name="Unread"/> is what it could not read.
-public sealed record InspectionResult(long Count, long Bytes, long? WastedBytes, string? Note, InspectionTable Rows, string? Basis = null, InspectionCounts? Counts = null, InspectionUnread? Unread = null);
+/// <paramref name="NotApplicable"/> is why it did not apply (<see cref="IInspection.NotApplicable"/>): then it has no rows.
+public sealed record InspectionResult(long Count, long Bytes, long? WastedBytes, string? Note, InspectionTable Rows, string? Basis = null, InspectionCounts? Counts = null, InspectionUnread? Unread = null, string? NotApplicable = null)
+{
+    /// <summary>The answer of an inspection that does not apply: no rows, and why.</summary>
+    public static InspectionResult DoesNotApply(string why) =>
+        new(0, 0, null, why, new RowTable<int>([new(InspectionColumns.Type, InspectionColumnKind.Text, IsKey: true)], [], 0, (_, _) => { }), NotApplicable: why);
+}
 
 /// <summary>Kinds of inspection columns (mirrored by the worker's result columns).</summary>
 public enum InspectionColumnKind
@@ -183,6 +196,11 @@ public static class InspectionColumns
     public const string SubscriberTypes = "SubscriberTypes";
     public const string Target = "Target";
     public const string Timers = "Timers";
+
+    // The WPF leak detectors' details.
+    public const string Bindings = "Bindings";
+    public const string Elements = "Elements";
+    public const string Views = "Views";
 }
 
 /// <summary>Values of the hidden <see cref="InspectionColumns.Scope"/> column (names of the worker's instance scopes).</summary>
@@ -258,6 +276,9 @@ public static class InspectionCatalog
         new PendingAsyncMethodsDetector(),
         new FinalizerBacklogDetector(),
         new TypeGrowthDetector(),
+        new WpfBindingLeaksDetector(),
+        new WpfCollectionBindingLeaksDetector(),
+        new WpfValueChangedHandlersDetector(),
     ];
 
     public static IInspection? Find(string name) => All.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));

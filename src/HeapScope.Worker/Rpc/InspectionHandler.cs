@@ -39,19 +39,30 @@ internal sealed class InspectionHandler(
         {
             var (snapshot, lease) = access.Lease(snapshotId);
             using var _ = lease;
-            IReadOnlyList<InspectionInfo> list = [.. InspectionCatalog.All.Select(i => new InspectionInfo(
-                i.Name,
-                i.Title,
-                i.Cause,
-                i.Fix,
-                InspectionAvailability.Explain(i, snapshot),
-                i.Kind == InspectionKind.Leak ? InspectionKinds.Leak : InspectionKinds.Waste,
-                i.UsesBaseline))];
+            IReadOnlyList<InspectionInfo> list = [.. InspectionCatalog.All.Select(i =>
+            {
+                // One that does not apply is not also unavailable: there is nothing for it to find either way.
+                var notApplicable = i.NotApplicable(snapshot.Graph);
+                return new InspectionInfo(
+                    i.Name,
+                    i.Title,
+                    i.Cause,
+                    i.Fix,
+                    notApplicable is null ? InspectionAvailability.Explain(i, snapshot) : null,
+                    i.Kind == InspectionKind.Leak ? InspectionKinds.Leak : InspectionKinds.Waste,
+                    i.UsesBaseline,
+                    notApplicable);
+            })];
 
-            // Why an inspection was not offered: decided from capabilities and facts.
+            // Why an inspection was not offered: decided from capabilities and facts, or from what the snapshot holds.
             foreach (var unavailable in list.Where(i => i.Unavailable is not null))
             {
                 Logger.LogInformation("Inspection {Inspection} unavailable for snapshot {Id}: {Reason}", unavailable.Name, snapshotId, unavailable.Unavailable);
+            }
+
+            foreach (var notApplicable in list.Where(i => i.NotApplicable is not null))
+            {
+                Logger.LogInformation("Inspection {Inspection} does not apply to snapshot {Id}: {Reason}", notApplicable.Name, snapshotId, notApplicable.NotApplicable);
             }
 
             return Task.FromResult(list);
@@ -63,7 +74,8 @@ internal sealed class InspectionHandler(
             var run = await runner.RunAsync(request, progress, cancellationToken).ConfigureAwait(false);
 
             // The set keeps the lease: its rows read the graph while it lives.
-            var rows = resultSets.Add(request.SnapshotId, new InspectionSource(run.Result.Rows), run.Lease);
-            return new InspectionResultDto(run.Name, run.Result.Count, run.Result.Bytes, run.Result.WastedBytes, run.Result.Note, rows, run.Seconds, run.BaselineId);
+            // The inspections are the snapshot's, shared by its tabs (ADR-045): never counted as another tab's.
+            var rows = resultSets.Add(request.SnapshotId, new InspectionSource(run.Result.Rows), run.Lease, perTab: false);
+            return new InspectionResultDto(run.Name, run.Result.Count, run.Result.Bytes, run.Result.WastedBytes, run.Result.Note, rows, run.Seconds, run.BaselineId, run.Result.NotApplicable);
         });
 }

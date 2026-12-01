@@ -6,7 +6,7 @@
 #    a release's files: a new version is a new tag). A draft release is created, with the notes of the versions since the last
 #    release, unless the owner made the draft first (its notes are kept). A draft is visible to maintainers only.
 # 2. Build: the tag for the runtimes HeapScope ships (ADR-039: win-x64 as a .zip, linux-x64 and both macOS runtimes as a
-#    .tar.gz, the macOS ones built on Linux, never run and called untested on the release), the CLI's dotnet tool, and an SBOM
+#    .tar.gz, the macOS ones built on Linux, never run and marked on the release as awaiting validation on a Mac), the CLI's dotnet tool, and an SBOM
 #    (CycloneDX) of the app, the CLI, the worker and the sample. Each archive that can run here (win-x64, linux-x64) is unpacked
 #    and run as a user gets it: `--version`, its worker, a summary of a fixture dump it captured, and the app without a display
 #    (build/check-install.sh; Linux in a plain Ubuntu container, also run as root by sudo). The tool file is installed on
@@ -344,12 +344,12 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/assets"
           gh release upload "$TAG" $(awk '{ print $2 }' SHA256SUMS) SHA256SUMS --repo "$GITHUB_REPOSITORY"
-      - name: Say on the release that the macOS packages are untested
+      - name: Say on the release that the macOS packages await validation on a Mac
         # A note a person adds can be forgotten (ADR-039). A rerun finds it there and leaves the notes alone.
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          NOTE: "**The macOS packages are untested.** They are built on Linux, not on a Mac, and have not been run. They are not signed or notarized. See https://github.com/klundt-org/HeapScope/blob/main/INSTALL.md#macos-untested"
+          NOTE: "**The macOS packages are built and checked on Linux and still need validation on a Mac.** HeapScope has no Mac to run them on yet, so they have not been run on macOS, and they are not signed or notarized. If you try them, an issue saying how it went helps. See https://github.com/klundt-org/HeapScope/blob/main/INSTALL.md#macos-awaiting-validation-on-a-mac"
         run: |
           gh release view "$TAG" --json body --jq .body --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/body.md"
           if ! grep -qF "$NOTE" "$RUNNER_TEMP/body.md"; then

@@ -54,6 +54,15 @@ internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess a
         SnapshotLease? baselineLease = null;
         try
         {
+            // Nothing to look for: answered with why, no rows and no baseline, and logged as the list logs it.
+            if (inspection.NotApplicable(snapshot.Graph) is { } notApplicable)
+            {
+                logger.LogInformation(
+                    "Inspection {Inspection} v{Version} on snapshot {Id} does not apply: {Reason}",
+                    inspection.Name, inspection.Version, request.SnapshotId, notApplicable);
+                return (InspectionResult.DoesNotApply(notApplicable), inspection.Name, null, lease, stopwatch.Elapsed.TotalSeconds);
+            }
+
             if (InspectionAvailability.Explain(inspection, snapshot) is { } why)
             {
                 throw new CapabilityNotSupportedException(why);

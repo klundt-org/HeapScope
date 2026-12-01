@@ -15,6 +15,7 @@ traffic, takes snapshots over time, and uses HeapScope to find what is growing a
 - Type summaries, snapshot diffs, object inspection, simple inspections (duplicate strings, LOH, collections).
 - Live counters, live allocations (sprint 4.3) and timed snapshots.
 - Reverse references, retention paths, dominator tree, retained sizes, smart leak detectors.
+- The dominator tree and the allocation trees as charts, an icicle or a sunburst of the same segments (sprint 4.11, ADR-046).
 - A CLI with the same capabilities as the UI, usable in automation.
 - Linux and macOS core dumps read on the system that took them (sprint 2.3.5, ADR-025); capture on Linux since sprint 4.1,
   on macOS since sprint 4.2 (untested).
@@ -206,6 +207,8 @@ fixtures/
   LoadGen                      Load generator for LeakyApi; also captures dumps for the scripts.
   DenseHeap                    Grows a dense heap of real Roslyn compiler objects (about 3 references per object)
                                to a target size and waits to be dumped (sprint 1.2).
+  LeakyWpf                     A WPF app in code only (no window shown) that makes the WPF leaks and their live look-alikes
+                               (sprint 4.12); net10.0-windows with Windows targeting, run on Windows only.
   KnownAnswers                 One JSON file per leak: what the analysis must find.
   scripts/                     Scripts producing Small and Medium sample dumps.
 ```
@@ -293,15 +296,16 @@ Rules:
   references from the project and the shared targets it imports. It also checks every compiled assembly reference
   (solution assemblies and the governed package assemblies) against the same table.
 
-### 3.2 Page model (ADR-044)
+### 3.2 Page model (ADR-044, ADR-045)
 
-The Snapshots page keeps a workspace per open snapshot (`SnapshotWorkspaceViewModel`): its types grid, analysis path,
-inspections and retainers, pointed at that snapshot once. The page shows the selected snapshot's workspace, and its views
-bind through the page to the current one; switching shows a workspace as it was and queries nothing, and closing a
-snapshot disposes its workspace. Compare, Trend and the bookmarks belong to the page, across snapshots. Every link is a
-`NavigationTarget` the page routes: it shows the target snapshot's workspace first, and refuses a link of a snapshot no
-longer open. The page tells the worker which snapshot is shown, so the worker's result set store evicts the others' sets
-first (process-model.md). A view model file stays at 600 lines or fewer, split along its parts (DEVELOPER.md 4).
+The Snapshots page keeps an analysis per open snapshot (`SnapshotAnalysisViewModel`): its tabs, each a workspace
+(`SnapshotWorkspaceViewModel`) with its own types grid, analysis path and retainers, and the inspections they share. The page
+shows the selected snapshot's current tab, and its views bind through the page to it; switching snapshots or tabs shows them as
+they were and queries nothing, and closing a tab or a snapshot disposes what it held. Compare, Trend and the bookmarks belong to
+the page, across snapshots. Every link is a `NavigationTarget`: a tab routes a link of its snapshot into itself and hands one
+into another snapshot to the page, which shows that snapshot's current tab and refuses a link of a snapshot no longer open. The
+page tells the worker which snapshot and tab are shown, so the worker's result set store evicts the other snapshots' sets first,
+then the shown snapshot's other tabs' (process-model.md). A view model file stays at 600 lines or fewer, split along its parts (DEVELOPER.md 4).
 
 ## 4. Process model and IPC
 
@@ -378,18 +382,18 @@ The table matches `Directory.Packages.props`, the authoritative list.
 
 | Package | Version | License | Used by |
 |---|---|---|---|
-| Microsoft.Extensions.Hosting (+ Abstractions, Logging.Abstractions, Options) | 10.0.14 | MIT | Worker, Application, Capture, Cli, UI |
-| System.IO.Hashing | 10.0.14 | MIT | Storage, Analysis |
+| Microsoft.Extensions.Hosting (+ Abstractions, Logging.Abstractions, Options) | 10.0.15 | MIT | Worker, Application, Capture, Cli, UI |
+| System.IO.Hashing | 10.0.15 | MIT | Storage, Analysis |
 | StreamJsonRpc | 2.26.150 | MIT | Worker, Application |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | UI.ViewModels, UI |
-| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless | 12.1.5 | MIT (natives: ANGLE BSD-3, SkiaSharp and HarfBuzzSharp MIT; SkiaSharp's native library in published builds is HeapScope's own build without the DNG SDK and piex, ADR-038) | UI, UI tests (2.3.6) |
-| Avalonia.Fonts.Inter | 12.1.5 | MIT (the Inter typeface in it is SIL OFL 1.1, allowed for fonts; ADR-040) | UI (shipped since 3.10) |
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless | 12.1.6 | MIT (natives: ANGLE BSD-3, SkiaSharp and HarfBuzzSharp MIT; SkiaSharp's native library in published builds is HeapScope's own build without the DNG SDK and piex, ADR-038) | UI, UI tests (2.3.6) |
+| Avalonia.Fonts.Inter | 12.1.6 | MIT (the Inter typeface in it is SIL OFL 1.1, allowed for fonts; ADR-040) | UI (shipped since 3.10) |
 | Avalonia.Controls.DataGrid | 12.1.2 | MIT | UI (2.3.6) |
-| System.CommandLine | 2.0.14 | MIT | Cli |
+| System.CommandLine | 2.0.15 | MIT | Cli |
 | Microsoft.Diagnostics.Runtime (ClrMD) | 4.2.751201 | MIT | Loaders.ClrMd |
 | Microsoft.Diagnostics.NETCore.Client | 0.2.750501 | MIT | Capture |
 | Microsoft.Diagnostics.Tracing.TraceEvent | 4.0.2 | MIT | Capture (Loaders.GcDump in 1.8, Loaders.Trace in 2.5) |
-| Microsoft.CodeAnalysis.CSharp | 5.9.0 | MIT | DenseHeap fixture |
+| Microsoft.CodeAnalysis.CSharp | 5.12.0 | MIT | DenseHeap fixture |
 | xunit.v3 | 4.0.3 | Apache 2.0 | tests |
 | Shouldly | 4.3.0 | BSD 3-Clause | tests |
 

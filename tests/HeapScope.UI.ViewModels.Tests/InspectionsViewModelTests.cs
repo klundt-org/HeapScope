@@ -147,6 +147,23 @@ public sealed class InspectionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_detector_that_does_not_apply_is_not_run_says_why_and_comes_last_in_its_group()
+    {
+        _worker.Service.Inspections.Insert(0, new InspectionInfo("wpf-binding-leaks", "WPF binding leaks", "Bindings.", "Notify.", null, InspectionKinds.Leak, NotApplicable: "This process did not load WPF."));
+        _worker.Service.Inspections.Insert(1, new InspectionInfo("timer-leaks", "Timer leaks", "Timers.", "Dispose them.", null, InspectionKinds.Leak));
+        await _snapshots.OpenPathAsync(Dump("a.dmp"));
+
+        _snapshots.Tab = SnapshotTabs.Inspections;
+        await Inspections.RunTask;
+
+        Inspections.Tiles.Select(t => t.Title).Take(3).ShouldBe(["Timer leaks", "WPF binding leaks", "Duplicate strings"]);
+        var wpf = Inspections.Tiles[1];
+        (wpf.IsAvailable, wpf.IsApplicable, wpf.Status, wpf.Summary, wpf.HasFindings).ShouldBe((false, false, null, "Does not apply. This process did not load WPF.", false));
+        _worker.Service.InspectionRuns.ShouldNotContain("wpf-binding-leaks", "nothing to look for");
+        _worker.Service.InspectionRuns.ShouldContain("timer-leaks");
+    }
+
+    [Fact]
     public async Task A_baseline_chosen_while_the_first_run_goes_on_reruns_the_growth_detector_and_no_tile_is_left_waiting()
     {
         _worker.Service.Inspections.Insert(0, new InspectionInfo("growing-static-collections", "Growing static collections", "Grows.", "Bound it.", null, InspectionKinds.Leak, UsesBaseline: true));

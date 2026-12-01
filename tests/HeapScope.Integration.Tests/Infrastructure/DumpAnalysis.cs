@@ -247,6 +247,26 @@ public sealed class DumpAnalysis : IDisposable
         throw new InvalidOperationException($"Static field {declaringType}.{field} is null in every app domain.");
     }
 
+    /// <summary>Reads a thread static reference field on the first live thread where it is set.</summary>
+    public ClrObject ReadThreadStatic(string declaringType, string field)
+    {
+        foreach (var module in Runtime.AppDomains.SelectMany(static d => d.Modules).DistinctBy(static m => m.Address))
+        {
+            foreach (var type in module.EnumerateTypesWithStaticFields().Where(t => t.Name == declaringType))
+            {
+                foreach (var thread in Runtime.Threads.Where(static t => t.IsAlive))
+                {
+                    if (type.ThreadStaticFields.FirstOrDefault(f => f.Name == field) is { } found && found.ReadObject(thread) is { IsNull: false, IsValid: true } value)
+                    {
+                        return value;
+                    }
+                }
+            }
+        }
+
+        throw new InvalidOperationException($"Thread static field {declaringType}.{field} is not set on any live thread.");
+    }
+
     /// <summary>Counts objects of <paramref name="typeName"/> reachable from <paramref name="start"/>.</summary>
     public int CountReachable(ClrObject start, string typeName, bool followDependentHandles) =>
         Walk([start], followDependentHandles, skip: null).Count(o => Heap.GetObject(o).Type?.Name == typeName);

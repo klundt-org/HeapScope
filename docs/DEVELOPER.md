@@ -50,7 +50,7 @@ dotnet test --solution HeapScope.sln
   `Fakes/` folder) is a UI thread of its own with a synchronization context, so a test body run with
   `RunCheckedAsync` and its awaits continue there as in the app. `WatchPage` watches the Snapshots page and every
   workspace it shows, and a property or collection change raised on another thread fails the test. The page and
-  workspace tests (`SnapshotsViewModelTests`, `WorkspaceTests`) use it; other view model tests use
+  workspace tests (`SnapshotsViewModelTests`, `WorkspaceTests`, `AnalysisTabsTests`) use it; other view model tests use
   `ImmediateUiDispatcher`, which runs work on the calling thread and so cannot see such a change. New page-level tests
   use the single-thread one.
 - Data folders (sprint 3.8): every test process sets `HEAPSCOPE_DATA_FOLDER` to `HeapScopeTests/data` under the temporary
@@ -237,9 +237,11 @@ dotnet test --solution HeapScope.sln
   (one line each); with a name (`duplicate-strings`, `empty-collections`, `oversized-collections`, `sparse-arrays`,
   `large-arrays`, `loh`, `finalizable`, `fragmentation`, or a detector: `growing-static-collections`,
   `event-handler-leaks`, `timer-leaks`, `disposed-but-referenced`, `httpclient-instances`,
-  `undisposed-service-scopes`, and since 3.5 `pending-async-methods`, `finalizer-backlog`, `type-growth`), its cause,
+  `undisposed-service-scopes`, and since 3.5 `pending-async-methods`, `finalizer-backlog`, `type-growth`, and since 4.12 the WPF
+  detectors `wpf-binding-leaks`, `wpf-collection-binding-leaks`, `wpf-value-changed-handlers`), its cause,
   fix and rows. `--baseline` is an earlier dump of the same process: the growth detectors report what grew since it
-  (`type-growth` needs one). An unknown or unavailable inspection exits 1. A dump opened
+  (`type-growth` needs one). An unknown or unavailable inspection exits 1; one that does not apply to the dump (a WPF detector on
+  a process without WPF) says "does not apply" with why and exits 0 (the summary's CSV has a `NotApplicable` column). A dump opened
   from an index cache written before 1.6 has no free space or reference-array marks: reopen it with `open --rebuild`.
   `monitor --pid <id> [--interval 1] [--duration N] [--every 5m] [--above 500MB] [--growth 100MB|50%]
   [--rearm once|below|step] [--max N] [--format table|csv] [--kind full|gcdump]` watches a process's GC heap (the heap now and after the
@@ -300,6 +302,9 @@ dotnet test --solution HeapScope.sln
   ("Smoke open types"), which CI checks against the known answers. Every smoke run also works with `--headless`.
   Add `--smoke-allocations <file.nettrace>` to `--smoke-open` to also show an allocations trace on the Allocations page
   ("Smoke allocations": its cold first show logged; expanding the first back trace and the call tree checked; sprint 2.5).
+  Add `--smoke-more <dump>;<dump>` to `--smoke-open` to open more dumps after it, each drilled and inspected, then the most
+  tabs on the last one, each grid of objects paged as far as a grid keeps pages, then close them: "Smoke memory with N
+  snapshots open, T tabs" logs the UI process's memory at each count (budgets.md; sprint 4.10).
   `--smoke-open` also counts the UI operations over 100 ms in every phase ("Smoke slow operations", by phase) and fails
   a passing run with more than 12 with exit 7 (sprint 3.12, task 5; not headless). Exit codes: 0 ok, 3 lag over the gate, 4
   a step failed, 5 the first window over 30 s, 6 a whole-list grid walk, 7 too many slow operations.
@@ -466,6 +471,11 @@ of debuggable code) and exit when the process given as parent exits.
   `TestFolders` since 4.7). The fixtures (Leaks, LeakyConsole, LeakyApi) build for net8.0, net9.0 and net10.0 since 4.7, and
   `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests run (net10.0 when unset); the tests take full dumps of .NET 8, whose heap
   dumps on Windows leave out the statics.
+- `fixtures/LeakyWpf` (sprint 4.12): `LeakyWpf --leak all|none|binding,collection,dp,xname --count N [--clean] [--live]`, a WPF app
+  in code only (no window shown) on its own dispatcher thread: each WPF leak N times, `--clean` the same work done right, `--live` the
+  same patterns N times still in use, and N helpers per shown element that only their handler keeps (look-alikes no detector may count). net10.0-windows only, built with Windows targeting; the
+  integration project builds it on Windows only (`FixtureProcess.StartWpfAsync`, `WpfDetectorTests`, `Wpf.json`), and its tests skip
+  elsewhere and say why.
 
 ### 3.1 The tutorial's sample (sprint 3.13, ADR-042)
 
@@ -598,7 +608,7 @@ Adding a feature a user would learn (the Definition of Done item, section 9):
      (`10-retainers-bar`, `10-retainers-smaller`, when the dump has one), and Purge all's question
      (`19-purge-all-question`). What they cannot judge: fonts and scaling on your monitor, and where a popup lands near
      the screen's edge. That the popups open, by mouse and keyboard, and what they say is tested (`InfoIconTests`,
-     `IcicleChartTests`), and so is what the purges delete (`SettingsViewModelTests`).
+     `IcicleChartTests`, `SunburstChartTests`), and so is what the purges delete (`SettingsViewModelTests`).
   2. Live's refusal: from an administrator terminal, `dotnet run --project src/HeapScope.Sample -- --scenarios StaticCache`.
      In HeapScope, not elevated, monitor that pid on the Live page: a warning says it runs elevated and what to do, and
      stays.
@@ -752,7 +762,7 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   attest: the nine files the release holds are named one by one (a missing or an extra file stops it), `SHA256SUMS` is made of
   them, and each of the ten gets a build provenance attestation (`gh attestation verify <file> --repo klundt-org/HeapScope`
   checks one; attestations need a public repository or GitHub Enterprise). Publish, in a job that builds nothing: the files
-  are attached without replacing any (an upload of a name already there fails), the note that the macOS packages are untested
+  are attached without replacing any (an upload of a name already there fails), the note that the macOS packages await validation on a Mac
   goes at the top of the notes, and the draft is published. A failure before Publish leaves a draft, visible to maintainers
   only: rerun the failed jobs, or delete the draft and run again. To try it without a release:
   `gh workflow run release.yml --ref <branch or tag> -f tag=<a name for its files>` (it builds the ref the run is on) builds and runs everything and creates, attests and
@@ -784,9 +794,9 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     every package build downloads and checks by SHA-256. Deleting it breaks the builds until it is rebuilt
     (`skia-native.yml`); immutable releases (below) protect it once on.
   - CI runs on GitHub's hosted runners only: no machine of the owner's is in HeapScope's CI.
-- Repository settings for releases (the owner's to apply; drafted in sprint 4.8, M1): a tag ruleset on `v*` that blocks
-  updates and deletion and allows creation by the owner only (Settings, Rules, Rulesets, New tag ruleset: target `v*`, restrict
-  updates and deletions); immutable releases (Settings, General, Releases: "Enable release immutability"), so a published
+- Repository settings for releases (drafted in sprint 4.8, M1; applied on the owner's word on 2026-12-01): tag rulesets on `v*`
+  that block updates and deletion with no bypass ("Release tags: no updates or deletion") and allow creation by repository admins
+  only ("Release tags: created by admins only"), in Settings, Rules, Rulesets; immutable releases (Settings, General, Releases: "Enable release immutability"), so a published
   release's files and tag cannot change; and the required check "CI passed" on `main` and `develop`, as now. `release.yml`
   refuses to replace files either way; the settings stop a person, or a token, from doing it by hand.
 - **The release checklist** (sprint 4.8; the first full release follows the trial by people outside, `docs/trial.md`, when the owner

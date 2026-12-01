@@ -189,6 +189,9 @@ public sealed class DetectorTests : IClassFixture<DetectorRuns>, IAsyncDisposabl
         foreach (var detector in (await _session.ListInspectionsAsync(current, Ct)).Where(i => i.Kind == InspectionKinds.Leak))
         {
             detector.Unavailable.ShouldBeNull(detector.Name);
+
+            // An ASP.NET Core API loaded no WPF: the WPF detectors say so instead of "0 found".
+            (detector.NotApplicable != null).ShouldBe(detector.Name.StartsWith("wpf-", StringComparison.Ordinal), detector.Name);
             foreach (var withBaseline in new SnapshotHandle?[] { baseline, null })
             {
                 var rows = await RowsAsync(current, detector.Name, withBaseline);
@@ -213,6 +216,27 @@ public sealed class DetectorTests : IClassFixture<DetectorRuns>, IAsyncDisposabl
         summary.Process.ExitCode.ShouldBe(0, summary.Output);
         summary.Output.ShouldContain("timer-leaks");
         summary.Output.ShouldContain("event-handler-leaks");
+        summary.Output.ShouldContain("wpf-binding-leaks");
+        summary.Output.ShouldContain("does not apply: No object in this snapshot is of a WPF type");
+
+        // One that does not apply answers why, and is no failure.
+        using var wpf = ChildProcess.Start(TestPaths.CliExe, "inspect", _runs.LeakyCurrent, "wpf-value-changed-handlers");
+        (await wpf.WaitForExitAsync(TimeSpan.FromSeconds(300))).ShouldBeTrue(wpf.Output);
+        wpf.Process.ExitCode.ShouldBe(0, wpf.Output);
+        wpf.Output.ShouldContain("WPF value-changed handlers never removed: does not apply. No object in this snapshot is of a WPF type");
+
+        // A script reads no count, never 0: null in JSON, the reason alone in CSV.
+        using var json = ChildProcess.Start(TestPaths.CliExe, "inspect", _runs.LeakyCurrent, "wpf-binding-leaks", "--format", "json");
+        (await json.WaitForExitAsync(TimeSpan.FromSeconds(300))).ShouldBeTrue(json.Output);
+        json.Process.ExitCode.ShouldBe(0, json.Output);
+        json.Output.ShouldContain("\"Count\": null");
+        json.Output.ShouldContain("\"NotApplicable\": \"No object in this snapshot is of a WPF type");
+        using var csv = ChildProcess.Start(TestPaths.CliExe, "inspect", _runs.LeakyCurrent, "wpf-binding-leaks", "--format", "csv");
+        (await csv.WaitForExitAsync(TimeSpan.FromSeconds(300))).ShouldBeTrue(csv.Output);
+        csv.Process.ExitCode.ShouldBe(0, csv.Output);
+        csv.Output.ShouldContain("NotApplicable");
+        csv.Output.ShouldContain("\"No object in this snapshot is of a WPF type");
+        csv.Output.ShouldNotContain("Type,");
     }
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();

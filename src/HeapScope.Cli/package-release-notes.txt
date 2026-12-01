@@ -1,3 +1,19 @@
+4.12.0: WPF leak detectors.
+
+- inspect runs three WPF leak detectors (wpf-binding-leaks, wpf-collection-binding-leaks, wpf-value-changed-handlers) (4.12.0).
+- An inspection that does not apply to the dump (a WPF detector on a process without WPF) says "does not apply" with why and exits 0;
+  its JSON has no count (null) and a NotApplicable member, its CSV the reason in a NotApplicable column (4.12.0).
+- set --inspection with a row of an inspection that does not apply says why instead of "there is no row 0" (4.12.0).
+- The help of diff --match-objects, inspect --baseline and set --unreachable and --compared-with no longer names sprints (4.12.0).
+
+4.11.0: Sunburst.
+
+- No change to the commands (4.11.0).
+
+4.10.0: Analysis tabs.
+
+- No change to the commands (4.10.0).
+
 4.9.0: Workspaces.
 
 - No change to the commands: the worker behind them keeps more result sets and lets go of a closed snapshot's at once (4.9.0).

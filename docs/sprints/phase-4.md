@@ -731,3 +731,164 @@ comment rule over views, project files and wrapped ids, and the sweep's damaged 
 before it (measuring three Medium snapshots open, sets tagged by workspace, links routed by workspace). 18 Lows listed. Measured:
 about 1,950 comment lines in src and about 80 XML comments lost their ids; the four view models are 496 to 549 lines. Gate at
 close: pass, 0 warnings, 2,371 tests (the known answers run in CI).
+
+---
+
+## Sprint 4.10: Analysis tabs
+
+**Goal:** several analyses of one snapshot side by side, each in a tab with its own types grid, path and retainers, so a person can
+follow two leads in one dump without losing either; links land in the tab they came from, and the worker keeps the shown tab's
+results first. Inputs: the 4.9 review's deferred M4, M6 and M7 (ADR-044), and its Lows L2 and L6, which touch the same code.
+
+1. [x] Measure first (4.9 review M6): a smoke run that opens three dumps (`--smoke-open` and `--smoke-more a;b`), walks a path and runs
+   the inspections on each, and logs the UI process's working set, private bytes and managed heap after each; run on the three
+   Medium dumps (or what of them opens here) and recorded in budgets.md. Tests: the options take several dumps; the smoke run's
+   measure line.
+2. [x] Tabs of a snapshot: a snapshot's analysis holds its tabs (each a `SnapshotWorkspaceViewModel`: types grid, path, retainers)
+   and one inspections view shared by them (one run per snapshot); the page shows the selected snapshot's current tab. New tab
+   starts at the types grid; closing a tab disposes it and its sets; the last tab of a snapshot cannot be closed; at most 8 tabs
+   per snapshot, a ninth refused with why. Tests: a second tab keeps its own filter and path; the inspections run once for two
+   tabs; closing a tab releases its sets; the cap.
+3. [x] Links land in their tab (4.9 review M7, L2, L6): a tab is the navigator of its own views, so a link of its snapshot lands in
+   the tab it came from, and one into another snapshot goes to the page, which shows that snapshot's current tab; the navigator
+   keeps one path (its snapshot's); a Retainers link into a tab not yet shown navigates before the tab queries. Tests: a link in
+   the second tab stays there; a cross-snapshot link; the Retainers order.
+4. [x] The worker keeps the shown tab's sets first (4.9 review M4): the client says which snapshot and which tab are shown
+   (`ShowSnapshotAsync(snapshot, scope)`, protocol 26); new sets of the shown snapshot carry the shown tab; eviction goes other
+   snapshots first, then the shown snapshot's other tabs, then the rest. Tests: the eviction order with two tabs; the scope over the
+   pipe; the page tells the scope on a tab switch.
+5. [x] The tab strip: on the Snapshots page above the tabs, the selected snapshot's tabs with their titles (the current step's),
+   New tab and Close tab, and Ctrl+T and Ctrl+W (Cmd on macOS) in the shortcut table; texts as drafts. Tests: the view binds the
+   tabs and commands (UI tests), the shortcuts list, the page and workspace tests on the UI thread.
+6. [x] Docs: ADR-045 for tabs (amending ADR-044), ARCHITECTURE.md 3.2, process-model.md (protocol 26, the store), code-map.md,
+   logging.md (the tab lines), the user guide (a draft), info-text.md (drafts).
+
+**Decisions**
+- Decided autonomously: a tab holds its own types grid, path and retainers; the inspections are per snapshot, shared by its tabs, so
+  a second tab does not run them again.
+- Decided autonomously: a new tab starts at the types grid; "open in a new tab" from a row is left for later (Backlog).
+- Decided autonomously: at most 8 tabs per snapshot; the last tab of a snapshot cannot be closed (closing the snapshot closes them).
+- Decided autonomously: the worker learns the shown tab with the shown snapshot (one call, protocol 26) and tags new sets of that
+  snapshot with it, since only the shown tab queries (ADR-044); sets of no snapshot and Compare's stay untagged.
+- Decided autonomously: Ctrl+T and Ctrl+W (Cmd+T and Cmd+W on macOS) for New tab and Close tab; tabs are not kept across restarts.
+- Decided autonomously: the 4.9 Lows L2 and L6 come in with task 3; the other Lows stay in the review file.
+
+**Review summary:** 2 High and 9 Moderate ([reviews/sprint-4.10.md](../reviews/sprint-4.10.md)), all fixed and confirmed. The Highs: the
+shared inspections' result sets were tagged with a tab and evicted as another tab's (they now carry none, and the tab tier takes only
+another tab's), and no log line said which tab a step or a link landed in (every path line, the workspace and tab lines and the
+evictions name it). Moderates: the measurement redone with 8 tabs paged deep and closed, the smoke phases counted right, the tab
+strip only on the Snapshot and Retainers tabs, a store test that proves the tab tier, the path list's selection kept across tabs
+(fixed in the re-check), tab tests for every move, the memory line tested, late links through the page, logging.md. 18 Lows
+listed. Measured: two Medium snapshots and 8 tabs on one hold 69 MB of managed heap in the UI process (about 1 to 3.5 MB a tab),
+back to 35 MB when all close; a third in-memory Medium's inspections were refused by the worker budget on 32 GB. Gate at close: pass
+(after a saturated machine and a try on claude-dev-2, review file), 0 warnings, 2,388 tests (the known answers run in CI).
+
+---
+
+## Sprint 4.11: Sunburst
+
+**Goal:** a sunburst beside the icicle chart, for the dominator tree on the Retainers tab and for the allocation call tree and back
+traces, so a person sees at a glance which part of a heap or of an interval's allocations is biggest, and from a chart reaches its row.
+Input: peer review 4.5 M16 (the sunburst had no layout for call trees: the allocation trees had no chart at all).
+
+1. [x] Sunburst geometry, toolkit free (UI.ViewModels): the focus as the center disc, each level a ring, each segment an arc whose angle
+   is its share of the top; neighbors with one parent too narrow to point at are one "+N smaller" arc, as in the icicle; the arc under
+   a point; the path to a selected arc. The texts (a segment's description and label) shared with the icicle. Tests: children lie
+   inside their parent's angle; the grouping; the hit test of the center, a ring, a gap and outside; an empty chart.
+2. [x] The sunburst control (UI): the same inputs as the icicle (segments, total, selected segment, focus command); hover says what an
+   arc is, a click selects it and the path to it turns amber, a double-click runs the focus command; the center names the focus and
+   its size. Tests: UI tests of the arcs drawn, a click and a double-click.
+3. [x] The Retainers tab: a choice of Icicle or Sunburst above the chart, kept by the tab; the icicle parts of RetainersViewModel move to
+   a part file of their own (the 600-line rule). Tests: the choice shows one chart; selection and focus work from the sunburst;
+   view tests.
+4. [x] The allocation chart (worker, protocol 27): a layout of the call tree (from the outermost frames) and of the back traces (from
+   the allocating frames) of an interval and type, as chart segments keyed like the tree's rows (AllocationTreeKeys), six levels,
+   segments under 0.1 percent left out; `QueryAllocationChartAsync` beside the tree query, logged with its counts. Tests: children fit
+   inside their parent, the keys are the tree's, the totals are the tree's; the query over the pipe; the session method.
+5. [x] The chart on the Allocations page: above the back traces or call tree, Icicle or Sunburst, queried with the tree for the same
+   interval, type and kind; a click on a segment opens its ancestors in the tree and selects its row, and a selected row selects its
+   segment. Tests: a segment reveals and selects its row; a row selects its segment; the chart follows the interval, type and kind.
+6. [x] Docs: ADR-046 (the charts: the sunburst drawn from the icicle's segments, the allocation chart's layout in the worker), ARCHITECTURE.md,
+   process-model.md (protocol 27), code-map.md, logging.md, the user guide (a draft), info-text.md (drafts).
+
+**Decisions**
+- Decided autonomously: the sunburst draws the icicle's segments (no new dominator query); the choice of chart is per tab and per
+  Allocations view, starts at the icicle, and is not kept across restarts.
+- Decided autonomously: the sunburst's rings carry no words (they curve and are short); the center names the focus, and hover names
+  every arc.
+- Decided autonomously: the allocation chart has no focus of its own: a double-click, like a click, shows the row in the tree, whose
+  rows already narrow by type and interval. Both allocation trees get the chart.
+- Decided autonomously: no chart in the CLI (its trees are text); no new sample scenario or lesson (the charts show what the
+  existing lessons find); the screenshots stay as they are.
+
+**Review summary:** 1 High and 14 Moderate ([reviews/sprint-4.11.md](../reviews/sprint-4.11.md)), all fixed and confirmed but the
+measurement of M6, deferred to the Backlog. The High: a contested allocation chart could not be backed up from the log (now each
+level's count, bytes and widest segments, what was left out and the cut, every click with its bytes and share, and the tree's revealed
+row). Moderates: arcs drawn with no parent under them, a stale chart clickable while the next one loads, Close not stopping the chart,
+the sunburst squeezing the tree, missing tests, the back traces' grouping allocations, a redraw rebuilding every arc, what the chart
+left out and the cap, failures and empty charts that vanished, the wrong note in a cut tree, the drafts' missing limits, and a tally
+that grew with the whole trace. 24 Lows listed. Measured: none beyond the tests (the large-trace measurement is in the Backlog). Gate at close: pass, 0 warnings, 2,417 tests
+(the known answers run in CI).
+
+---
+
+## Sprint 4.12: WPF leak detectors (optional)
+
+**Goal:** the inspections find the WPF leaks dotMemory finds (a binding to a source without change notification, a collection
+binding, a dependency property descriptor's value-changed handler, an x:Name kept after its element left the tree) in a dump of a WPF
+app, and say "does not apply" for a process without WPF instead of "0 found". Inputs: the 2.6 sprint's deferral (a WPF fixture app is
+needed) and peer review 4.5 M12 (the capability model does not know "applies").
+
+1. [x] The WPF fixture (`fixtures/LeakyWpf`): a WPF app in code only (no XAML, no window shown, its own STA dispatcher thread) whose
+   switches make each leak N times (`--leak all|none|binding,collection,dp,xname`, `--count N`) and `--clean` the same done
+   right (a notifying source, an ObservableCollection, RemoveValueChanged, UnregisterName); it builds on every system and runs on
+   Windows only. A dump of each switch is read by hand first (paths to the leaked objects) and the holders found are recorded, field by
+   field, before a detector is written. Tests: the fixture starts and is ready with each switch (Windows only, skipped elsewhere with why).
+   Done: `WpfDetectorTests` (the fixture starts with each leak, refuses an unknown one, and holds 300 of each leak and its holder, raw
+   ClrMD; the clean run holds none). The holders are recorded in `fixtures/KnownAnswers/Wpf.json`.
+2. [x] "Applies" in the capability model (peer review 4.5 M12, ADR-020 amended): an inspection says whether it applies to a snapshot
+   (a WPF detector applies when the process loaded WPF); the worker lists one that does not apply with why, apart from one that cannot
+   run, and running it answers no rows with that reason, never "0 found" (protocol 28). The Inspections tiles and `inspect` say it.
+   Tests: the list and the run on a graph with and without WPF, over the pipe; the tile; the CLI.
+   Done: `IInspection.NotApplicable`, `InspectionInfo.NotApplicable` and `InspectionResultDto.NotApplicable` (protocol 28); tested by
+   `WpfLeakDetectorTests`, `InspectionsTests`, `DetectorTests` (the CLI) and `InspectionsViewModelTests`.
+3. [x] The WPF binding leak detector: sources bound through a property descriptor (a source without INotifyPropertyChanged) that the
+   descriptor's value-changed handlers keep alive. Tests: a synthetic graph; the fixture's dump; `--clean` reports none.
+   Done: `wpf-binding-leaks`, sources of `ValueChangedEventManager+ValueChangedRecord` (`_source`) by type, at least 10.
+4. [x] The dependency property descriptor leak detector: components whose AddValueChanged was never undone, kept by the descriptor's
+   trackers. Tests: as for task 3.
+   Done: `wpf-value-changed-handlers`, the handlers' objects of each `PropertyChangeTracker` (`Changed`, or the element `_object` for a
+   static handler) by type, at least 10.
+5. [x] The collection binding and x:Name leak detectors, each where task 1 found a holder that is certain (precision over recall,
+   ADR-020); a pattern without one is deferred with why. Tests: as for task 3.
+   Done: `wpf-collection-binding-leaks`, collections without INotifyCollectionChanged held by a `ViewRecord` (`_view`, then
+   `_sourceCollection`) by type, at least 10. x:Name is deferred (Backlog): its holder is certain (the name scope's map), but an
+   element taken out of the tree on purpose, to be shown again, looks the same as a leaked one, and the two `_parent` fields
+   (logical and visual) would both have to be read.
+6. [x] Known answers and CI: `fixtures/KnownAnswers/Wpf.json`, checked by an integration test on Windows (skipped elsewhere), in CI's
+   Windows job; a clean LeakyApi and LeakyConsole run still report nothing, and the WPF detectors say they do not apply there.
+   Done: `WpfDetectorTests` (300 of each, one row per leak, the clean run none, a row opens its objects, the CLI), in the light
+   integration tier on Windows and Linux (skipped there with why); `DetectorTests` and `InspectionsTests` check "does not apply".
+7. [x] Docs: ADR-020 amended (applies), process-model.md (protocol 28), code-map.md, logging.md, the fixtures README, the user guide
+   (a draft), info-text.md (drafts).
+
+**Decisions**
+- Decided autonomously: the fixture comes first, and each detector follows a holder seen in a real dump (field names verified on
+  .NET 10's WPF); a pattern whose holder is not certain is deferred with why, the sprint being optional.
+- Decided autonomously: "applies" is decided per inspection from the snapshot itself (the types it loaded), not by a setting; a
+  detector that does not apply is listed and answered with why, not refused as unavailable.
+- Decided autonomously: the fixture is code only and shows no window, so it runs on CI's Windows runner; it builds on Linux and
+  macOS (Windows targeting) so the solution still builds there, and its tests skip off Windows with why.
+- Decided autonomously: thresholds are constants logged as each detector's parameters, set from the fixture, as for the 2.6 detectors.
+- Decided autonomously: no tutorial scenario or lesson; a WPF scenario needs a per-lesson platform requirement (Backlog).
+- Decided autonomously (review H1): a detector counts an object only when WPF's holders alone keep it (a walk that avoids them,
+  `Reachability.ComputeAvoiding`), and the fixture's `--live` look-alikes stand beside the leaks in both runs.
+- Decided autonomously (review M10): the integration project builds LeakyWpf on Windows only; the solution keeps it (Windows targeting).
+- Decided autonomously (review M14, M16): binding lists are left out of the collection detector, and the holders on .NET 8 and 9's WPF
+  are checked later (Backlog).
+
+**Review summary** ([reviews/sprint-4.12.md](../reviews/sprint-4.12.md)): 3 High, 19 Moderate, 34 Low. Fixed: the three Highs (only what
+WPF alone keeps is counted, with live look-alikes in the fixture; "applies" by WPF's own type names as well as its base module; the
+handler cap, unread targets and cached lambdas said and counted), each confirmed after a second round, and 16 Moderates; fixed in part: M10 (Linux) and M14 (binding lists);
+deferred: M16 (.NET 8 and 9's WPF). Measured: 300 leaked and 300 live of each pattern, each detector one row of exactly 300; the clean
+run none. Gate at close: pass, 0 warnings, 2,438 tests (the known answers run in CI).

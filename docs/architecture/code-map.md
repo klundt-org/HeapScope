@@ -299,6 +299,15 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `DiffRowItem`, `CompareViewModel.Allocated.cs`, `CompareViewModel.Links.cs`; `InspectionTileViewModel`,
   `FragmentItem`, `BaselineChoice`, `InspectionTarget`, `InspectionsViewModel.Baselines.cs`;
   `LiveAllocationsViewModel.Follow.cs` (following a live trace).
+  Sprint 4.10 (ADR-045): `SnapshotAnalysisViewModel` (a snapshot's tabs, the inspections they share, `AddTab`, `RemoveTab`, at most
+  `MaxTabs`), `SnapshotWorkspaceViewModel` as one tab and the navigator of its own views, and the page's tabs in
+  `SnapshotsViewModel.Tabs.cs` (`ShowAnalysis`, `ShowTab`, `NewTab`, `CloseTab`, `NavigateIn`); the UI's tab strip
+  (`AnalysisTabs` on the Snapshots page) and `ShortcutKeys.NewTab` and `CloseTab`; `--smoke-more` for the memory of several
+  snapshots open (`UiOptions.SmokeMorePaths`).
+  Sprint 4.11 (ADR-046): `ChartShape`, `ChartSubject`, `ChartSegments` (which segments are drawn and which grouped, for both shapes),
+  `ChartTexts` (a segment in words), `SunburstGeometry` and `SunburstArc`; the chart parts of the Retainers tab in
+  `RetainersViewModel.Chart.cs` and of the allocation trees in `AllocationTreeViewModel.Chart.cs` (a segment opens its row's
+  parents and selects it); the UI's `Controls/SunburstChart` beside `IcicleChart`, which also takes a `Subject`.
 - **UI** (Avalonia, sprint 2.3.6, ADR-025). `Program` (the desktop app, or `--headless` on Avalonia's headless platform
   for CI smoke runs), `App` (host start and bounded stop, last-chance handlers, power throttling off on Windows, theme)
   and `UiHost` (DI, `UiOptions`). `Views/`: `MainWindow` (the shell, the attribution strip as `AttributionText`,
@@ -384,6 +393,11 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   reverse index. Application: `RunInspectionAsync(..., baseline)`. UI.ViewModels: the Inspections tab's detector group
   and `BaselineChoice`. Cli: `inspect --baseline`. Fixtures: `DetectorLeaks.cs` (`TimerLeak`, `DisposedReferencedLeak`,
   `CleanWorkload`), LeakyApi's `Leaks:Detected` and `Clean:Enabled`, LeakyConsole's `--detected`.
+  The WPF leak detectors [4.12]: `WpfLeakDetector` (their base: "applies" when a type of the snapshot is from WindowsBase.dll or is
+  named as one of WPF's own, such as its dispatcher, for a snapshot without module names; the rows by type), `WpfBindingLeaksDetector`, `WpfCollectionBindingLeaksDetector`, `WpfValueChangedHandlersDetector`, the holders' field names in
+  `RuntimeLayouts.Wpf`; "applies" is `IInspection.NotApplicable` and `InspectionResult.DoesNotApply`, listed and answered by
+  `InspectionHandler` and `InspectionRunner`, shown by `InspectionTileViewModel.Reason` and by `inspect`; what only the holders keep,
+  by `Reachability.ComputeAvoiding`; an inspection row of one that does not apply is refused with why (`ObjectSetResolver`).
 - **Allocation traces [2.5, ADR-028].** Capture: `TraceProfile.Allocations` (GC events at verbose with loader and JIT
   events; the rundown on stop). Core: `Allocations/AllocationTrace` (frames, a deduplicated stack tree, types, and per
   sample its time, innermost stack node, type and bytes; `NoStackFrame`, unnamed frames labeled
@@ -397,18 +411,21 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `Allocations/AllocationProfile` (sample
   ranges by binary search, the timeline, types, totals, top stacks, a stack's frames) and `AllocationTreeRows` (the call
   tree and back traces flattened from open keys like ADR-027, with `AllocationRow`, `AllocationTreeView`,
-  `AllocationFilter`). Worker: `Traces/LiveTrace` (a trace followed, its reservation and its lines in the log) [4.3], `Traces/TraceStore` (open traces, a memory reservation while reading,
-  `ReadReservation`) and `AllocationTraceHandler` with `AllocationTypesSource` and `AllocationTreeSource`. Application:
+  `AllocationFilter`), and `AllocationChartLayout` (the same trees laid out as a chart keyed like their rows, with
+  `AllocationChartSegment` and `AllocationChart`; the back traces' grouping shared with the rows in `BackTraceGroups`) [4.11]. Worker: `Traces/LiveTrace` (a trace followed, its reservation and its lines in the log) [4.3], `Traces/TraceStore` (open traces, a memory reservation while reading,
+  `ReadReservation`) and `AllocationTraceHandler` with `AllocationTypesSource` and `AllocationTreeSource` (and the chart query,
+  `QueryAllocationChartAsync`, with `AllocationChartRequest` and `AllocationChartResult` in Contracts [4.11]). Application:
   `Allocations/AllocatedBetween` (which run's trace lies between two snapshots, or why none does), `DiffAllocations` and
   `AllocationsUnavailableException` (the trace of a question about snapshots cannot be used) [4.4] and
-  `Allocations/AllocationSession` (`TraceHandle`, reading again after a worker restart, `AllocationScope`, and
+  `Allocations/AllocationSession` (`TraceHandle`, reading again after a worker restart, `AllocationScope`, `QueryChartAsync`, and
   `StartRecord`, which records into the current session's folder and opens the trace). UI.ViewModels:
   `AllocationsViewModel` (the page), `AllocationTraceViewModel` (a trace: interval, type, stacks), `AllocationTypesViewModel`,
   `AllocationTreeViewModel`, `AllocationRowItem`, `AllocationTimelineGeometry`, `TimeInterval`; Record allocations and Stop
   on `ProcessesViewModel`. UI: `Views/Pages/AllocationsPage` and `Controls/AllocationTimeline` (drag selects the
   interval). Cli: `trace --profile allocations` and `AllocationsCommand` (`allocations`). Benchmarks: `allocations`.
 - **Fixtures.** The leak fixtures and known answers (ADR-013), `WasteFixtures` (LeakyConsole `--waste`) and `Waste.json`
-  [1.6].
+  [1.6]. `LeakyWpf` (a WPF app in code only, Windows targeting, run on Windows only: `--leak`, `--count`, `--clean`, `--live`) and `Wpf.json`,
+  checked by `WpfDetectorTests` [4.12].
 - **build/.** The worker deployment targets [0.1]; since 3.6 the scripts CI and the local gate share: `gate.sh` (the
   full gate, bash, replacing 1.9's `gate.ps1`), `test.sh` (a test tier: `fast` or `integration`, projects found rather
   than listed, TRX results), `fixture-dump.sh` (start LeakyConsole, dump it), `publish.sh` (self-contained builds, 2.3.6),

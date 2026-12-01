@@ -69,7 +69,7 @@ Ranked by value for cost.
 | Allocation model keyed by type and frame identity, absolute times, built in chunks; a streaming trace reader (Backlog 2.5); one worker resource scope for snapshots and traces | Live session, or allocations between two snapshots | L |
 | Analysis workspace per snapshot (Backlog 3.8 P21; done in sprint 4.9, ADR-044) | Analysis tabs | L |
 | Capture availability per operation, with seams per system | Capture on Linux and macOS | M |
-| Inspection applicability (`AppliesTo`) | WPF leak detectors | S |
+| Inspection applicability (`AppliesTo`; done in sprint 4.12 as `IInspection.NotApplicable`, ADR-020 amended) | WPF leak detectors | S |
 | Parallel loader; graph built straight into the mapped cache; objects-by-type index; gcdump loader memory (Backlog 1.8) | Larger dumps, gcdumps at scale | M to L |
 | Set retention bounded by the members' common dominator; field accessors resolved once (Backlog 1.6 M15); address index kept; path signature memo as an array | Faster analysis on large dumps | S to M each |
 

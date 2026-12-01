@@ -43,7 +43,7 @@ The lessons, scenario by scenario, and where each one's answer shows:
 The sample runs as you, never as administrator (HeapScope refuses while it runs elevated), at most three at once from one
 HeapScope window or command, and stops when HeapScope closes. A growing sample stops growing when its heap reaches 512 MB;
 stop it when you are done. Two scenarios that both block the finalizer thread (FinalizerBacklog and Waste) cannot run
-together. The lessons start with a capture, which runs on Windows and Linux and is untested on macOS. On Linux and macOS the Learn page
+together. The lessons start with a capture, which runs on Windows and Linux and, on macOS, is built and checked on Linux and awaits validation on a Mac. On Linux and macOS the Learn page
 notes who can capture whom.
 
 ## Finding your way
@@ -63,6 +63,23 @@ notes who can capture whom.
 - **Switching snapshots.** Each open snapshot keeps its own types grid (filter, sort, grouping), path, inspections and
   Retainers tab as you left them: selecting it again shows them without running anything again. A link into a snapshot
   you closed says so; open the dump again to look there.
+- **Analysis tabs.** New tab (Ctrl+T, Cmd+T on macOS) opens another analysis of the selected snapshot at its types grid,
+  with its own path, filter and Retainers tab, beside the ones you have; the inspections and Compare are the same in every
+  tab, so the tabs show on the Snapshot and Retainers tabs. A link opens in the tab you followed it from, and a link into
+  another snapshot in that snapshot's tab. Close a tab with its x or Ctrl+W; a snapshot keeps at least one tab, and up to 8.
+  Tabs are not kept when HeapScope closes or a dump is opened again.
+- **Charts.** The Retainers tab draws what its focus keeps alive as a chart, and the Allocations page draws its back traces
+  or call tree above the tree. Icicle shows each level as a row of bars, Sunburst as a ring around the center: the same
+  chart either way, a segment as wide (or as wide an angle) as its bytes. Hover over a segment for its name and size. On the
+  Retainers tab a click selects a bar or arc and a double-click focuses on it; on the Allocations page a click opens its row
+  in the tree below. The allocation chart is estimated from samples, like the tree; it shows six levels and leaves out frames
+  under 0.1 percent of the sampled bytes with what lies below them (the tree lists every frame), and a trace still being recorded
+  has none. The tab or page keeps the shape you chose while it is open.
+- **WPF leaks.** In a dump of a WPF app, three leak detectors find what only WPF itself keeps alive: binding sources without change
+  notification (WPF binding leaks), collections without change notification bound to an items control (WPF collection binding
+  leaks), and handlers added with DependencyPropertyDescriptor.AddValueChanged and never removed. What your app still reaches, such
+  as the bindings of an open window, is not counted. Each reports a type once it has 10 such objects. In a process without WPF
+  they say they do not apply, rather than finding nothing.
 - **Bookmarks.** Ctrl+D (Cmd+D on macOS) marks the shown object, or the selected row's object, with a color. Bookmarks
   of every open snapshot are listed together and come back when the same dump is opened again.
 - **Object sets.** Select several types (Ctrl or Shift and click, or Shift+Down) and press Ctrl+Shift+O (Cmd+Shift+O), or

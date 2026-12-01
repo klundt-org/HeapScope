@@ -361,17 +361,15 @@ public sealed partial class InspectionsViewModel : ObservableObject
                 return;
             }
 
-            // Detectors first, each group under its heading.
+            // Detectors first, each group under its heading; within a group, those that do not apply to this snapshot last.
             string? group = null;
-            foreach (var info in inspections.OrderBy(i => i.Kind == InspectionKinds.Leak ? 0 : 1))
+            foreach (var info in inspections.OrderBy(i => i.Kind == InspectionKinds.Leak ? 0 : 1).ThenBy(i => i.NotApplicable is null ? 0 : 1))
             {
                 var heading = info.Kind == InspectionKinds.Leak ? "Leak detectors" : "Memory waste";
-                Tiles.Add(new InspectionTileViewModel(info)
-                {
-                    Status = info.Unavailable is null ? "Waiting" : null,
-                    Summary = info.Unavailable,
-                    GroupHeader = heading == group ? null : heading,
-                });
+                var tile = new InspectionTileViewModel(info) { GroupHeader = heading == group ? null : heading };
+                tile.Status = tile.IsAvailable ? "Waiting" : null;
+                tile.Summary = tile.Reason;
+                Tiles.Add(tile);
                 group = heading;
             }
 

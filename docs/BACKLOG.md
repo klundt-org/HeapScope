@@ -13,7 +13,7 @@ Outside a sprint:
 Built in sprint 4.8:
 - The memory the drop before the mapped switch did not return (from 4.7): a local of the frame that loaded the graph kept it alive
   through the collection, in the worker and in `load-dump` (budgets.md); the switch runs after that frame returns now. The 8 GB
-  dump's figure is still to be measured again on claude-dev-2.
+  dump, measured again on 2026-12-01 (v4.12.0, claude-dev-2): 51 MB after the drop (1,866 MB in 4.7), the worker 44 MB (budgets.md).
 - A snapshot note when a load kept its references in memory (F12), and the graph's columns split into private and file-backed
   bytes for the memory mode's log (F13; the choice still counts all the columns, review M4).
 - A session document read during a save on Windows (the readers test, one run in five): read again briefly before "missing".
@@ -24,6 +24,10 @@ Built in sprint 4.8:
   Sprint 4.9's last full run (2026-11-27) failed three that pass alone: the load cancel (2.7 s against 2 s), the sample's
   CLI start (no "Stop it:" within 60 s), and `StartFailureTests`, whose message left out the log folder: find what that one
   shares with tests running beside it.
+- A worker crash on Linux CI (2026-12-01, PR #106, once; its rerun passed): the CI step that captures the fixture on .NET 9 with
+  the CLI and opens it saw the worker exit with SIGSEGV (exit code 139) at "Reading objects 100.0%", 1.2 s into the open. The
+  change was help text only, so the crash is native (likely the DAC) and intermittent. If it recurs, keep the worker's log and
+  the dump from the CI artifacts and find where it fails.
 
 Swept in sprint 3.12:
 - The intermittent dispatcher lag under load (from 0.3) and the worker's Server GC threads (from 0.3): traced (tasks 3 and
@@ -82,6 +86,15 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   the user's rights (security-privacy.md). A worker for untrusted dumps that runs with fewer rights (a restricted token or
   AppContainer on Windows, a user namespace with seccomp on Linux) would contain a dump made to attack it. 4.8 documents it and
   notes an elevated open.
+- The WPF detectors' follow-ups (sprint 4.12): an x:Name detector (deferred: the name scope's map holds the element for certain, but
+  an element taken out of the tree to be shown again looks the same as a leaked one; it needs both `_parent` fields, logical and
+  visual, and a rule for the scope's owner); the binding rows naming the bound property (the descriptor's name, a string read from
+  the dump); retained bytes on the WPF rows (they count the kept objects' own bytes, like the 2.6 detectors); what WPF keeps for an
+  IBindingList (a DataView, a BindingList), now left out unverified, with its own cause and fix if it is kept. Planned in sprint
+  4.13 (owner, 2026-12-01): the holders checked on .NET 8 and 9's WPF, and handlers piling up on one long-lived element.
+- Capabilities beyond snapshots (peer review 4.5 M12, its other half; sprint 4.12 built "applies" for inspections only): platform and
+  environment requirements for features and lessons (a WPF lesson on Windows only, capture or live sessions per system), said as
+  the inspections say "does not apply".
 - The tutorial's follow-ups (built in sprint 3.13, ADR-042): pre-built tutorial files (captures and traces shipped, so a
   lesson runs without starting the sample, and where capture is not available); a lesson on reading an object's
   fields (the Inspection scenario has none yet); a per-lesson platform or capability requirement, with the first lesson that
@@ -353,11 +366,11 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   reads or sends them (M2, a protocol change); measuring front end and worker memory with three Medium snapshots open, each with a
   full analysis path, and trimming the row lists of subjects and workspaces not shown (M3; sprint 4.9 made the worker
   evict the sets of snapshots not shown first, ADR-044); export marks for a gcdump's sampled counts (L17).
-- For sprint 4.10, from the 4.9 review (decided autonomously): before tabs multiply the state, measure the UI process's
-  working set and managed heap with three Medium snapshots open, each with a full path and an inspections run, and record it
-  in budgets.md (M6); tag the worker's sets by workspace (an opaque scope id, a protocol change) so a tab's hidden siblings
-  do not share the shown tab's preference (M4); make the workspace the navigator of its own views, so a link lands in the
-  tab it came from (M7). The 4.9 review's Lows are listed in docs/reviews/sprint-4.9.md.
+- From 4.10 (decided autonomously): "open in a new tab" from a row of a grid or the path (tabs start at the types grid now).
+- From the 4.11 review (decided autonomously): measure the allocation tree and its chart queried together (each runs the interval's
+  samples and, for back traces, the grouping) on the 600 s trace and a large synthetic one, in the `allocations` benchmark, and record
+  it in budgets.md (M6; the grouping's allocations were trimmed in 4.11); the allocation call tree and back traces in the CLI
+  (`allocations --view calltree|backtraces`), which has none yet (ADR-046). The 4.11 review's Lows are listed in docs/reviews/sprint-4.11.md.
 - More channels and formats (sprint 3.9 decided GitHub Releases with a Windows `.zip`, a Linux `.tar.gz` and the CLI's
   dotnet tool, ADR-039; product owner, 2026-10-31):
   - nuget.org for the dotnet tool: since 3.13.1 the owner uploads the release's package by hand (ADR-039). Next: publish
@@ -376,8 +389,8 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
 - One type entry among several with one name and module (from the 2.4 review M12): the set and the tree's Type grouping
   take every entry of the name; naming one entry (an unloaded `AssemblyLoadContext`'s stale copy) is an additive field.
 - Reveal an icicle bar's row by opening its dominator path (from the 2.4 review M13).
-- The navigator's history at the Snapshots page level, keyed by `NavigationTarget`, so Back returns from the Retainers
-  tab (from the 2.4 review L14; with 2.7's history).
+- The tab's history across its page tabs, keyed by `NavigationTarget`, so Back returns from the Retainers tab (from the 2.4
+  review L14; with 2.7's history; since 4.10 each analysis tab owns its path, ADR-045).
 - Extract the type grid toolbar (2.3.7 M14 rest, from 2.4): group by, filter and totals are repeated on the types
   grid and the Compare tab; extract it when a third grid needs it.
 - Typed fake rows for the older fakes (2.3.7 M15 rest, from 2.4): the type, instance and reference fakes still take

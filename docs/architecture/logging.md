@@ -44,20 +44,28 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   - "Offered the report of a run that closed unexpectedly, {report} ({n} found); the user chose ...".
 - **Workspaces (sprint 4.9, ADR-044)**, so "my results changed" or "the grid ran again" after a switch has its lines:
   - "Workspace shown: {path} (snapshot {id}), new, its views query the snapshot | kept as it was; a stopped inspection run
-    or stale growth tiles run if its Inspections tab is shown, and evicted result sets run again when paged, tab {tab}, {n}
-    workspaces open", logged before the tab is shown, so what the tab starts follows it (a new
-    workspace's first queries start just before it), and "Workspace of {path} closed: its types grid, path, inspections and retainers, and their result
-    sets, released"; a dump opened again says its workspace starts again.
+    or stale growth tiles run if its Inspections tab is shown, and evicted result sets run again when paged, analysis tab {id}
+    ({n} of {count}), page tab {Snapshot|Compare|Inspections|Retainers}, {n} workspaces open", logged before the page tab is
+    applied, so what it starts follows it (a new workspace's first queries start just before it), and "Workspace of {path}
+    closed: its {n} tabs (types grid, path, retainers), its inspections, and their result sets, released"; a dump opened again
+    says its workspace starts again.
   - A hidden workspace's inspections: "the run of {path} stopped after {done} of {total} inspections (their results dropped),
     its workspace no longer shown; it runs again when shown, baseline {baseline} kept", "the growth tiles' rerun of {path}
     stopped ...; {n} run when shown", and "the growth tiles of {path} run when shown ({n} stale)" for a baseline that changed
     while it was hidden; the rerun when shown logs "baseline {b} left for when shown".
   - A link into a snapshot no longer open: "A {kind} link of {snapshot} refused: the snapshot is no longer open".
+  - Tabs (sprint 4.10, ADR-045): "Tab shown ({why}): tab {id} of {path}, new, at the types grid | kept as it was, {n} of
+    {count}, page tab {tab}", where why is chosen (the strip), new (New tab), the tab shown closed, or a link of it; "Tab {id} of
+    {path} closed ({n} of {count}): its types grid, path and retainers, and their result sets, released ({n} tabs open)"; "New tab
+    of {path} refused: 8 tabs open"; and the tell's tab ("worker snapshot {id}, tab {scope}", Debug). Every "Analysis path:"
+    line names its tab ("in snapshot {id}, tab {tab}"), so a step or a link is tied to the tab it landed in; a path refusing a
+    link of another snapshot is a warning with the same names.
   - Which snapshot the worker keeps: the client's "The worker was not told the window shows {path}: no worker runs | not open
-    in worker generation N yet" and a failed tell (Information); "The worker was told the window shows ..." (Debug). The
-    worker's store logs an eviction of the shown snapshot's set, of a set of no snapshot, or of any set while none is shown, at Information with the
-    store's state ("{count}/{capacity} sets, {bytes}/{budget} bytes"); a hidden snapshot's eviction is Debug
-    (`Logging:File:MinimumLevel=Debug` shows them). A closed snapshot's sets: "Snapshot {id} closed: {n} of its result sets
+    in worker generation N yet" (Information), a failed tell (a warning), and "The worker was told the window shows ..." (Debug).
+    The worker's store names each eviction's set, its tab, the rule that took it (another snapshot's, another tab's, the least
+    recently used) and what the client shows, with the store's state ("{count}/{capacity} sets, {bytes}/{budget} bytes"). The
+    sets meant to go first, another snapshot's or another tab's, are logged at Debug (`Logging:File:MinimumLevel=Debug` shows
+    them); the least recently used, which can be the shown tab's own or the snapshot's shared inspections, at Information. A closed snapshot's sets: "Snapshot {id} closed: {n} of its result sets
     dropped". A re-run is the client's "Result set X was gone (evicted, or the worker restarted); the query ran again as Y"
     beside the worker's answer for Y.
 - **Correlation (sprint 2.3.7)**: every job (`JobTracker`: open, capture) and every CLI command runs under an
@@ -98,10 +106,16 @@ references such as "ARCHITECTURE.md 11" still name the right section.
     type steps, objects, bytes), with stopped-early, truncated and the root path fallback. Compare logs how its pair was
     chosen; result set re-runs are logged. The dominator tree logs its focus, grouping, row count, total, the trail
     (types, addresses, retained), the first 20 open keys, the revealed key and its row, and the first ten rows of the
-    list just opened (or the top); the icicle its widest bars; set retention the type, all and reachable members, what
+    list just opened (or the top); the icicle its widest bars; an allocation chart (ADR-046) its kind, interval, type, levels,
+    share, segment count, sampled bytes and samples, the rows left out under the share with their bytes, whether the segment cap
+    cut it, and for each level its segments and bytes and its five widest by frame, key and bytes, with how many more; the
+    allocation tree also the revealed row itself (name, total, own); set retention the type, all and reachable members, what
     they retain, the lower bound and the first ten retained types. Each user action on the Retainers tab (expand,
     collapse, focus, grouping, a link from another tab, a set) logs one line under its own activity, which its tree,
-    icicle and set queries join (sprint 2.4 and its review). Grid queries and the panel loads that go through `QueryRunner`
+    icicle and set queries join (sprint 2.4 and its review). The chart's shape (Icicle or Sunburst) logs one line, on the Retainers
+    tab and the Allocations page; on the Retainers tab a double-click on a segment logs its focus, and on the Allocations page every
+    segment clicked logs its key, frame, bytes and share, and one whose row the tree does not list says why (behind a "more" row,
+    or past the row limit). A chart that fails alone, or has no frame wide enough to draw, is logged as shown (ADR-046). Grid queries and the panel loads that go through `QueryRunner`
     run under an activity too, so their worker lines carry their trace id; the Object view's load does not yet (see
     Correlation above).
   - Monitoring logs each run's rules and, when a rule fires, the metric and its source, the threshold after steps, the
@@ -362,6 +376,16 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   ("references written to a temporary file and mapped (N MB, count, its path or folder)", or "in memory: ..." with why: the
   free space short, or the file not created, written or mapped). A load that falls back says so when it happens, as a warning
   ("References of {dump} kept in memory ...", with the next step), so a load that fails afterwards still has its cause.
+- Applies (sprint 4.12): the inspection list logs each inspection that does not apply to the snapshot with why ("Inspection {name}
+  does not apply to snapshot {id}: {reason}"), as it logs an unavailable one, and a run of one logs the same with the rule's version.
+  The reason says how many types were checked and how many had no module name. The WPF detectors' basis gives each holder type
+  (present or absent, its objects and the unreachable ones left out), the holders read, unreadable and released (a null source,
+  view or element: let go, not unread), those whose objects the app still reaches (live, left out), the collections left out as
+  notifying or binding lists and those whose interfaces could not be read (by type), the handlers on a static method or cached lambda,
+  the targets unread or not in the snapshot (a tracker with some is "read in part", said in handlers in the note; one with all
+  unread is unread), the descriptor tables avoided (none found: every tracker unread, so the run is refused with the layout message)
+  and the records whose table could not be read (unread), the handler lists cut at the cap; then the first 50 kept types with their counts and what fell
+  under the threshold. "Scanned" and "left out" count holders. Their parameters name the threshold, the holder type and the rule.
 - Right answers (sprint 4.6): an inspection that could not read some of what it checks logs "could not read N of M {what}" with its rule,
   version and basis (which names what it probed), and says it in the answer's note; one that read none is refused with the same line before
   it. The growing static collections detector's basis names the collections in static storage no field names, by type, and the counts it

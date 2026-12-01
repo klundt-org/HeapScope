@@ -238,6 +238,17 @@ references such as "ARCHITECTURE.md 4" still name the right section.
   (null: none), and the result set store evicts the sets of the other snapshots first, least recently used among them; then
   the rest, least recently used. Sets of no snapshot (traces, a synthetic graph) and Compare's diff and trend sets are never
   preferred for eviction. Before the client says anything, eviction is least recently used, as before.
+  Version 26 (sprint 4.10, ADR-045): `ShowSnapshotAsync(snapshotId, scope, ...)`: the client also says which of the snapshot's
+  tabs it shows (an id of its own); a new set of the shown snapshot is that tab's, and over the limits the shown snapshot's other
+  tabs' sets go after the other snapshots' and before the rest.
+  Version 27 (sprint 4.11, ADR-046): `IAllocationTraceService.QueryAllocationChartAsync(AllocationChartRequest)`: the call tree
+  or back traces of an interval and type as chart segments (`AllocationChartResult`, the icicle's `IcicleSegmentDto`), keyed like
+  the tree's rows, by default six levels and segments under 0.1 percent left out (Levels 1 to 20, MinShare 0.0001 to 0.5), with
+  the rows left out under the share and their bytes and whether the 20,000-segment cap cut it. A live trace is refused, as for the tree.
+  Version 28 (sprint 4.12, ADR-020 amended): `InspectionInfo.NotApplicable` and `InspectionResultDto.NotApplicable`, why an inspection
+  does not apply to the snapshot (a WPF detector on a process without WPF), apart from `Unavailable`; a run of one answers no rows
+  with that reason. The WPF detectors `wpf-binding-leaks`, `wpf-collection-binding-leaks` and `wpf-value-changed-handlers` are in the
+  catalog (catalog values alone bump nothing).
 - When to bump `WorkerProtocol.Version`: for a method added, removed or renamed, or a changed DTO shape (a field added, removed,
   renamed or retyped, a changed enum value). Not for new catalog values (an inspection, a detector) or new feature ids:
   front ends read those from the worker's own lists (`ListInspectionsAsync`, the availability list), and a feature id
@@ -272,7 +283,8 @@ for the requested page, never stored as one string per cell. The store evicts le
 sets or an estimated 256 MB, whichever comes first (the newest set is always kept). Each set names the snapshot it
 came from, and once the client has said which snapshot its window shows (`ShowSnapshotAsync`, ADR-044), the sets of
 the other snapshots are evicted first, least recently used among them, then the rest; sets of no snapshot (traces, a
-synthetic graph) and Compare's diff and trend sets are never preferred. Closing a snapshot drops its sets, so a page of one
+synthetic graph) and Compare's diff and trend sets are never preferred. With the tab shown (`scope`, ADR-045), a new set of the
+shown snapshot is that tab's (the inspections' sets are the snapshot's, shared by its tabs, and carry none), and the shown snapshot's other tabs' sets go after the other snapshots' and before the rest. Closing a snapshot drops its sets, so a page of one
 fails with `ResultSetNotFound` and its handle runs the query again on the reopened snapshot (a set a query adds just
 after the close stays until released or evicted). Evictions log as logging.md says. A set can carry an owner, for
 example a snapshot lease, disposed on release or eviction. Producers must stay compact (indices, counts, sizes),

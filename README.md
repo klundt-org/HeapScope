@@ -7,7 +7,7 @@
 Powered by [HeapScope](https://github.com/klundt-org/HeapScope) by Ray Klundt.
 
 A free, open source memory profiler for .NET 5 and later, as a desktop app and a command line tool. It runs on Windows and
-Linux, with untested macOS packages, and your memory dumps never leave your machine.
+Linux, with macOS packages built and checked on Linux and awaiting validation on a Mac, and your memory dumps never leave your machine.
 
 [Install it](INSTALL.md) | [User guide](docs/USER-GUIDE.md) | [Release notes](RELEASE-NOTES.md)
 
@@ -24,8 +24,8 @@ purpose.</sub>
 ### Leak detectors: memory keeps climbing, and you don't know why?
 
 Open a dump and read the list. HeapScope looks for event handler leaks, timers, disposed objects still referenced, growing
-static collections, undisposed service scopes, piles of `HttpClient`, async methods that never complete and a finalizer
-backlog.
+static collections, undisposed service scopes, piles of `HttpClient`, async methods that never complete, a finalizer
+backlog and, in WPF apps, bindings and value-changed handlers that WPF keeps alive.
 
 It checks for waste too: duplicate strings, oversized collections, sparse arrays and fragmentation. Each finding gives you
 the likely cause and a fix, and a leak detector's row opens the objects behind it (for a growing collection, the collection
@@ -132,10 +132,10 @@ HeapScope is in pre-release. Plainly:
 - **Windows and Linux: everything.** Capture dumps, record allocations, watch the Live page and analyze the results.
   On Linux, HeapScope captures the processes that run as your user; another user's process needs HeapScope run as that
   user, or as root for all but a full dump into HeapScope's own folders.
-- **macOS: built, untested.** Capturing and analyzing are built for macOS, but nobody has run them on a Mac. If capturing
-  fails, take a dump with `dotnet-dump` and open it. Each release has macOS packages, but they are built on Linux, not on a Mac, and have not been run.
+- **macOS: built and checked on Linux, awaiting validation on a Mac.** Capturing and analyzing are built for macOS, but they have not been run on a Mac yet. If capturing
+  fails, take a dump with `dotnet-dump` and open it. Each release has macOS packages, built and checked on Linux; they have not been run on a Mac yet.
   They are not signed or notarized, so macOS may refuse them. You can also build one on your Mac with `build/publish.sh`,
-  which is untested too.
+  which awaits validation on a Mac too.
 - **Unsigned builds.** Windows SmartScreen will warn you. [INSTALL.md](INSTALL.md) shows how to check a download against its
   checksums and build provenance.
 - **Modern .NET only.** It analyzes .NET 5 and later, not .NET Framework. Its answers are checked on every change against
@@ -146,8 +146,8 @@ HeapScope is in pre-release. Plainly:
 
 ## Get started
 
-Download a release for Windows or Linux, with no .NET needed, or get the CLI as a `dotnet tool`. Untested macOS packages
-are there too. [INSTALL.md](INSTALL.md) takes you from download to your first snapshot.
+Download a release for Windows or Linux, with no .NET needed, or get the CLI as a `dotnet tool`. macOS packages, built and checked on Linux and
+awaiting validation on a Mac, are there too. [INSTALL.md](INSTALL.md) takes you from download to your first snapshot.
 
 Your first answer, in a few minutes:
 1. Open the app and go to **Learn**, choose a lesson and press **Start lesson**: it starts HeapScope's own sample, a process
