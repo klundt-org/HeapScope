@@ -318,7 +318,7 @@ public sealed class MacFactsTests
         texts[5].ShouldBe("app (pid 7) runs as another user, so HeapScope cannot dump it. Run HeapScope as that user and capture again.");
         ElevationTexts.ColumnTipOn(HostSystem.MacOS).ShouldStartWith("\"Needs its user\" means you must run HeapScope as that process's user to capture it.");
         ElevationTexts.ShowHiddenOn(HostSystem.MacOS).ShouldBe("Show other users' processes");
-        ElevationTexts.LearnNoteOn(HostSystem.MacOS)!.ShouldStartWith("Capture on macOS is untested.");
+        ElevationTexts.LearnNoteOn(HostSystem.MacOS)!.ShouldStartWith("Capture on macOS is built and checked on Linux and still needs validation on a Mac.");
         ElevationTexts.NeedsMoreOn(HostSystem.Other).ShouldBe("Needs administrator");
     }
 
