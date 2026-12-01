@@ -46,7 +46,7 @@ internal static partial class CliCommands
         var top = TopOption();
         var all = AllOption();
         var format = FormatOption();
-        var baselineDump = new Option<FileInfo?>("--baseline") { Description = "An earlier dump of the same process: the leak detectors that measure growth (growing-static-collections) compare with it (sprint 2.6)." };
+        var baselineDump = new Option<FileInfo?>("--baseline") { Description = "An earlier dump of the same process: the leak detectors that measure growth (growing-static-collections) compare with it." };
 
         var command = new Command("inspect", "Find common memory waste (duplicate strings, empty and oversized collections, sparse and large arrays, the large object heap, finalizable objects, fragmentation) and name leaks (growing static collections, event handlers, timers, disposed but referenced objects, HttpClient instances, undisposed service scopes). Opens the dump first and reuses its index cache. Exit codes: 0 ok, 1 error (an unknown or unavailable inspection), 64 usage, 130 canceled.");
         command.Arguments.Add(dump);

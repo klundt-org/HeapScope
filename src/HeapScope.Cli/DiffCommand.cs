@@ -62,7 +62,7 @@ internal static partial class CliCommands
             }
         });
 
-        var matchObjects = new Option<bool>("--match-objects") { Description = "Add New and Dead objects per row, matched by address and type: only for two dumps of one process (sprint 3.3). An object moved by a compacting GC counts as dead and new." };
+        var matchObjects = new Option<bool>("--match-objects") { Description = "Add New and Dead objects per row, matched by address and type: only for two dumps of one process. An object moved by a compacting GC counts as dead and new." };
         var retained = RetainedOption("Add each row's retained bytes in both dumps and the delta (lower bounds; computes each dump's dominators the first time).");
         var allocated = new Option<bool>("--allocated") { Description = "Add what was allocated of each row between the two snapshots, what was collected since included: estimated from the allocation trace of the monitoring run (the app's Live page, Record allocations) during which both were captured. An empty cell means no sample." };
         var growthOf = new Option<string>("--growth-of") { Description = "What --fail-on-growth checks: total bytes (default) or one heap kind's bytes (gen0, gen1, gen2, loh, poh; with a size, not a percent).", DefaultValueFactory = _ => "total" };
