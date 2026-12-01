@@ -24,8 +24,8 @@ purpose.</sub>
 ### Leak detectors: memory keeps climbing, and you don't know why?
 
 Open a dump and read the list. HeapScope looks for event handler leaks, timers, disposed objects still referenced, growing
-static collections, undisposed service scopes, piles of `HttpClient`, async methods that never complete and a finalizer
-backlog.
+static collections, undisposed service scopes, piles of `HttpClient`, async methods that never complete, a finalizer
+backlog and, in WPF apps, bindings and value-changed handlers that WPF keeps alive.
 
 It checks for waste too: duplicate strings, oversized collections, sparse arrays and fragmentation. Each finding gives you
 the likely cause and a fix, and a leak detector's row opens the objects behind it (for a growing collection, the collection
