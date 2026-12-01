@@ -32,3 +32,29 @@
   single delegate in a field named as a field-like event; a timer is a periodic one in the queue; HttpClients count by
   the distinct handlers they own; what is left out is logged by reason with its most common keys. A detector row opens the type's reachable objects (`InstanceScope.Reachable`), never the whole
   type, so whole-type actions such as Retained by set stay with whole-type rows.
+- Amended in 4.6 (peer review 4.5 H2): an inspection that reads fields says what it could not read (`InspectionResult.Unread`: how many of
+  how many, and of what). The worker adds it to the answer's note ("N of M reachable timers could not be read, so they were not checked"),
+  and refuses an answer that could read none of it: a clean answer means checked, but for the detectors the Backlog names (review of
+  4.6, M17). The DTO keeps its shape; the counts reach clients as words.
+- Amended in 4.7 (peer review 4.5 H6): an inspection declares the memory it works in (`IInspection.WorkingBytes`: a byte per object by
+  default, Duplicate strings 49 bytes per string and its rows), and the worker runs it inside a memory reservation of that size,
+  refused with the reservations' next step when it cannot fit. Duplicate strings lists the 10,000 values that waste the most and
+  counts the rest in its totals and note (version 3).
+- Amended in 4.12 (peer review 4.5 M12): an inspection says whether it applies to a snapshot (`IInspection.NotApplicable(graph)`, null
+  by default), decided from the snapshot itself and before its capabilities: the WPF leak detectors apply when the snapshot shows WPF
+  was loaded (below). One that does not apply is listed with why (`InspectionInfo.NotApplicable`; its
+  `Unavailable` is then null, since there is nothing to look for either way) and, when run, answers no rows with that reason
+  (`InspectionResult.DoesNotApply`, `InspectionResultDto.NotApplicable`, protocol 28), never "0 found": nothing was looked for. The
+  worker logs it as it logs an unavailable one; the Inspections page shows the reason on the tile, does not run it and lists it last
+  in its group, and `inspect` says "does not apply" with the reason and exits 0 (JSON: no count, null; CSV: the reason alone). A
+  snapshot applies when one of its types comes from WindowsBase.dll or is named as one of WPF's own (a single-file app or a
+  gcdump may record no module), and the reason says how many types were checked. "Applies" is a rule of inspections only; features
+  and lessons with platform requirements are M12's other half (Backlog). The WPF detectors follow holders verified field by field
+  in dumps of the WPF fixture (LeakyWpf), as the 2.6 detectors follow the runtime's, and count an object only when WPF's holders
+  alone keep it: reachable from the roots, but not by a walk that avoids the holders (`Reachability.ComputeAvoiding`). A live
+  binding, an items control on screen or a handler on a shown element keeps the same holders, so the fixture's `--live` look-alikes
+  stand beside every leak and must not be counted (review of 4.12, H1). A value-changed handler counts only when its element is
+  gone from the app, whatever keeps its subscriber, and a row holds objects of one type. A holder's table that could not be read (a
+  descriptor's, or none found) makes its holders unread, since the walk would take what it keeps for live. The walk reserves about
+  5.25 bytes per object (`WorkingBytes`). A pattern whose leaked case cannot be told from a wanted one is deferred (x:Name),
+  precision over recall as before.

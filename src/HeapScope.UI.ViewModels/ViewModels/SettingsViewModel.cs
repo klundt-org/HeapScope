@@ -31,10 +31,11 @@ using Microsoft.Extensions.Logging;
 namespace HeapScope.UI.ViewModels;
 
 /// <summary>
-/// The Settings page (sprint 3.12, B1; owner, 2026-11-12), above About: its Logging section has Include filter text in logs
+/// The Settings page (owner, 2026-11-12), above About: its Logging section has Include filter text in logs
 /// (on by default; the app, the worker and the command line follow it), Include dump values in logs (off by default, and
 /// turned on only after the user confirms; owner, 2026-11-19), Purge logs and Purge all, which asks first. The page shows the
-/// settings file each time it is shown, since the command line can change it while the app runs.
+/// settings file each time it is shown, since the command line can change it while the app runs. Its
+/// Dumps section has the DAC folder (typed or chosen) and Download missing DACs from Microsoft, which asks first (ADR-017).
 /// </summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
@@ -43,6 +44,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ILogger? _logger;
     private bool _reverting;
     private bool _confirming;
+    private bool _confirmingSymbols;
+
+    [ObservableProperty]
+    private string? _dacFolder;
+
+    [ObservableProperty]
+    private bool _allowMicrosoftSymbolServer;
 
     [ObservableProperty]
     private bool _includeFilterTextInLogs;
@@ -65,8 +73,25 @@ public sealed partial class SettingsViewModel : ObservableObject
         _reverting = true;
         IncludeFilterTextInLogs = settings.IncludeFilterTextInLogs;
         IncludeDumpValuesInLogs = settings.IncludeDumpValuesInLogs;
+        DacFolder = settings.DacFolder;
+        AllowMicrosoftSymbolServer = settings.AllowMicrosoftSymbolServer;
         _reverting = false;
     }
+
+    /// <summary>The question asked before downloads are turned on, while it is open (tests wait for it).</summary>
+    internal Task SymbolServerConfirmation { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// A note when this installation's configuration (appsettings, or the command line) decides the DAC lookup instead of the
+    /// page; null when the page decides.
+    /// </summary>
+    public string? DacConfiguredNote => (_settings.ConfiguredDacFolder, _settings.ConfiguredSymbolServer) switch
+    {
+        (null, false) => null,
+        ({ } folder, false) => string.Format(CultureInfo.CurrentCulture, InfoTexts.DacFolderConfigured, folder),
+        (null, true) => InfoTexts.SymbolServerConfigured,
+        ({ } folder, true) => string.Format(CultureInfo.CurrentCulture, InfoTexts.DacFolderConfigured, folder) + " " + InfoTexts.SymbolServerConfigured,
+    };
 
     /// <summary>The question asked before dump values are turned on, while it is open (tests wait for it).</summary>
     internal Task DumpValuesConfirmation { get; private set; } = Task.CompletedTask;
@@ -82,8 +107,128 @@ public sealed partial class SettingsViewModel : ObservableObject
         _reverting = true;
         IncludeFilterTextInLogs = _settings.IncludeFilterTextInLogs;
         IncludeDumpValuesInLogs = _settings.IncludeDumpValuesInLogs;
+        if (!_confirmingSymbols)
+        {
+            DacFolder = _settings.DacFolder;
+            AllowMicrosoftSymbolServer = _settings.AllowMicrosoftSymbolServer;
+        }
+
         _reverting = false;
     }
+
+    /// <summary>Saves the DAC folder as typed; an empty box clears it.</summary>
+    [RelayCommand]
+    private Task SaveDacFolderAsync() => SaveAsync(DacFolder);
+
+    /// <summary>Asks for the DAC folder, then saves it.</summary>
+    [RelayCommand]
+    private async Task PickDacFolderAsync()
+    {
+        if (await _interaction.PickFolderAsync(InfoTexts.DacFolderPickerTitle) is { } folder)
+        {
+            await SaveAsync(folder);
+        }
+    }
+
+    private async Task SaveAsync(string? folder)
+    {
+        try
+        {
+            // Off the UI thread: checking a folder on a drive that is gone can take many seconds.
+            var saved = await Task.Run(() => _settings.SetDacFolder(folder));
+            Status = saved is null ? InfoTexts.DacFolderCleared : string.Format(CultureInfo.CurrentCulture, InfoTexts.DacFolderSaved, saved);
+            DacFolder = saved;
+        }
+        catch (ArgumentException ex)
+        {
+            // Nothing saved: the box keeps what was typed, so it can be corrected.
+            _logger?.LogInformation("DAC folder not saved: {Reason}", ex.Message);
+            Status = "Not saved: " + ex.Message;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger?.LogWarning(ex, "The setting could not be saved to {File}", _settings.SettingsPath);
+            Status = $"The setting could not be saved to {_settings.SettingsPath}: {ex.Message}";
+        }
+    }
+
+    partial void OnAllowMicrosoftSymbolServerChanged(bool value)
+    {
+        if (_reverting)
+        {
+            return;
+        }
+
+        if (_confirmingSymbols)
+        {
+            RevertSymbols(true);
+            return;
+        }
+
+        if (value)
+        {
+            // As dump values (ADR-017 amended): not saved until the user says yes.
+            _confirmingSymbols = true;
+            SymbolServerConfirmation = ConfirmSymbolServerAsync();
+            return;
+        }
+
+        SaveSymbolServer(false);
+    }
+
+    private async Task ConfirmSymbolServerAsync()
+    {
+        bool yes;
+        try
+        {
+            yes = await _interaction.ConfirmAsync(InfoTexts.SymbolServerQuestionTitle, InfoTexts.SymbolServerQuestion, SymbolServerConfirm, SymbolServerCancel);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "The question to download missing DACs could not be shown; the setting stays off");
+            yes = false;
+        }
+        finally
+        {
+            _confirmingSymbols = false;
+        }
+
+        _logger?.LogInformation("Asked to download missing DACs from Microsoft's symbol server; the user answered {Answer}", yes ? "yes" : "no");
+        if (yes)
+        {
+            SaveSymbolServer(true);
+        }
+        else
+        {
+            RevertSymbols(false);
+        }
+    }
+
+    private void SaveSymbolServer(bool allow)
+    {
+        try
+        {
+            _settings.SetAllowMicrosoftSymbolServer(allow);
+            Status = allow ? InfoTexts.SymbolServerOn : InfoTexts.SymbolServerOff;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger?.LogWarning(ex, "The setting could not be saved to {File}", _settings.SettingsPath);
+            Status = $"The setting could not be saved to {_settings.SettingsPath}: {ex.Message}";
+            RevertSymbols(!allow);
+        }
+    }
+
+    private void RevertSymbols(bool allow)
+    {
+        _reverting = true;
+        AllowMicrosoftSymbolServer = allow;
+        _reverting = false;
+    }
+
+    public const string SymbolServerConfirm = "Allow downloads";
+
+    public const string SymbolServerCancel = "Cancel";
 
     /// <summary>Where the logs are, shown under the buttons.</summary>
     public string LogFolder => _settings.LogFolder;
@@ -121,7 +266,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         if (_confirming)
         {
-            // The question is open (review M8): the box shows on until it is answered.
+            // The question is open: the box shows on until it is answered.
             Revert(true);
             return;
         }
@@ -146,7 +291,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            // Never on without an answer (review M8): the question could not be shown, so nothing is saved.
+            // Never on without an answer: the question could not be shown, so nothing is saved.
             _logger?.LogWarning(ex, "The question to include dump values in logs could not be shown; the setting stays off");
             yes = false;
         }
@@ -201,7 +346,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The review's M10: the log folder could not be listed; shown with a next step, not the last-chance dialog.
+            // The log folder could not be listed; shown with a next step, not the last-chance dialog.
             _logger?.LogWarning(ex, "Purge logs could not list {Folder}", _settings.LogFolder);
             Status = Stopped(ex);
         }
@@ -232,17 +377,21 @@ public sealed partial class SettingsViewModel : ObservableObject
             }
 
             var (done, deleted) = await _settings.PurgeAllAsync(cancellationToken);
+            // The bookmarks are gone from disk, so from the screen too (they stayed listed).
+            Purged?.Invoke(this, EventArgs.Empty);
             Status = deleted.Complete
                 ? string.Create(CultureInfo.CurrentCulture, $"Deleted everything HeapScope keeps: {done.Sessions} sessions, {deleted.Files.Count} files ({Format.Bytes(deleted.Bytes)}).")
                 : Failed(deleted.Failed!);
         }
         catch (InvalidOperationException ex)
         {
+            // What the user was shown, for the log.
+            _logger?.LogInformation("{Section} shown as: {Message}", "Purge all", ex.Message);
             Status = "Nothing was deleted: " + ex.Message;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HeapScope.Application.Workers.WorkerException)
         {
-            // The review's M10: a folder that could not be listed, or a snapshot the worker could not close; the service logged it.
+            // A folder that could not be listed, or a snapshot the worker could not close; the service logged it.
             _logger?.LogWarning(ex, "Purge all stopped");
             Status = Stopped(ex);
         }
@@ -252,6 +401,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Raised after Purge all deleted what it lists, so views that show it (the bookmarks) let go of it.</summary>
+    public event EventHandler? Purged;
+
     public const string PurgeAllTitle = "Delete everything HeapScope keeps?";
 
     public const string PurgeAllConfirm = "Delete everything";
@@ -260,7 +412,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>
     /// What Purge all would ask now, without asking: the screenshot run shows it in the real question window and answers
-    /// Cancel itself (sprint 4.1), since a smoke run answers every question yes. Null when HeapScope refuses to purge now.
+    /// Cancel itself, since a smoke run answers every question yes. Null when HeapScope refuses to purge now.
     /// </summary>
     public async Task<string?> PurgeAllQuestionAsync()
     {

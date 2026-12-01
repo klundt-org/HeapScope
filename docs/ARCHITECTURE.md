@@ -15,6 +15,7 @@ traffic, takes snapshots over time, and uses HeapScope to find what is growing a
 - Type summaries, snapshot diffs, object inspection, simple inspections (duplicate strings, LOH, collections).
 - Live counters, live allocations (sprint 4.3) and timed snapshots.
 - Reverse references, retention paths, dominator tree, retained sizes, smart leak detectors.
+- The dominator tree and the allocation trees as charts, an icicle or a sunburst of the same segments (sprint 4.11, ADR-046).
 - A CLI with the same capabilities as the UI, usable in automation.
 - Linux and macOS core dumps read on the system that took them (sprint 2.3.5, ADR-025); capture on Linux since sprint 4.1,
   on macOS since sprint 4.2 (untested).
@@ -79,7 +80,7 @@ Capture and sessions (sprint 1.1):
   mappings in `/proc/<pid>/maps`; on macOS, since 4.2 and untested, libproc's regions or, when larger, the physical footprint's
   fallback, plus the shared cache) plus 16 MB of streams; when the walk is denied, private bytes x 1.1 + 384 MB for images
   and mapped files + 16 MB. Free space comes from `GetDiskFreeSpaceEx` on the folder itself (UNC paths and mount points;
-  elsewhere `DriveInfo` on the folder, which asks its file system), and 1 GB is always left free. The capture's log line
+  elsewhere `DriveInfo` on the folder, which asks its file system), and 1 GB is always left free, plus room for the dump's index caches (0.9 of the dump, `DumpCapturer.ReserveFor`, since 4.7). The capture's log line
   names the estimate beside the size written, so each system's margin shows in the logs. The dump is
   written to `<name>.dmp.partial` and renamed only on success; an existing file is never overwritten. The runtime's
   createdump runs inside the target under the target's account and cannot be stopped safely, so a cancel waits until
@@ -137,7 +138,9 @@ build/                         Shared MSBuild targets (worker and sample deploym
 src/
   HeapScope.Core               Domain model: snapshot abstraction, capability model, compact graph,
                                type table, root model, string table; the data folder, private files and the user's
-                               settings every process shares (sprint 3.12). No dependencies at all.
+                               settings every process shares (sprint 3.12); the machine's and the process's memory
+                               (SystemMemory, ProcessMemory, sprint 4.7); a load's references in a mapped
+                               private temporary file (EdgeStore, 4.7). No dependencies at all.
   HeapScope.Analysis           Algorithms over the compact graph.
   HeapScope.Storage            On-disk index cache format, versioning, read/write.
   HeapScope.Capture            Process discovery, dump/gcdump capture, live counters, timed snapshots.
@@ -181,6 +184,8 @@ tests/
   HeapScope.Architecture.Tests Enforces the dependency rules below.
   HeapScope.Integration.Tests  Real worker processes, fixtures, real dumps, known answers. References Storage,
                                Analysis and the three loaders to test them in process, and runs the built CLI and app.
+                               Targets net10.0 and runs on Windows and, since sprint 4.7, Linux (light tier; the tests
+                               of what only Windows has skip there and say why).
   HeapScope.Benchmarks.Tests   The benchmarks' rules on recorded numbers (`UiStallAttribution`, sprint 3.12).
   HeapScope.Sample.Tests       The sample's scenarios and command line, and the Learn page's lessons against them and the
                                wording table (sprint 3.13).
@@ -191,15 +196,19 @@ perf/
 2.3.6; no macOS runners since 2026-10-31).
 .github/workflows/fuzz.yml     Nightly mutation tests with more iterations (sprint 3.7).
 .github/workflows/release.yml  Release builds (win-x64 .zip; linux-x64 and untested macOS .tar.gz; the CLI's dotnet tool), SBOM, checksums
-                               and attestations (sprint 3.7; ADR-039).
+                               and attestations (sprint 3.7; ADR-039); a draft, built and run, published last (sprint 4.8).
 .github/workflows/skia-native.yml SkiaSharp's native library built without the DNG SDK and piex (ADR-038).
 fixtures/
   Leaks                        Shared leak implementations and semantic fixtures (namespace Fixtures.Leaks).
+                               Leaks, LeakyApi and LeakyConsole build for net8.0, net9.0 and net10.0 (sprint 4.7;
+                               HEAPSCOPE_FIXTURE_RUNTIME picks the one the tests run).
   LeakyApi                     ASP.NET Core API with switchable, scalable leaks.
   LeakyConsole                 Minimal console leaker for fast tests.
   LoadGen                      Load generator for LeakyApi; also captures dumps for the scripts.
   DenseHeap                    Grows a dense heap of real Roslyn compiler objects (about 3 references per object)
                                to a target size and waits to be dumped (sprint 1.2).
+  LeakyWpf                     A WPF app in code only (no window shown) that makes the WPF leaks and their live look-alikes
+                               (sprint 4.12); net10.0-windows with Windows targeting, run on Windows only.
   KnownAnswers                 One JSON file per leak: what the analysis must find.
   scripts/                     Scripts producing Small and Medium sample dumps.
 ```
@@ -267,7 +276,12 @@ flowchart TD
 
 Rules:
 - Core references nothing, not even Microsoft.Extensions.*. It holds domain types and data structures, plus the data
-  folder, private files and user settings every process shares.
+  folder, private files and user settings every process shares, and (since 4.7) the readings of memory every process needs: it
+  calls the system for those only (GlobalMemoryStatusEx, /proc and cgroup files, sysctl, proc_pid_rusage), and since 4.8, run with
+  sudo on Linux, to know the invoking user and give that user what HeapScope writes (`InvokingUser`: /etc/passwd and `lchown`),
+  nothing else. The
+  graph builder may create a private temporary file and map it read-only (the base library's memory-mapped files, its only
+  `unsafe` code), for a load's references (graph-format.md 6.3).
   ThirdParty.GcDump references no Microsoft.Extensions.* either.
 - UI and UI.ViewModels never reference Loaders, Analysis, Storage, Capture, Worker or any diagnostics library directly
   (diagnostics libraries do load into the UI process, through Capture via Application). UI.ViewModels references no
@@ -281,6 +295,17 @@ Rules:
   graph (`obj/project.assets.json`, so references added by imported props and targets count) plus build-order-only
   references from the project and the shared targets it imports. It also checks every compiled assembly reference
   (solution assemblies and the governed package assemblies) against the same table.
+
+### 3.2 Page model (ADR-044, ADR-045)
+
+The Snapshots page keeps an analysis per open snapshot (`SnapshotAnalysisViewModel`): its tabs, each a workspace
+(`SnapshotWorkspaceViewModel`) with its own types grid, analysis path and retainers, and the inspections they share. The page
+shows the selected snapshot's current tab, and its views bind through the page to it; switching snapshots or tabs shows them as
+they were and queries nothing, and closing a tab or a snapshot disposes what it held. Compare, Trend and the bookmarks belong to
+the page, across snapshots. Every link is a `NavigationTarget`: a tab routes a link of its snapshot into itself and hands one
+into another snapshot to the page, which shows that snapshot's current tab and refuses a link of a snapshot no longer open. The
+page tells the worker which snapshot and tab are shown, so the worker's result set store evicts the other snapshots' sets first,
+then the shown snapshot's other tabs' (process-model.md). A view model file stays at 600 lines or fewer, split along its parts (DEVELOPER.md 4).
 
 ## 4. Process model and IPC
 
@@ -357,18 +382,18 @@ The table matches `Directory.Packages.props`, the authoritative list.
 
 | Package | Version | License | Used by |
 |---|---|---|---|
-| Microsoft.Extensions.Hosting (+ Abstractions, Logging.Abstractions, Options) | 10.0.14 | MIT | Worker, Application, Capture, Cli, UI |
-| System.IO.Hashing | 10.0.14 | MIT | Storage, Analysis |
+| Microsoft.Extensions.Hosting (+ Abstractions, Logging.Abstractions, Options) | 10.0.15 | MIT | Worker, Application, Capture, Cli, UI |
+| System.IO.Hashing | 10.0.15 | MIT | Storage, Analysis |
 | StreamJsonRpc | 2.26.150 | MIT | Worker, Application |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | UI.ViewModels, UI |
-| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless | 12.1.5 | MIT (natives: ANGLE BSD-3, SkiaSharp and HarfBuzzSharp MIT; SkiaSharp's native library in published builds is HeapScope's own build without the DNG SDK and piex, ADR-038) | UI, UI tests (2.3.6) |
-| Avalonia.Fonts.Inter | 12.1.5 | MIT (the Inter typeface in it is SIL OFL 1.1, allowed for fonts; ADR-040) | UI (shipped since 3.10) |
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless | 12.1.6 | MIT (natives: ANGLE BSD-3, SkiaSharp and HarfBuzzSharp MIT; SkiaSharp's native library in published builds is HeapScope's own build without the DNG SDK and piex, ADR-038) | UI, UI tests (2.3.6) |
+| Avalonia.Fonts.Inter | 12.1.6 | MIT (the Inter typeface in it is SIL OFL 1.1, allowed for fonts; ADR-040) | UI (shipped since 3.10) |
 | Avalonia.Controls.DataGrid | 12.1.2 | MIT | UI (2.3.6) |
-| System.CommandLine | 2.0.14 | MIT | Cli |
+| System.CommandLine | 2.0.15 | MIT | Cli |
 | Microsoft.Diagnostics.Runtime (ClrMD) | 4.2.751201 | MIT | Loaders.ClrMd |
 | Microsoft.Diagnostics.NETCore.Client | 0.2.750501 | MIT | Capture |
 | Microsoft.Diagnostics.Tracing.TraceEvent | 4.0.2 | MIT | Capture (Loaders.GcDump in 1.8, Loaders.Trace in 2.5) |
-| Microsoft.CodeAnalysis.CSharp | 5.9.0 | MIT | DenseHeap fixture |
+| Microsoft.CodeAnalysis.CSharp | 5.12.0 | MIT | DenseHeap fixture |
 | xunit.v3 | 4.0.3 | Apache 2.0 | tests |
 | Shouldly | 4.3.0 | BSD 3-Clause | tests |
 

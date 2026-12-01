@@ -1,10 +1,43 @@
-4.5.0: GC handles of Server GC processes.
+4.12.0: WPF leak detectors.
 
-- Full dumps of Server GC processes with fewer heaps than processors lacked GC handles in every earlier version, so live objects
-  could look unreachable and be left out by inspect, retained-by and paths. Open such dumps again: their index cache is rebuilt (4.5.0).
-- heapscope-cli diff --allocated adds what was allocated between two snapshots that the app captured during one run that
-  recorded allocations (4.4.0).
-- heapscope-cli capture --kind gcdump keeps the names of the types when a trace of the process is recorded meanwhile (4.4.0).
-- heapscope-cli sample has scenarios of allocation bursts (4.3.0) and of objects allocated and dropped (4.4.0).
+- inspect runs three WPF leak detectors (wpf-binding-leaks, wpf-collection-binding-leaks, wpf-value-changed-handlers) (4.12.0).
+- An inspection that does not apply to the dump (a WPF detector on a process without WPF) says "does not apply" with why and exits 0;
+  its JSON has no count (null) and a NotApplicable member, its CSV the reason in a NotApplicable column (4.12.0).
+- set --inspection with a row of an inspection that does not apply says why instead of "there is no row 0" (4.12.0).
+- The help of diff --match-objects, inspect --baseline and set --unreachable and --compared-with no longer names sprints (4.12.0).
+
+4.11.0: Sunburst.
+
+- No change to the commands (4.11.0).
+
+4.10.0: Analysis tabs.
+
+- No change to the commands (4.10.0).
+
+4.9.0: Workspaces.
+
+- No change to the commands: the worker behind them keeps more result sets and lets go of a closed snapshot's at once (4.9.0).
+
+4.8.0: Ready to release.
+
+- Every --format json output starts with "Format": 1, and inspect without a name writes {"Format": 1, "Inspections": [...]} (4.8.0).
+- settings --saved-dac-folder <folder|none> and --symbol-server on|off (on with --yes) save the DAC lookup the app uses too (4.8.0).
+- Run with sudo on Linux, it keeps your data folder, gives you the files it writes, and ignores a saved DAC folder and download choice (4.8.0).
+- A refusal for a missing DAC names a DAC folder it could not search, and why (4.8.0).
+- A log that cannot be written is said once on stderr (4.8.0).
+
+4.7.0: Runtimes, Linux and large heaps.
+
+- Dumps of .NET 8 and 9 are tested; another version opens with a note, one from before .NET 5 says it is not supported (4.7.0).
+- A Windows heap dump of .NET 8, which lacks the statics' memory, says so instead of calling what statics hold unreachable (4.7.0).
+- open of a large dump uses about a third less memory; its references go to a private temporary file while it loads (4.7.0).
+- record starts writing at once, and its default limit is 512 MB, lowered to fit the machine (4.7.0).
+
+4.6.0: Right answers.
+
+- inspect says how many objects a detector could not read, and refuses an answer that read none of them, instead of "0 found" (4.6.0).
+- Every command says an appsettings.json it cannot read with its file and line, and logs a start that fails (4.6.0).
+- A recording whose process stops answering, as in a debugger, ends after a while and says so (4.6.0).
+- Struct statics are named by their field in paths and object; the index cache of a dump opened again is rebuilt (4.6.0).
 
 All release notes: https://github.com/klundt-org/HeapScope/blob/main/RELEASE-NOTES.md

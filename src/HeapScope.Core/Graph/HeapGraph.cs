@@ -112,7 +112,7 @@ public sealed class HeapGraph : IDisposable
     public StringTable Strings { get; }
 
     /// <summary>
-    /// The dependent handles merged into the CSR as edges, sorted by primary then secondary (sprint 2.2), so an edge can be
+    /// The dependent handles merged into the CSR as edges, sorted by primary then secondary, so an edge can be
     /// told apart from a field reference: <see cref="IsDependentHandleEdge"/>.
     /// </summary>
     public Column<DependentHandle> DependentHandles { get; }
@@ -127,6 +127,20 @@ public sealed class HeapGraph : IDisposable
     public long ColumnBytes =>
         Addresses.ByteLength + TypeIndices.ByteLength + Sizes.ByteLength + HeapKinds.ByteLength + Flags.ByteLength
         + EdgeStarts.ByteLength + Edges.ByteLength + LargeSizes.ByteLength + DependentHandles.ByteLength;
+
+    /// <summary>
+    /// The part of <see cref="ColumnBytes"/> that is a view of a file: the references' temporary file of a load,
+    /// or a mapped index cache. The rest is the process's private memory, which the memory mode counts.
+    /// </summary>
+    public long FileBackedColumnBytes =>
+        Bytes(Addresses) + Bytes(TypeIndices) + Bytes(Sizes) + Bytes(HeapKinds) + Bytes(Flags)
+        + Bytes(EdgeStarts) + Bytes(Edges) + Bytes(LargeSizes) + Bytes(DependentHandles);
+
+    /// <summary>The part of <see cref="ColumnBytes"/> in the process's private memory.</summary>
+    public long PrivateColumnBytes => ColumnBytes - FileBackedColumnBytes;
+
+    private static long Bytes<T>(Column<T> column)
+        where T : unmanaged => column.IsFileBacked ? column.ByteLength : 0;
 
     /// <summary>Sum of all shallow sizes, computed once at construction (immutable, safe for concurrent readers).</summary>
     public ulong TotalSize => _totalSize;
@@ -225,7 +239,7 @@ public sealed class HeapGraph : IDisposable
     }
 
     /// <summary>
-    /// Disposes <paramref name="owned"/> together with this graph (sprint 2.1): an optional index over the graph, such as
+    /// Disposes <paramref name="owned"/> together with this graph: an optional index over the graph, such as
     /// <see cref="ReverseReferences"/> mapped from a sidecar, then lives exactly as long as the graph, which a snapshot
     /// releases only after its last lease. Returns false, without taking ownership, when the graph is already disposed.
     /// </summary>

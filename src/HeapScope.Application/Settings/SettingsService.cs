@@ -36,7 +36,7 @@ using Microsoft.Extensions.Options;
 namespace HeapScope.Application.Settings;
 
 /// <summary>
-/// The Settings page's work (sprint 3.12, B1; owner, 2026-11-12): the user's settings (<see cref="HeapScopeSettings"/>, shared
+/// The Settings page's work (owner, 2026-11-12): the user's settings (<see cref="HeapScopeSettings"/>, shared
 /// by the app, the worker and the command line), and deleting HeapScope's logs or everything it keeps. Purge all deletes the
 /// logs, every session of the library (the current one too) with HeapScope's own caches of their dumps, and the bookmarks.
 /// It never touches a dump outside the library or that dump's caches, and keeps the trusted DACs and the index cache key.
@@ -51,6 +51,8 @@ public sealed class SettingsService
     private readonly FileLoggerProvider? _logs;
     private readonly HeapScopeFolders _folders;
     private readonly string _cacheRoot;
+    private readonly string? _configuredDacFolder;
+    private readonly bool _configuredSymbolServer;
     private readonly ILogger _logger;
     private long _dumpValuesOffAt;
 
@@ -75,6 +77,8 @@ public sealed class SettingsService
         _logs = logs;
         _folders = folders ?? HeapScopeFolders.Default;
         _cacheRoot = (workerOptions?.Value.DataFolder is { Length: > 0 } data ? new HeapScopeFolders(data) : _folders).Cache;
+        _configuredDacFolder = string.IsNullOrWhiteSpace(workerOptions?.Value.DacFolder) ? null : workerOptions.Value.DacFolder;
+        _configuredSymbolServer = workerOptions?.Value.AllowMicrosoftSymbolServer ?? false;
         _logger = logger ?? NullLogger<SettingsService>.Instance;
     }
 
@@ -84,10 +88,16 @@ public sealed class SettingsService
     /// </summary>
     public static bool FilterTextInLogs => LogPrivacy.Current.IncludeFilterText;
 
-    /// <summary>What this process may write into its log now, for its start line: "filter text on, dump values off" (sprint 3.13.2).</summary>
+    /// <summary>
+    /// Whether the saved settings allow filter text in the log, read from the file now: for a line written without a host (a failed start, a
+    /// crash), and off when the file cannot be read.
+    /// </summary>
+    public static bool FilterTextInLogsSaved => HeapScopeSettings.TryRead(HeapScopeFolders.Default, out var settings) && settings.IncludeFilterTextInLogs;
+
+    /// <summary>What this process may write into its log now, for its start line: "filter text on, dump values off".</summary>
     public static string LogPrivacyFollowed => LogPrivacy.Current.Describe();
 
-    /// <summary>The settings file this process follows, for its start line (sprint 3.12 review M19).</summary>
+    /// <summary>The settings file this process follows, for its start line.</summary>
     public static string SettingsFileFollowed => LogPrivacy.Current.SettingsFile;
 
     /// <summary>The settings file, for the log and the page.</summary>
@@ -103,12 +113,16 @@ public sealed class SettingsService
     /// <exception cref="IOException">The settings file could not be written.</exception>
     public void SetIncludeFilterTextInLogs(bool include)
     {
-        var settings = ReadForSave() with { IncludeFilterTextInLogs = include };
-        settings.Save(_folders);
+        // Under the settings file's lock, so two processes that change a setting each keep the other's.
+        using (PrivateJsonFile.Lock(SettingsPath))
+        {
+            (ReadForSave() with { IncludeFilterTextInLogs = include }).Save(_folders);
+        }
+
         _logger.LogInformation("Setting saved to {File}: include filter text in logs {State}", SettingsPath, include ? "on" : "off");
     }
 
-    /// <summary>Include dump values in logs, as saved (off when nothing is saved; sprint 3.13.2).</summary>
+    /// <summary>Include dump values in logs, as saved (off when nothing is saved).</summary>
     public bool IncludeDumpValuesInLogs => HeapScopeSettings.Read(_folders).IncludeDumpValuesInLogs;
 
     /// <summary>
@@ -118,8 +132,11 @@ public sealed class SettingsService
     /// <exception cref="IOException">The settings file could not be written.</exception>
     public void SetIncludeDumpValuesInLogs(bool include)
     {
-        var settings = ReadForSave() with { IncludeDumpValuesInLogs = include };
-        settings.Save(_folders);
+        using (PrivateJsonFile.Lock(SettingsPath))
+        {
+            (ReadForSave() with { IncludeDumpValuesInLogs = include }).Save(_folders);
+        }
+
         _logger.LogInformation(
             "Setting saved to {File}: include dump values in logs {State}{Note}",
             SettingsPath,
@@ -132,9 +149,122 @@ public sealed class SettingsService
 
         if (!include && _logs?.StartNewPart() is { } part)
         {
-            // The review's H1: the part that holds the values is closed, so Purge logs can delete it.
+            // The part that holds the values is closed, so Purge logs can delete it.
             _logger.LogInformation("This log goes on in {Part}; Purge logs deletes this process's earlier parts, which may hold values read from dumps", part);
         }
+    }
+
+    /// <summary>Whether this process runs with sudo, when saved DAC settings are ignored.</summary>
+    public static bool UnderSudo => InvokingUser.Current is not null;
+
+    /// <summary>The DAC folder saved on the Settings page, or null.</summary>
+    public string? DacFolder => HeapScopeSettings.Read(_folders).DacFolder is { Length: > 0 } folder ? folder : null;
+
+    /// <summary>
+    /// The DAC folder this process's configuration gives (<c>Symbols:DacFolder</c> in appsettings, or <c>--dac-folder</c>), which
+    /// wins over the saved one; null when there is none.
+    /// </summary>
+    public string? ConfiguredDacFolder => _configuredDacFolder;
+
+    /// <summary>
+    /// Saves the DAC folder, or clears it when <paramref name="folder"/> is empty; the worker uses it from the next open. The
+    /// folder must be a full path to a folder that exists on this computer: a network folder is never searched (ADR-017).
+    /// </summary>
+    /// <returns>The folder saved, as a full path, or null when cleared.</returns>
+    /// <exception cref="ArgumentException">The folder is not one HeapScope can use; the message says why and what to do.</exception>
+    /// <exception cref="IOException">The settings file could not be written.</exception>
+    public string? SetDacFolder(string? folder)
+    {
+        var saved = CheckDacFolder(folder);
+        using (PrivateJsonFile.Lock(SettingsPath))
+        {
+            (ReadForSave() with { DacFolder = saved }).Save(_folders);
+        }
+
+        _logger.LogInformation("Setting saved to {File}: DAC folder {Folder}", SettingsPath, saved ?? "(none)");
+        return saved;
+    }
+
+    /// <summary>The folder <see cref="SetDacFolder"/> would save, or why it refuses it.</summary>
+    /// <exception cref="ArgumentException">The folder is not one HeapScope can use.</exception>
+    public static string? CheckDacFolder(string? folder)
+    {
+        var text = folder?.Trim().Trim('"').Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        if (!Path.IsPathFullyQualified(text))
+        {
+            throw new ArgumentException($"{text} is not a full path: give the whole path of the folder.");
+        }
+
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(text));
+        if (OperatingSystem.IsWindows() && NotOnALocalFixedDisk(full) is { } why)
+        {
+            // The DAC search's own rule (DacLocator.IsLocalFixedPath): a folder it would leave out is refused here.
+            throw new ArgumentException($"{full} is {why}, which HeapScope never searches for a DAC. Copy the DAC into a folder on a local disk of this computer and choose that one.");
+        }
+
+        if (!Directory.Exists(full))
+        {
+            throw new ArgumentException($"{full} does not exist. Create it and copy the DAC into it, or choose another folder.");
+        }
+
+        return full;
+    }
+
+    // As DacLocator.IsLocalFixedPath decides on Windows: no \\ path (a share, or a device path), and a fixed drive.
+    private static string? NotOnALocalFixedDisk(string path)
+    {
+        if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal))
+        {
+            return "a network or device path";
+        }
+
+        try
+        {
+            return Path.GetPathRoot(path) is { Length: > 0 } root && new DriveInfo(root).DriveType is var type && type != DriveType.Fixed
+                ? type switch
+                {
+                    DriveType.Network => "on a network drive",
+                    DriveType.Removable => "on a removable drive",
+                    DriveType.CDRom => "on a CD or DVD",
+                    _ => "not on a local fixed disk",
+                }
+                : null;
+        }
+        catch (ArgumentException)
+        {
+            return "not on a local fixed disk";
+        }
+    }
+
+    /// <summary>Whether downloads from Microsoft's symbol server are on, as saved (off when nothing is saved).</summary>
+    public bool AllowMicrosoftSymbolServer => HeapScopeSettings.Read(_folders).AllowMicrosoftSymbolServer;
+
+    /// <summary>Whether this process's configuration turns downloads on whatever is saved (appsettings, or <c>--allow-symbol-server</c>).</summary>
+    public bool ConfiguredSymbolServer => _configuredSymbolServer;
+
+    /// <summary>
+    /// Saves whether a missing DAC may be downloaded from Microsoft's symbol server; the worker follows it from the next open.
+    /// The caller has asked the user first: the app's Settings page with a question, the command line with <c>--yes</c>.
+    /// </summary>
+    /// <exception cref="IOException">The settings file could not be written.</exception>
+    public void SetAllowMicrosoftSymbolServer(bool allow)
+    {
+        using (PrivateJsonFile.Lock(SettingsPath))
+        {
+            (ReadForSave() with { AllowMicrosoftSymbolServer = allow }).Save(_folders);
+        }
+
+        _logger.Log(
+            allow ? LogLevel.Warning : LogLevel.Information,
+            "Setting saved to {File}: symbol server downloads {State}{Note}",
+            SettingsPath,
+            allow ? "on" : "off",
+            allow ? ", confirmed by the user; a missing DAC may be downloaded from Microsoft's symbol server, which sends module identifiers (never dump contents)" : string.Empty);
     }
 
     /// <summary>The time a worker needs to see a settings change (it checks once a second) and its lines to reach this log.</summary>
@@ -156,7 +286,7 @@ public sealed class SettingsService
             Thread.Sleep(wait);
         }
 
-        // Logged in the new part, which the purge keeps (the 3.13.2 re-review: a purge must not delete its own record).
+        // Logged in the new part, which the purge keeps (a purge must not delete its own record).
         if (_logs.StartNewPart() is { } part)
         {
             _logger.LogInformation(
@@ -166,14 +296,14 @@ public sealed class SettingsService
         }
     }
 
-    // The sprint 3.13.2 review's H2: a file that is there but cannot be read is never replaced by the defaults.
+    // A file that is there but cannot be read is never replaced by the defaults.
     private HeapScopeSettings ReadForSave() => HeapScopeSettings.TryRead(_folders, out var settings)
         ? settings
         : throw new IOException($"{SettingsPath} could not be read, so nothing was saved. Close any program that has it open, or delete it to go back to the defaults.");
 
     /// <summary>
     /// The log files Purge logs would delete: every HeapScope log but those a running HeapScope process writes now, this one's
-    /// included (the review's M5: another window or a command line run keeps its log), which are listed as kept.
+    /// included (another window or a command line run keeps its log), which are listed as kept.
     /// </summary>
     public Deletion PlanPurgeLogs()
     {
@@ -183,7 +313,7 @@ public sealed class SettingsService
 
     /// <summary>
     /// Deletes HeapScope's log files but those running HeapScope processes write now (kept until they close). This process's
-    /// own log goes on in a new part first, so all it wrote before the purge is deleted too (the 3.13.2 re-review): values a
+    /// own log goes on in a new part first, so all it wrote before the purge is deleted too: values a
     /// worker wrote in the moment before it saw dump values turned off, or while another process had them on, go with it.
     /// </summary>
     public Deletion PurgeLogs()
@@ -239,7 +369,7 @@ public sealed class SettingsService
         files.AddRange(logs);
         if (refused is not null)
         {
-            // Logged where it is decided (the review's M13): the page shows it without asking.
+            // Logged where it is decided: the page shows it without asking.
             _logger.LogInformation("Purge all refused: {Reason}", refused);
         }
 
@@ -255,14 +385,14 @@ public sealed class SettingsService
     /// <exception cref="Workers.WorkerException">A snapshot or trace could not be closed: nothing was deleted.</exception>
     public async Task<(PurgePlan Plan, Deletion Deleted)> PurgeAllAsync(CancellationToken cancellationToken)
     {
-        // The library's listing and sizes off the caller's thread (the review's M9: the page awaited it on the UI thread).
+        // The library's listing and sizes off the caller's thread (the page awaited it on the UI thread).
         var plan = await Task.Run(PlanPurgeAll, cancellationToken).ConfigureAwait(false);
         if (plan.Refused is { } refused)
         {
             throw new InvalidOperationException(refused);
         }
 
-        // Before its first line, so its record stays in the part it keeps (the 3.13.2 re-review); the question it answered
+        // Before its first line, so its record stays in the part it keeps; the question it answered
         // was logged in the earlier part, so the start line says it was confirmed.
         await Task.Run(StartNewLogPart, cancellationToken).ConfigureAwait(false);
         _logger.LogInformation(
@@ -288,7 +418,7 @@ public sealed class SettingsService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The outcome of the start line above (the review's M10, M14): what was closed stays closed, nothing was deleted.
+            // The outcome of the start line above: what was closed stays closed, nothing was deleted.
             _logger.LogWarning(ex, "Purge all stopped before deleting anything: a snapshot or trace could not be closed");
             throw;
         }
@@ -313,7 +443,7 @@ public sealed class SettingsService
                 bytes += deletion.Bytes;
                 failed.AddRange(deletion.Failed ?? []);
 
-                // Each session, which files it held and which dumps it recorded outside its folder were kept (the review's M14).
+                // Each session, which files it held and which dumps it recorded outside its folder were kept.
                 if (logged++ < Listing)
                 {
                     _logger.LogInformation(
@@ -359,7 +489,7 @@ public sealed class SettingsService
 
     private bool IsInLibrary(string path) => HeapScope.Contracts.PathIdentity.IsUnder(Path.GetFullPath(path), Path.GetFullPath(_library.Root));
 
-    // The most entries a purge's log line lists one by one; the rest are counted (as inspections list rows, sprint 3.12, B7).
+    // The most entries a purge's log line lists one by one; the rest are counted (as inspections list rows).
     private const int Listing = 50;
 
     private static string Listed(IReadOnlyCollection<string> items) => items.Count == 0
@@ -368,7 +498,7 @@ public sealed class SettingsService
 
     /// <summary>
     /// The log files to delete, and those kept: this process's own, and any whose name (<c>heapscope-date-app-pid.log</c>) is
-    /// a running process's, which still writes into it (the review's M5). A pid reused by another program keeps an old log
+    /// a running process's, which still writes into it. A pid reused by another program keeps an old log
     /// until the next purge, which is the safe way to be wrong.
     /// </summary>
     private (List<string> Delete, List<string> Kept) LogFiles()
@@ -386,7 +516,7 @@ public sealed class SettingsService
         {
             var mine = current is not null && HeapScope.Contracts.PathIdentity.Same(Path.GetFullPath(file), Path.GetFullPath(current));
 
-            // An earlier part of this process's log (the review's H1): closed, so it goes, values and all.
+            // An earlier part of this process's log: closed, so it goes, values and all.
             var earlierPartOfMine = !mine && writer is not null && Writer(file) == writer;
             (mine || (!earlierPartOfMine && WrittenByRunningProcess(file)) ? kept : delete).Add(file);
         }
@@ -397,7 +527,7 @@ public sealed class SettingsService
     /// <summary>
     /// The running HeapScope process that wrote a log file (pid from its name, the file's creation time), or null: the app, the
     /// command line, or the dotnet host running the command line's tool, started before the file was created. A pid reused
-    /// since belongs to a later process, so an old log never blocks a purge (the review: a long-lived dotnet build server took
+    /// since belongs to a later process, so an old log never blocks a purge (a long-lived dotnet build server took
     /// one). Tests replace it.
     /// </summary>
     internal Func<int, DateTime, string?> RunningHeapScope { get; init; } = HeapScopeProcessName;
@@ -456,7 +586,7 @@ public sealed class SettingsService
 
     /// <summary>
     /// Another running HeapScope (an app or a command line run, by the pid in its log's name), whose captures, recordings and
-    /// open snapshots this process cannot see (the review's M20): Purge all waits for it to close.
+    /// open snapshots this process cannot see: Purge all waits for it to close.
     /// </summary>
     private string? OtherHeapScope()
     {
@@ -469,7 +599,7 @@ public sealed class SettingsService
         {
             if (RunningWriter(file) is { } writer && writer.Pid != Environment.ProcessId)
             {
-                // Which log and which process, so a refusal can be checked (the review).
+                // Which log and which process, so a refusal can be checked.
                 _logger.LogInformation("Another HeapScope runs: {File} is written by process {Pid} ({Process})", file, writer.Pid, writer.Process);
                 var name = writer.App == "cli" ? "a HeapScope command line run" : "another HeapScope window";
                 return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{char.ToUpperInvariant(name[0])}{name[1..]} (pid {writer.Pid}) is running; close it first.");

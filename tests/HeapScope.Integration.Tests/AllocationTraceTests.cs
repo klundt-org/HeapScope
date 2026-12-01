@@ -275,6 +275,35 @@ public sealed class AllocationTraceTests : IClassFixture<LeakyApiAllocations>, I
         public void Bytes(byte[] data) => WriteEvent(2, data);
     }
 
+    // Peer review 4.5 H9: a target that stops answering (a breakpoint in a debugger) does not hold the recording's end.
+    [Fact]
+    public async Task A_recording_of_a_process_that_stops_answering_ends_anyway()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Suspends the process with ntdll (Windows).");
+        using var api = await FixtureProcess.StartApiAsync();
+        var path = _scratch.File("frozen.nettrace");
+        var recording = TraceRecorder.RecordAsync(api.ProcessId, path, TraceProfile.Allocations, TimeSpan.FromSeconds(3), Ct);
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        using var process = System.Diagnostics.Process.GetProcessById(api.ProcessId);
+        NtSuspendProcess(process.Handle).ShouldBe(0);
+        try
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            (await recording.WaitAsync(TimeSpan.FromSeconds(90), Ct)).StoppedEarly.ShouldBeTrue();
+            clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(45), "the stop waits 30 s for the target and its rundown, then lets the session go");
+        }
+        finally
+        {
+            NtResumeProcess(process.Handle);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern int NtSuspendProcess(IntPtr process);
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern int NtResumeProcess(IntPtr process);
+
     [Fact]
     public async Task A_recording_whose_process_exits_has_no_rundown_and_says_so()
     {
@@ -382,6 +411,22 @@ public sealed class AllocationTraceTests : IClassFixture<LeakyApiAllocations>, I
         open.Result.RevealIndex.ShouldBe(0);
         var rows = await RetainedSizesTests.AllRowsAsync(open.Rows);
         rows.Where(r => r[AllocationTreeColumns.ParentKey] == key).ShouldNotBeEmpty();
+
+        // The charts of both trees (ADR-046): all the sampled bytes on top, and each segment a row of its tree with the same bytes.
+        foreach (var kind in new[] { AllocationTreeKindDto.CallTree, AllocationTreeKindDto.BackTraces })
+        {
+            var chart = await _session.QueryChartAsync(handle, AllocationScope.All, kind, null, Ct);
+            (chart.SampledBytes, chart.Segments[0].Width, chart.Segments[0].Key).ShouldBe((total, total, AllocationTreeKeys.Root));
+            chart.Segments.Count(s => s.Level == 1).ShouldBeGreaterThan(0);
+            var drawn = chart.Segments.Skip(1).ToList();
+            var tree = await _session.QueryTreeAsync(handle, AllocationScope.All, kind, [.. drawn.Select(s => s.Key)], null, null, Ct);
+            var byKey = (await RetainedSizesTests.AllRowsAsync(tree.Rows)).ToDictionary(r => r[AllocationTreeColumns.Key]!);
+            foreach (var segment in drawn)
+            {
+                byKey.ShouldContainKey(segment.Key, $"{kind} {segment.Name}");
+                long.Parse(byKey[segment.Key][AllocationTreeColumns.Total]!, CultureInfo.InvariantCulture).ShouldBe(segment.Width, segment.Key);
+            }
+        }
     }
 
     [Fact]
@@ -514,6 +559,8 @@ public sealed class AllocationTraceTests : IClassFixture<LeakyApiAllocations>, I
         state.StartUtc.ShouldNotBeNull();
         var tree = await Should.ThrowAsync<WorkerOperationException>(() => _session.QueryTreeAsync(live, AllocationScope.All, AllocationTreeKindDto.BackTraces, [], null, null, Ct));
         tree.ErrorCode.ShouldBe(HeapScopeErrorCode.InvalidArgument);
+        var chart = await Should.ThrowAsync<WorkerOperationException>(() => _session.QueryChartAsync(live, AllocationScope.All, AllocationTreeKindDto.CallTree, null, Ct));
+        chart.ErrorCode.ShouldBe(HeapScopeErrorCode.InvalidArgument);
         var types = await _session.QueryTypesAsync(live, new AllocationScope(0.5, 1.5), Ct);
         types.Result.Interval.ShouldBe(new AllocationIntervalDto(0, 2, state.Version, state.DurationSeconds, 1), "whole stretches");
         (await _session.QueryTimelineAsync(live, 1.5, Ct)).BucketSeconds.ShouldBe(2);
@@ -563,6 +610,8 @@ public sealed class AllocationTraceTests : IClassFixture<LeakyApiAllocations>, I
         jsonCode.ShouldBe(0, output);
 
         // The notes go to stderr; the JSON is read from stdout alone.
+        // Format 1's members (sprint 4.8, M4; docs/cli-output.md).
+        CliJsonContractTests.Written(json, out _).ShouldBe(CliJsonContractTests.Members("allocations"));
         using (var document = System.Text.Json.JsonDocument.Parse(json[json.IndexOf('{', StringComparison.Ordinal)..(json.LastIndexOf('}') + 1)]))
         {
             var root = document.RootElement;

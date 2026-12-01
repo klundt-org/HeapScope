@@ -134,11 +134,11 @@ public static class InfoTexts
     public const string Jobs =
         "Lists long work such as opening a dump, capturing or recording, with its progress and how it ended. Use it to see what finished or failed, and why. Jobs appear here by themselves; press Cancel on one that is running.";
 
-    /// <summary>Settings (sprint 3.12).</summary>
+    /// <summary>Settings (the DAC part is a draft).</summary>
     public const string Settings =
-        "Choose what HeapScope writes to its logs, and delete its logs or everything it keeps. Settings apply to the app and the command line on this machine.";
+        "Choose where HeapScope finds the DAC a dump needs and what it writes to its logs, and delete its logs or everything it keeps. Settings apply to the app and the command line on this machine.";
 
-    // Sprint 3.13.2 (owner, 2026-11-19): Include dump values in logs, approved by the owner on 2026-11-19 (docs/design/info-text.md).
+    // Include dump values in logs, approved by the owner on 2026-11-19 (docs/design/info-text.md).
 
     /// <summary>Settings: the Include dump values in logs check box's tooltip.</summary>
     public const string DumpValuesTip =
@@ -151,9 +151,17 @@ public static class InfoTexts
     public const string DumpValuesQuestion =
         "HeapScope's logs will hold the values it reads from your dumps: field values and string text, which can include passwords, tokens and personal data. The logs stay on this machine and are never sent anywhere, but anyone you give a log to can read them. Before you share a log, turn this off and use Purge logs.";
 
-    /// <summary>Snapshots: the status after a dump opens with everything it can show; {0} is the file's name (sprint 3.13.2).</summary>
+    /// <summary>Snapshots: the status after a dump opens with everything it can show; {0} is the file's name.</summary>
     public const string OpenedStatus =
         "Opened {0}. Its overview and types are on the Snapshot tab below; the Compare, Inspections and Retainers tabs analyze it further.";
+
+    /// <summary>Snapshots: a link of a snapshot that was closed; {0} is the dump file's name.</summary>
+    public const string LinkOfClosedSnapshot =
+        "This link leads into {0}, which is no longer open. Open the dump again to look there.";
+
+    /// <summary>Snapshots: a New tab refused; {0} is the most tabs a snapshot opens.</summary>
+    public const string TabLimit =
+        "A snapshot opens at most {0} tabs. Close one you no longer need, then open a new one.";
 
     /// <summary>Settings: the status after dump values are turned on.</summary>
     public const string DumpValuesOn = "From now on, HeapScope's logs hold the values it reads from your dumps.";
@@ -162,13 +170,77 @@ public static class InfoTexts
     public const string DumpValuesOff =
         "HeapScope's logs no longer get values read from your dumps. Logs written while this was on still hold them: Purge logs deletes them.";
 
-    /// <summary>Learn (sprint 3.13).</summary>
+    // The Settings page's Dumps section; drafts for the owner (docs/design/info-text.md).
+
+    /// <summary>Settings: the DAC folder's tooltip.</summary>
+    public const string DacFolderTip =
+        "A folder on this computer where HeapScope looks for a dump's DAC (mscordaccore.dll, or libmscordaccore.so on Linux) when the dump's .NET runtime is not installed here. Copy the DAC from that runtime's folder on the machine the dump came from. The app and the command line follow it.";
+
+    /// <summary>Settings: the title of the folder picker for the DAC folder.</summary>
+    public const string DacFolderPickerTitle = "Choose the folder that holds the DAC";
+
+    /// <summary>Settings: the status after a DAC folder is saved; {0} is the folder.</summary>
+    public const string DacFolderSaved = "DAC folder saved: {0}. HeapScope looks there from the next dump you open.";
+
+    /// <summary>Settings: the status after the DAC folder is cleared.</summary>
+    public const string DacFolderCleared = "No DAC folder: HeapScope looks in the .NET runtimes installed here.";
+
+    /// <summary>Settings: the note when appsettings or the command line gives the DAC folder; {0} is the folder.</summary>
+    public const string DacFolderConfigured = "This installation's own settings (appsettings.json, the environment or the command line) set the DAC folder to {0}, which HeapScope uses instead of the one here.";
+
+    /// <summary>Settings: the note when appsettings turn downloads on.</summary>
+    public const string SymbolServerConfigured = "This installation's own settings (appsettings.json, the environment or the command line) turn downloads on, whatever the box here says.";
+
+    /// <summary>Settings: Download missing DACs from Microsoft's tooltip.</summary>
+    public const string SymbolServerTip =
+        "When no DAC on this computer matches a dump's runtime, download it from Microsoft's symbol server. Off by default. A download sends the name, time stamp and size of each module it asks for (the runtime's, and any whose image the dump lacks) to Microsoft, never the dump's contents.";
+
+    /// <summary>Settings: the title of the question asked before downloads are turned on.</summary>
+    public const string SymbolServerQuestionTitle = "Download missing DACs from Microsoft?";
+
+    /// <summary>Settings: the question asked before downloads are turned on.</summary>
+    public const string SymbolServerQuestion =
+        "When no DAC on this computer matches a dump's runtime, HeapScope will download it from Microsoft's symbol server. Each download sends the name, time stamp and size of each module it asks for (the runtime's, and any whose image the dump lacks) to Microsoft, never the dump's contents. The app and the command line on this computer follow this setting until you turn it off here.";
+
+    /// <summary>Settings: the status after downloads are turned on.</summary>
+    public const string SymbolServerOn = "From the next dump you open, a missing DAC is downloaded from Microsoft's symbol server.";
+
+    /// <summary>Settings: the status after downloads are turned off.</summary>
+    public const string SymbolServerOff = "Missing DACs are no longer downloaded: HeapScope looks on this computer only.";
+
+    // The worker. Drafts for the owner (docs/design/info-text.md).
+
+    /// <summary>Crash banner: added when the next request started a new worker before the user did.</summary>
+    public const string WorkerBackOnItsOwn =
+        "A new worker started for the next request, and open snapshots are read back from their saved index when next used.";
+
+    /// <summary>The status bar while the worker starts (the first start after an install can take long).</summary>
+    public const string WorkerStarting = "Worker starting: the first start after installing or updating HeapScope can take a while";
+
+    /// <summary>The message at the next start after the app closed unexpectedly; {0} is the report's path.</summary>
+    public const string CrashReportOffer =
+        "HeapScope closed unexpectedly last time. A report of where it failed is in {0}: the versions, the system and the error, which may quote text you typed or saw, so read it before you share any of it. To help fix it, open an issue on HeapScope's page and paste its error and first lines of stack (Getting help, on the About page).";
+
+    /// <summary>The title of <see cref="CrashReportOffer"/>.</summary>
+    public const string CrashReportOfferTitle = "HeapScope closed unexpectedly";
+
+    /// <summary>The status bar's Restart worker: the question's title.</summary>
+    public const string RestartWorkerQuestionTitle = "Restart the worker?";
+
+    /// <summary>The status bar's Restart worker: the question.</summary>
+    public const string RestartWorkerQuestion =
+        "The worker is the separate process that does the analysis. Restarting it ends what it is doing now: opens, queries, recordings and live sessions stop, and open snapshots are read back from their saved index when next used. Use it when the worker stops answering.";
+
+    /// <summary>The status bar's Restart worker: its tooltip.</summary>
+    public const string RestartWorkerTip = "Stop the worker and start a new one, for a worker that stops answering. Asks first.";
+
+    /// <summary>Learn.</summary>
     public const string Learn =
         "Lessons that teach HeapScope on a sample process of its own, with problems planted on purpose. Use it to learn the pages hands-on before you look at your own application. Choose a lesson and press Start lesson, then follow its steps and answer its question.";
 
     /// <summary>About.</summary>
     public const string About =
-        "Shows the version, the system, the log folder and every keyboard shortcut. Use it when you need a shortcut, or want to ask for support. F1 comes here from any page, and Copy details puts the support details on the clipboard.";
+        "Shows the version, the system, the log folder and every keyboard shortcut, and where to get help. Use it when you need a shortcut, or want to report a problem or ask a question. F1 comes here from any page, and Copy details puts the details an issue needs on the clipboard.";
 
     /// <summary>Home: Recent sessions heading.</summary>
     public const string Sessions =
@@ -250,6 +322,11 @@ public static class InfoTexts
         "Each bar is what the bar above it keeps alive, and its width is how much. The two band colors only separate the levels; a bar and its path turn amber when selected.\n" +
         "Hover for a bar's name and size, click to select it, double-click to show the tree below it. Bars too thin to point at are grouped as +N smaller.";
 
+    /// <summary>Retainers: the chart drawn as a sunburst (a draft for the owner, docs/design/info-text.md).</summary>
+    public const string RetainersSunburst =
+        "The same chart as rings: the focus is the center, each arc is what the arc inside it keeps alive, and its angle is how much. The two ring colors only separate the levels; an arc and its path turn amber when selected.\n" +
+        "Hover for an arc's name and size, click to select it, double-click to show the tree below it. Arcs too thin to point at are grouped as +N smaller.";
+
     /// <summary>Retainers: The buttons above the tree.</summary>
     public const string RetainersTree =
         "Retained is what the row alone keeps alive, % is its share of the reachable heap, Bytes the objects' own size, and Objects how many the row stands for. Each level lists 100 rows before a \"more\" row.\n" +
@@ -259,6 +336,16 @@ public static class InfoTexts
         "Instances lists all objects of its type on the Snapshot tab. Object rows and type groups.\n" +
         "Why alive opens its Retention tab: the paths that keep it alive from roots, what the runtime holds on to by itself. Object rows only.\n" +
         "Objects retained by this set computes exactly what every object of its type keeps alive together, shown below the tree. Object rows and type groups.";
+
+    /// <summary>Allocations: the chart of the tree (a draft for the owner, docs/design/info-text.md).</summary>
+    public const string AllocationsChart =
+        "The tree below as a chart. In the call tree each bar is a method the bar above it called; in back traces the first row allocated, and each bar below is a caller of the bar above it. A bar's width is what was allocated through it, estimated from samples. It shows six levels; frames under 0.1 percent of the sampled bytes are left out with what lies below them, and the tree lists every frame. A trace still being recorded has no chart.\n" +
+        "Hover for a bar's name and size, click to show its row in the tree below. Bars too thin to point at are grouped as +N smaller.";
+
+    /// <summary>Allocations: the chart drawn as a sunburst (a draft for the owner, docs/design/info-text.md).</summary>
+    public const string AllocationsSunburst =
+        "The tree below as rings around all the sampled bytes. In the call tree each arc is a method the arc inside it called; in back traces the first ring allocated, and each arc further out is a caller of the arc inside it. An arc's angle is what was allocated through it, estimated from samples. It shows six levels; frames under 0.1 percent of the sampled bytes are left out with what lies below them, and the tree lists every frame. A trace still being recorded has no chart.\n" +
+        "Hover for an arc's name and size, click to show its row in the tree below. Arcs too thin to point at are grouped as +N smaller.";
 
     /// <summary>Allocations: Back traces and Call tree.</summary>
     public const string AllocationTrees =
@@ -275,7 +362,7 @@ public static class InfoTexts
         "then says what the two size rules do after firing: below fires again once the heap falls under 90 percent of the threshold, once never fires again, and step raises the threshold by its own amount.\n" +
         "at most is the most snapshots the rules may take in a run; empty means no limit. Get snapshot and failed captures do not count.\n" +
         "as gcdumps makes this run's snapshots gcdumps, with only objects and references, instead of full dumps. Each one runs a full garbage collection in the process.\n" +
-        "Record allocations records sampled allocations with call stacks for the whole run, up to 1 GB, and shows them below the chart while it runs. After the run, press Open allocations under Past runs.";
+        "Record allocations records sampled allocations with call stacks for the whole run, up to 512 MB (less on a machine with little memory), and shows them below the chart while it runs. After the run, press Open allocations under Past runs.";
 
     /// <summary>Live: Past runs heading.</summary>
     public const string LivePastRuns =
@@ -288,7 +375,7 @@ public static class InfoTexts
         "The chart stacks the heap areas as of the last collection, with what was allocated since then on top. A dashed line marks a snapshot and a dotted line a forced collection.\n" +
         "The line above it is the latest sample: the heap now, the heap after the last collection and its parts, bytes allocated, collections per generation, and the last collection's share of time.";
 
-    /// <summary>Live: Allocations heading (sprint 4.3).</summary>
+    /// <summary>Live: Allocations heading.</summary>
     public const string LiveAllocations =
         "What the process has allocated since the recording started, while it runs. Sizes are estimates from samples, about one for every 100 KB allocated.\n" +
         "Drag across the bars to choose an interval; a click shows the whole run again. The types are those of the interval, the 20 that allocated the most.\n" +

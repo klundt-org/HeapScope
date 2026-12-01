@@ -56,7 +56,11 @@ references such as "ARCHITECTURE.md 4" still name the right section.
 ### 4.3 Crash handling
 - The client watches both `Process.Exited` and `JsonRpc.Disconnected`. Either one moves the worker to
   `Crashed`, faults every in-flight call with `WorkerCrashedException` (exit code included), and raises
-  `StateChanged` (`WorkerStateChangedEventArgs`), which the UI shows as a banner.
+  `StateChanged` (`WorkerStateChangedEventArgs`), which the UI shows as a banner. Since 4.8 (peer review 4.5 M5) the banner stays
+  when the next request started a new worker, saying so, until the user dismisses it; Restart worker is in it, and in the status bar
+  for a worker that stops answering (it asks first, `IWorkerClient.RestartAsync`). Calls a restart ends fail as ended by the
+  restart (`WorkerCrashedException.EndedByRestart`), not as a crash. Copy details on the About page carries the id of the last
+  unexpected failure.
 - The next request restarts the worker transparently. Every worker has an `InstanceId` (in `WorkerInfo`) and
   `IWorkerClient.Generation` increases with each connected worker, so callers can tell that worker-owned ids
   (result sets, snapshots) belong to a dead worker. Application's `SnapshotSession` owns a stable `SnapshotHandle` per
@@ -224,11 +228,28 @@ references such as "ARCHITECTURE.md 4" still name the right section.
   one, for what was read so far: an interval counts whole stretches (`LiveTraceDto.BucketSeconds`) by their start. A live trace
   holds its memory reservation until it is read to its end. `AllocationIntervalDto` on the types and stacks answers is the interval
   a live trace counted; its timeline's stretch is a multiple of its own, and its tree is refused.
+  Sprint 4.6, without a version of its own (same shapes, a new meaning): an inspection's `Note` says what it could not read and one that
+  read none is refused (`InvalidArgument`); `DominatorIndexInfo.Note` says when a snapshot's GC handles were not all checked.
   Version 24 (sprint 4.4, ADR-028): `TypeDiffRequest.Allocations` (`DiffAllocationScope`: an open trace and an interval on the
   machine's clock), the diff's `AllocatedBytes` and `AllocatedSamples` columns with the hidden key column `AllocatedType` (the trace's
   name of a type row; empty without a sample and when the row joins several names), and `TypeDiffResult.Allocations`
   (`DiffAllocationInfo`: what was counted and what no row holds). A live trace is refused.
-- When to bump `WorkerProtocol.Version`: for a removed or renamed method, or a changed DTO shape (a field added, removed,
+  Version 25 (sprint 4.9, ADR-044): `IResultSetService.ShowSnapshotAsync`: the client says which snapshot its window shows
+  (null: none), and the result set store evicts the sets of the other snapshots first, least recently used among them; then
+  the rest, least recently used. Sets of no snapshot (traces, a synthetic graph) and Compare's diff and trend sets are never
+  preferred for eviction. Before the client says anything, eviction is least recently used, as before.
+  Version 26 (sprint 4.10, ADR-045): `ShowSnapshotAsync(snapshotId, scope, ...)`: the client also says which of the snapshot's
+  tabs it shows (an id of its own); a new set of the shown snapshot is that tab's, and over the limits the shown snapshot's other
+  tabs' sets go after the other snapshots' and before the rest.
+  Version 27 (sprint 4.11, ADR-046): `IAllocationTraceService.QueryAllocationChartAsync(AllocationChartRequest)`: the call tree
+  or back traces of an interval and type as chart segments (`AllocationChartResult`, the icicle's `IcicleSegmentDto`), keyed like
+  the tree's rows, by default six levels and segments under 0.1 percent left out (Levels 1 to 20, MinShare 0.0001 to 0.5), with
+  the rows left out under the share and their bytes and whether the 20,000-segment cap cut it. A live trace is refused, as for the tree.
+  Version 28 (sprint 4.12, ADR-020 amended): `InspectionInfo.NotApplicable` and `InspectionResultDto.NotApplicable`, why an inspection
+  does not apply to the snapshot (a WPF detector on a process without WPF), apart from `Unavailable`; a run of one answers no rows
+  with that reason. The WPF detectors `wpf-binding-leaks`, `wpf-collection-binding-leaks` and `wpf-value-changed-handlers` are in the
+  catalog (catalog values alone bump nothing).
+- When to bump `WorkerProtocol.Version`: for a method added, removed or renamed, or a changed DTO shape (a field added, removed,
   renamed or retyped, a changed enum value). Not for new catalog values (an inspection, a detector) or new feature ids:
   front ends read those from the worker's own lists (`ListInspectionsAsync`, the availability list), and a feature id
   the worker does not list is unavailable.
@@ -258,8 +279,14 @@ Large results are never sent whole. A query creates a result set in the worker a
 `count` capped at 10,000, and `ReleaseResultSetAsync(id)` when done. Sorting and filtering happen in the
 worker, producing a new result set. The grids use data virtualization and fetch pages on scroll. Result
 sets are typed sources (`IResultSource`: compact arrays such as indices, counts and sizes) formatted to strings only
-for the requested page, never stored as one string per cell. The store evicts least recently used sets beyond 32
-sets or an estimated 256 MB, whichever comes first (the newest set is always kept). A set can carry an owner, for
+for the requested page, never stored as one string per cell. The store evicts least recently used sets beyond 128
+sets or an estimated 256 MB, whichever comes first (the newest set is always kept). Each set names the snapshot it
+came from, and once the client has said which snapshot its window shows (`ShowSnapshotAsync`, ADR-044), the sets of
+the other snapshots are evicted first, least recently used among them, then the rest; sets of no snapshot (traces, a
+synthetic graph) and Compare's diff and trend sets are never preferred. With the tab shown (`scope`, ADR-045), a new set of the
+shown snapshot is that tab's (the inspections' sets are the snapshot's, shared by its tabs, and carry none), and the shown snapshot's other tabs' sets go after the other snapshots' and before the rest. Closing a snapshot drops its sets, so a page of one
+fails with `ResultSetNotFound` and its handle runs the query again on the reopened snapshot (a set a query adds just
+after the close stays until released or evicted). Evictions log as logging.md says. A set can carry an owner, for
 example a snapshot lease, disposed on release or eviction. Producers must stay compact (indices, counts, sizes),
 because the newest set is kept even when it alone exceeds the byte budget. Sources that read the graph or the dump
 while formatting (instances, references) are safe against a release or eviction during a page: the store counts the

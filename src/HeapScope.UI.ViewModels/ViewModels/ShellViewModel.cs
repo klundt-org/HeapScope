@@ -29,6 +29,8 @@ using HeapScope.Application.Jobs;
 using HeapScope.Application.Workers;
 using HeapScope.Contracts;
 using HeapScope.UI.Services;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HeapScope.UI.ViewModels;
 
@@ -53,7 +55,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _workerStatus = "Worker not started";
 
-    /// <summary>The Learn page (sprint 3.13), whose running lesson the shell shows beside every page; null without it.</summary>
+    /// <summary>The Learn page, whose running lesson the shell shows beside every page; null without it.</summary>
     public LearnViewModel? Learn { get; }
 
     /// <summary>
@@ -93,7 +95,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>True while the app builds its pages in the background after start (sprint 3.12, task 4); the status bar shows it.</summary>
+    /// <summary>True while the app builds its pages in the background after start; the status bar shows it.</summary>
     [ObservableProperty]
     private bool _isPreparingViews;
 
@@ -103,8 +105,24 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string? _crashMessage;
 
-    public ShellViewModel(WorkerOperations operations, IUiDispatcher dispatcher, HomeViewModel home, SnapshotsViewModel snapshots, ProcessesViewModel processes, AboutViewModel about, LiveViewModel? live = null, AllocationsViewModel? allocations = null, GridExportService? exports = null, SettingsViewModel? settings = null, LearnViewModel? learn = null)
+    /// <summary>Whether the status bar offers Restart worker: while a worker runs or starts.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RestartRunningWorkerCommand))]
+    private bool _canRestartWorker;
+
+    // While the user's own restart runs: the worker coming back then ends the crash banner.
+    private bool _restarting;
+    private readonly IUserInteraction? _interaction;
+    private readonly ILogger _logger;
+
+    public ShellViewModel(WorkerOperations operations, IUiDispatcher dispatcher, HomeViewModel home, SnapshotsViewModel snapshots, ProcessesViewModel processes, AboutViewModel about, LiveViewModel? live = null, AllocationsViewModel? allocations = null, GridExportService? exports = null, SettingsViewModel? settings = null, LearnViewModel? learn = null, IUserInteraction? interaction = null, ILogger<ShellViewModel>? logger = null)
     {
+        _interaction = interaction;
+        _logger = (ILogger?)logger ?? NullLogger.Instance;
+        if (settings is not null)
+        {
+            settings.Purged += (_, _) => snapshots?.Bookmarks.ForgetAll();
+        }
         Exports = exports ?? new GridExportService(new AutomaticUserInteraction());
         _operations = operations ?? throw new ArgumentNullException(nameof(operations));
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
@@ -129,7 +147,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Learn = learn;
         if (learn is not null)
         {
-            // A lesson started shows the page it starts on (sprint 3.13).
+            // A lesson started shows the page it starts on.
             learn.NavigateRequested += (_, page) => ShowLessonPage(page, processes, live, allocations);
             learn.PropertyChanged += (_, e) =>
             {
@@ -175,16 +193,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public JobsPageViewModel JobsPage { get; }
 
-    /// <summary>The Live page (sprint 1.7), when the host provides monitoring.</summary>
+    /// <summary>The Live page, when the host provides monitoring.</summary>
     public LiveViewModel? Live { get; }
 
-    /// <summary>The Allocations page (sprint 2.5), when the host has one.</summary>
+    /// <summary>The Allocations page, when the host has one.</summary>
     public AllocationsViewModel? Allocations { get; }
 
-    /// <summary>Exports grids to CSV (sprint 2.7); the window hands it every grid's export request.</summary>
+    /// <summary>Exports grids to CSV; the window hands it every grid's export request.</summary>
     public GridExportService Exports { get; }
 
-    /// <summary>The About page, which lists the keyboard shortcuts (F1, sprint 2.7).</summary>
+    /// <summary>The About page, which lists the keyboard shortcuts.</summary>
     public AboutViewModel About { get; }
 
     /// <summary>Shows the page at <paramref name="index"/> of the sidebar (Command+1 and on); false when there is none.</summary>
@@ -206,13 +224,13 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Snapshots.Tab = tab;
     }
 
-    /// <summary>Shows the keyboard shortcuts (F1): the About page lists them.</summary>
+    /// <summary>Shows the keyboard shortcuts: the About page lists them.</summary>
     public void ShowHelp() => SelectedItem = NavigationItems.First(i => i.Page == About);
 
-    /// <summary>Refreshes the shown page (F5): the processes, the sessions or the live counters.</summary>
+    /// <summary>Refreshes the shown page: the processes, the sessions or the live counters.</summary>
     public void RefreshPage() => Refresh(SelectedItem?.Page);
 
-    /// <summary>The keyboard shortcuts, for the shortcuts list (sprint 2.7).</summary>
+    /// <summary>The keyboard shortcuts, for the shortcuts list.</summary>
     public IReadOnlyList<Shortcut> ShortcutList => Shortcuts.List([.. NavigationItems.Select(i => i.Title)]);
 
     /// <summary>
@@ -250,20 +268,79 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _operations.Worker.StateChanged -= OnWorkerStateChanged;
     }
 
+    /// <summary>The crash banner's Restart worker: the worker stopped, so nothing is lost by asking nothing.</summary>
     [RelayCommand]
-    private async Task RestartWorkerAsync(CancellationToken cancellationToken)
+    private Task RestartWorkerAsync(CancellationToken cancellationToken) => RestartAsync("the crash banner", cancellationToken);
+
+    private async Task RestartAsync(string from, CancellationToken cancellationToken)
     {
+        _logger.LogInformation("Restart worker pressed in {From}", from);
         IsCrashBannerVisible = false;
+        _restarting = true;
         try
         {
             await _operations.Worker.RestartAsync(cancellationToken);
         }
         catch (Exception ex) when (ex is WorkerException or OperationCanceledException)
         {
+            _logger.LogInformation("{Section} shown as: {Message}", "Restart worker", ex.Message);
             CrashMessage = ex.Message;
             IsCrashBannerVisible = true;
         }
+        finally
+        {
+            _restarting = false;
+        }
     }
+
+    /// <summary>
+    /// The status bar's Restart worker, for a worker that stops answering: it asks first, since
+    /// it ends what the worker does now (opens, queries, recordings, live sessions), then stops the worker and starts a new one.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanRestartWorker))]
+    private async Task RestartRunningWorkerAsync(CancellationToken cancellationToken)
+    {
+        var yes = _interaction is null || await _interaction.ConfirmAsync(InfoTexts.RestartWorkerQuestionTitle, InfoTexts.RestartWorkerQuestion, RestartWorkerConfirm, RestartWorkerCancel);
+        _logger.LogInformation("Asked to restart the worker (the status bar); the user answered {Answer}", yes ? "yes" : "no");
+        if (!yes)
+        {
+            return;
+        }
+
+        await RestartAsync("the status bar", cancellationToken);
+    }
+
+    /// <summary>
+    /// Offers the report of an earlier run that closed unexpectedly, once: the newest, with a
+    /// way to show it in its folder; every report found is marked offered. Returns the report offered, or null.
+    /// </summary>
+    public async Task<string?> OfferCrashReportsAsync(string logFolder)
+    {
+        var reports = await Task.Run(() => HeapScope.Application.Logging.CrashReport.NotOffered(logFolder));
+        if (reports.Count == 0 || _interaction is null)
+        {
+            return null;
+        }
+
+        var offered = await Task.Run(() => reports.Select(HeapScope.Application.Logging.CrashReport.MarkOffered).ToList());
+        var newest = offered[^1];
+        var show = await _interaction.ConfirmAsync(InfoTexts.CrashReportOfferTitle, string.Format(System.Globalization.CultureInfo.CurrentCulture, InfoTexts.CrashReportOffer, newest), CrashReportShow, CrashReportClose);
+        _logger.LogInformation("Offered the report of a run that closed unexpectedly, {Report} ({Count} found); the user chose {Choice}", newest, offered.Count, show ? CrashReportShow : CrashReportClose);
+        if (show)
+        {
+            await _interaction.ShowInFolderAsync(newest);
+        }
+
+        return newest;
+    }
+
+    public const string CrashReportShow = "Show the report";
+
+    public const string CrashReportClose = "Close";
+
+    public const string RestartWorkerConfirm = "Restart worker";
+
+    public const string RestartWorkerCancel = "Cancel";
 
     [RelayCommand]
     private void DismissCrashBanner() => IsCrashBannerVisible = false;
@@ -349,21 +426,28 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         WorkerStatus = state switch
         {
             WorkerState.NotStarted => "Worker not started",
-            WorkerState.Starting => "Worker starting",
+            WorkerState.Starting => InfoTexts.WorkerStarting,
             WorkerState.Running => _operations.Worker.Info is { } info ? $"Worker running (pid {info.ProcessId})" : "Worker running",
             WorkerState.Crashed => "Worker stopped unexpectedly",
             WorkerState.Stopped => "Worker stopped",
             _ => state.ToString(),
         };
 
+        CanRestartWorker = state is WorkerState.Running or WorkerState.Starting;
         if (state == WorkerState.Crashed)
         {
             CrashMessage = message ?? "The analysis worker stopped unexpectedly.";
             IsCrashBannerVisible = true;
         }
-        else if (state == WorkerState.Running)
+        else if (state == WorkerState.Running && _restarting)
         {
             IsCrashBannerVisible = false;
+        }
+        else if (state == WorkerState.Running && IsCrashBannerVisible && CrashMessage?.EndsWith(InfoTexts.WorkerBackOnItsOwn, StringComparison.Ordinal) != true)
+        {
+            // The next request started a new worker (the banner went at once before): it stays until dismissed,
+            // so the crash is seen, and says what came back.
+            CrashMessage = $"{CrashMessage} {InfoTexts.WorkerBackOnItsOwn}";
         }
     }
 }

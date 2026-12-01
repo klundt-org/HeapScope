@@ -6,7 +6,7 @@ Status: living document, updated by every sprint.
 - Windows 11 x64 (Windows 10 x64 also supported) for everything. Since sprint 2.3.6 the engine, the worker, the CLI and
   the Avalonia app also build and run on Linux (x64) and macOS (Apple silicon or Intel). Capture runs on Linux too since
   sprint 4.1, proven in CI's Linux job (no local Linux run here), and is built for macOS since 4.2, where nobody has run it:
-  its parsers and rules are tested on every system (`MacFactsTests`), its calls to the system are not. The integration tests stay Windows only. The build scripts are bash (Git Bash on Windows); the sample dump scripts in `fixtures/scripts` are
+  its parsers and rules are tested on every system (`MacFactsTests`), its calls to the system are not. The integration tests run on Windows and, since sprint 4.7, Linux (light tier; the tests of what only Windows has skip there and say why; the heavy collection stays on Windows). The build scripts are bash (Git Bash on Windows); the sample dump scripts in `fixtures/scripts` are
   PowerShell.
 - .NET 10 SDK (10.0.100 or later). `global.json` sets the minimum SDK (10.0.100) and rolls forward to the latest
   installed feature band.
@@ -34,7 +34,9 @@ dotnet test --solution HeapScope.sln
   The builds always run; `bash build/gate.sh --force` runs everything. CI runs everything on every PR.
 - One tier (sprint 3.6): `bash build/test.sh fast|integration [Release|Debug] [results folder]`. `fast` runs every test
   project that runs on this system but the Integration project, found rather than listed, without the Integration and
-  Slow traits; a project left with no tests fails. `integration` runs the Integration project (Windows). Integration and
+  Slow traits; a project left with no tests fails. `integration` runs the Integration project (Windows and, since 4.7, Linux, where the tests of what only Windows has skip and say
+  why). `HEAPSCOPE_FIXTURE_RUNTIME` (net8.0, net9.0, or net10.0, the default) picks the runtime the fixtures run on; the known answer classes run
+  on each in CI (`bash build/fixture-dump.sh` takes it too). Integration and
   Slow tests belong in that project only; the script fails when one is elsewhere. Results are TRX files. Off CI it runs
   tests on half the CPU threads at once (xunit's default, one per thread, pinned a 24-thread machine and made timed tests
   fail); `HEAPSCOPE_TEST_THREADS` sets it (a number, `0.5x`, `default`), and CI keeps xunit's default.
@@ -44,18 +46,31 @@ dotnet test --solution HeapScope.sln
   parts it implements with `AreaWorkerService.Create(...)` (Application tests), and any other call fails naming its
   contract. `HeapScope.Cli.Tests` runs the CLI in process (`CliApp.RunAsync` with its own output and error writers):
   usage errors need no host, and the tables are checked as text against fixed rows.
+- The UI thread in view model tests (sprint 4.9, peer review 4.5 M15): `SingleThreadUiDispatcher` (in the same
+  `Fakes/` folder) is a UI thread of its own with a synchronization context, so a test body run with
+  `RunCheckedAsync` and its awaits continue there as in the app. `WatchPage` watches the Snapshots page and every
+  workspace it shows, and a property or collection change raised on another thread fails the test. The page and
+  workspace tests (`SnapshotsViewModelTests`, `WorkspaceTests`, `AnalysisTabsTests`) use it; other view model tests use
+  `ImmediateUiDispatcher`, which runs work on the calling thread and so cannot see such a change. New page-level tests
+  use the single-thread one.
 - Data folders (sprint 3.8): every test process sets `HEAPSCOPE_DATA_FOLDER` to `HeapScopeTests/data` under the temporary
   folder (`tests/Shared/TestDataFolder.cs`) before anything reads `HeapScopeFolders`, and the workers and front ends it
   starts inherit it, so no test writes into the user's sessions, logs, index cache key, trusted DACs or bookmarks. Set it
   by hand to run the app or the CLI against a scratch profile; the build scripts that drive the CLI set it to a scratch
-  folder too (`check-install.sh`, `check-tool.sh`, since the 4.1 review `capture-check.sh`). The worker also takes `--data-folder` (from
+  folder too (`check-install.sh`, `check-tool.sh`, since the 4.1 review `capture-check.sh`; since 4.7 `check-known-answers.sh`,
+  `check-handles.sh` and `fixture-dump.sh` when it is not set). The worker also takes `--data-folder` (from
   `Worker:DataFolder` on the client), which wins over the variable.
+- Temp folders (sprint 4.7, `tests/Shared/TestFolders.cs`): a test's folder is deleted with retries, and one that stays is said
+  on the error stream, never swallowed. Every test assembly's start sweeps what a killed or failed run left more than a day ago:
+  the dump folders in `HeapScopeTests` (named by a GUID) and the tests' `heapscope-<name>-<random>` folders in the temp folder (the
+  shared data and sessions folders, and names made by hand, stay). `TestFoldersTests` covers it.
 - Fuzzing (sprint 3.7): the mutation tests (`SignedCacheTests`, `CraftedGcDumpTests`, and `CraftedTraceTests` since 4.2.1, which also bounds memory) run a short pass in every run;
   `HEAPSCOPE_FUZZ_ITERATIONS` and `HEAPSCOPE_FUZZ_SEED` raise and vary it. The nightly `fuzz.yml` runs 2,000 iterations on
   the run number as the seed, on `develop`; a failure names its seed, iteration and exception type. The cache half replays
   from the seed alone. The gcdump half mutates a gcdump captured live, so it also needs that base: with
   `HEAPSCOPE_FUZZ_KEEP=<folder>` (set by the nightly, kept with its results) the test keeps the base (`base.gcdump`), the
-  iteration in progress and any failing input there, and `HEAPSCOPE_FUZZ_BASE=<base.gcdump>` replays from it; a trace likewise, with `base.nettrace` and `HEAPSCOPE_FUZZ_TRACE`.
+  iteration in progress and any failing input there, and `HEAPSCOPE_FUZZ_BASE=<base.gcdump>` replays from it; a trace likewise, with `base.nettrace` and `HEAPSCOPE_FUZZ_TRACE`. A failed
+  night opens the issue "Nightly fuzz failed", or comments on it while it is open, with the seed and the run (since 4.6, peer review 4.5 H19).
 - The DAC trust check on a real dump of any system: `HEAPSCOPE_FIXTURE_DUMP=<dump> dotnet test --project
   tests/HeapScope.Loaders.ClrMd.Tests --filter-class "*PlantedDacTests"` (CI's Linux job runs it, with
   `HEAPSCOPE_REQUIRE_FIXTURE=1` so a skip fails). It plants the DAC next to the dump and removes it after; a folder that
@@ -222,9 +237,11 @@ dotnet test --solution HeapScope.sln
   (one line each); with a name (`duplicate-strings`, `empty-collections`, `oversized-collections`, `sparse-arrays`,
   `large-arrays`, `loh`, `finalizable`, `fragmentation`, or a detector: `growing-static-collections`,
   `event-handler-leaks`, `timer-leaks`, `disposed-but-referenced`, `httpclient-instances`,
-  `undisposed-service-scopes`, and since 3.5 `pending-async-methods`, `finalizer-backlog`, `type-growth`), its cause,
+  `undisposed-service-scopes`, and since 3.5 `pending-async-methods`, `finalizer-backlog`, `type-growth`, and since 4.12 the WPF
+  detectors `wpf-binding-leaks`, `wpf-collection-binding-leaks`, `wpf-value-changed-handlers`), its cause,
   fix and rows. `--baseline` is an earlier dump of the same process: the growth detectors report what grew since it
-  (`type-growth` needs one). An unknown or unavailable inspection exits 1. A dump opened
+  (`type-growth` needs one). An unknown or unavailable inspection exits 1; one that does not apply to the dump (a WPF detector on
+  a process without WPF) says "does not apply" with why and exits 0 (the summary's CSV has a `NotApplicable` column). A dump opened
   from an index cache written before 1.6 has no free space or reference-array marks: reopen it with `open --rebuild`.
   `monitor --pid <id> [--interval 1] [--duration N] [--every 5m] [--above 500MB] [--growth 100MB|50%]
   [--rearm once|below|step] [--max N] [--format table|csv] [--kind full|gcdump]` watches a process's GC heap (the heap now and after the
@@ -234,14 +251,18 @@ dotnet test --solution HeapScope.sln
   at the end, the timeline file (`counters-<pid>-<time>.csv` in the session folder). Ctrl+C stops; a process that
   cannot be monitored exits 1.
 - DAC lookup (ADR-017): local only. A dump from a runtime that is not installed needs its `mscordaccore.dll` in a DAC
-  folder (CLI `--dac-folder <folder>`, UI `--Symbols:DacFolder <folder>` or the `Symbols:DacFolder` setting) or next to
+  folder (the Settings page's DAC folder or `heapscope-cli settings --saved-dac-folder <folder>`, saved per user; for one run
+  CLI `--dac-folder <folder>` or UI `--Symbols:DacFolder <folder>`; per installation the `Symbols:DacFolder` setting, which
+  wins over the saved one) or next to
   the dump, where it is loaded only once trusted (ADR-035, sprint 3.6): the app asks when it opens the dump (loaded or
   from its index cache), naming the file and its SHA-256, and remembers a yes in `trusted-dacs.json` in HeapScope's data
   folder (`%LOCALAPPDATA%\HeapScope`); the CLI refuses, names the hash and the trusted folders it searched, and
   `--trust-dac <sha256>` (repeatable) trusts it for that run. A DAC HeapScope's capture copied is trusted already, unless
   HeapScope ran elevated. To revoke a trust, delete its entry (or the file); the private copies under
-  `%LOCALAPPDATA%\HeapScope\dac` can be deleted at any time. `--allow-symbol-server` (CLI) or `Symbols:AllowMicrosoftSymbolServer true` opts in to
-  downloads and logs a warning. Both reach the worker on its command line only.
+  `%LOCALAPPDATA%\HeapScope\dac` can be deleted at any time. Download missing DACs from Microsoft on the Settings page (asks first), `heapscope-cli settings --symbol-server on --yes`,
+  `--allow-symbol-server` for one run or `Symbols:AllowMicrosoftSymbolServer true` opts in to downloads and logs a warning.
+  The command line options reach the worker on its command line; the saved ones it reads from `settings.json` at each load
+  (ADR-017, amended in sprint 4.8).
 - Worker GC heaps: half the logical processors by default, so the worker cannot starve the UI; override with
   `--Worker:GcHeapCount <n>` (UI), the `Worker__GcHeapCount` environment variable, or `DOTNET_GCHeapCount` (hexadecimal).
 - A Server GC dump that ends the worker while its GC handles are read: `--Worker:SecondHandleWalk false` (UI) or `Worker__SecondHandleWalk=false`
@@ -281,6 +302,9 @@ dotnet test --solution HeapScope.sln
   ("Smoke open types"), which CI checks against the known answers. Every smoke run also works with `--headless`.
   Add `--smoke-allocations <file.nettrace>` to `--smoke-open` to also show an allocations trace on the Allocations page
   ("Smoke allocations": its cold first show logged; expanding the first back trace and the call tree checked; sprint 2.5).
+  Add `--smoke-more <dump>;<dump>` to `--smoke-open` to open more dumps after it, each drilled and inspected, then the most
+  tabs on the last one, each grid of objects paged as far as a grid keeps pages, then close them: "Smoke memory with N
+  snapshots open, T tabs" logs the UI process's memory at each count (budgets.md; sprint 4.10).
   `--smoke-open` also counts the UI operations over 100 ms in every phase ("Smoke slow operations", by phase) and fails
   a passing run with more than 12 with exit 7 (sprint 3.12, task 5; not headless). Exit codes: 0 ok, 3 lag over the gate, 4
   a step failed, 5 the first window over 30 s, 6 a whole-list grid walk, 7 too many slow operations.
@@ -355,8 +379,8 @@ dotnet test --solution HeapScope.sln
   time, where dragging chooses an interval, the interval's types, and call stacks on demand.
   Since 3.4: Get snapshot captures the process now as one of the run's snapshots; Force GC asks first (the target
   pauses, finalizers do not run), then runs a full blocking collection in it (a dotted line on the chart, only when its
-  end was seen; .NET 5 or later); "Record allocations" records an allocation trace for the whole run, up to 1 GB or
-  until the disk has 1 GB free (Open allocations shows it on the Allocations page); "Past runs of this session" reopens
+  end was seen; .NET 5 or later); "Record allocations" records an allocation trace for the whole run, up to 512 MB (less where its read
+  would not fit a quarter of the machine's memory, `TraceReadCost`) or until the disk has 1 GB free (Open allocations shows it on the Allocations page); "Past runs of this session" reopens
   a run's timeline, markers and snapshot cards read only. A capture or Force GC of a process already being captured is
   refused with the reason, from any page; a rule due meanwhile fires at the next free sample. The Snapshots page's
   "Close and delete..." deletes a session snapshot with its index caches; the Home page deletes a session ("Delete...")
@@ -423,7 +447,8 @@ of debuggable code) and exit when the process given as parent exits.
   [--parent-pid P]`;
   prints `READY pid=<pid>` and waits to be dumped and killed. `--semantics` adds the conditional weak table and
   embedded struct fixtures, `--runtime-semantics` the finalizable, POH, LOH, pinned handle, frozen literal and
-  parked thread fixtures and objects of a pointer-free type from a collectible assembly (3.12, review H3), `--late-garbage` dead table entries and weak-only objects created after the last full GC,
+  parked thread fixtures and objects of a pointer-free type from a collectible assembly (3.12, review H3), and since 4.7 thread statics
+  (`[ThreadStatic]`, a struct thread static and `ThreadLocal<T>`) on a parked thread, `--late-garbage` dead table entries and weak-only objects created after the last full GC,
   `--inspection` one object with fields of every kind (1.5), `--waste` duplicated strings, empty and oversized
   collections, large and sparse arrays, finalizable objects and pinned buffers with known amounts (1.6, `Waste.json`),
   `--retention-patterns` objects held by known distinct retention patterns and a type with inherited and generic
@@ -442,7 +467,15 @@ of debuggable code) and exit when the process given as parent exits.
 - `fixtures/KnownAnswers/*.json`: what the analysis must find for each leak and semantic fixture (format version 1
   and path shape grammar in its README). Integration tests verify every field with ClrMD (`KnownAnswerTests`,
   `DisabledLeakTests`, `LeakyApiGrowthTests`). Test harness: `FixtureProcess` (start LeakyConsole or LeakyApi,
-  drive, capture any number of dumps, always killed), `DumpAnalysis` (ClrMD checks), `TempFolder`.
+  drive, capture any number of dumps, always killed), `DumpAnalysis` (ClrMD checks), `TempFolder` (deleted through
+  `TestFolders` since 4.7). The fixtures (Leaks, LeakyConsole, LeakyApi) build for net8.0, net9.0 and net10.0 since 4.7, and
+  `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests run (net10.0 when unset); the tests take full dumps of .NET 8, whose heap
+  dumps on Windows leave out the statics.
+- `fixtures/LeakyWpf` (sprint 4.12): `LeakyWpf --leak all|none|binding,collection,dp,xname --count N [--clean] [--live]`, a WPF app
+  in code only (no window shown) on its own dispatcher thread: each WPF leak N times, `--clean` the same work done right, `--live` the
+  same patterns N times still in use, and N helpers per shown element that only their handler keeps (look-alikes no detector may count). net10.0-windows only, built with Windows targeting; the
+  integration project builds it on Windows only (`FixtureProcess.StartWpfAsync`, `WpfDetectorTests`, `Wpf.json`), and its tests skip
+  elsewhere and say why.
 
 ### 3.1 The tutorial's sample (sprint 3.13, ADR-042)
 
@@ -474,9 +507,17 @@ Adding a feature a user would learn (the Definition of Done item, section 9):
   and small records or enums that serve only the file's main type. `PublicTypesPerFileTests` lists the files that held
   more in 3.8: none may be added, a listed file may not grow, and a file split below two leaves the list (update
   `PublicTypesPerFile.txt`). Split a listed file when a change works in it anyway.
-- **Comments** (sprint 3.8, peer review S8): state the current reason, not the history. Cite a sprint, review or ADR
-  id only beside a guard someone might otherwise simplify away, so its reason can be found; the history lives in git,
-  the review files and the ADRs. Apply it to the code a change touches.
+- **View model size** (peer review 4.5 M15): a file of HeapScope.UI.ViewModels stays at 600 lines or fewer
+  (`ViewModelSizeTests`). A class that outgrows it is split along its parts: a type of its own in its own file, or a
+  partial file per part named after it (`CompareViewModel.Links.cs`, `SnapshotsViewModel.Dac.cs`). The test's exceptions
+  list is a ratchet, empty since sprint 4.9.
+- **Comments** (sprint 3.8, peer review S8; tightened by M15 in sprint 4.9): state the current reason, not the history.
+  Source comments under `src/` cite no sprint or review id at all, nor a release by number for history ("since 3.4"; an
+  older format is "an older HeapScope" or "older index caches"); a decision keeps its ADR number, beside a guard someone
+  might otherwise simplify away. The history lives in git, the review files and the ADRs. `SourceCommentTests` refuses an
+  id in C# comments (a run of comment lines read as one, and `/* */`) and in the XML comments of `.axaml` and project
+  files; tests may still name the review a test proves. User-facing strings are not comments: they change with the
+  owner's approval of the text.
 - **Derived state** (sprint 3.8, peer review P20): Analysis returns values and keeps nothing, no static caches and no
   mutable static state (`AnalysisStateTests`). What a snapshot derives gets a `DerivedData` slot in the worker:
   computed once for concurrent callers and dropped when the snapshot closes.
@@ -534,7 +575,9 @@ Adding a feature a user would learn (the Definition of Done item, section 9):
   that only arrives as a dependency counts too. The SIL Open Font License is allowed for fonts only (product owner,
   2026-11-03): the app ships the Inter typeface (ADR-040), with its license text in `build/licenses/Avalonia.Fonts.Inter`,
   which `build/check-package.sh` looks for in a published build. Update `THIRD-PARTY-NOTICES.md` whenever a dependency is
-  added, removed or vendored.
+  added, removed, updated or vendored: `ThirdPartyNoticesTests` (sprint 4.8, peer review 4.5 M2) fails until every package the
+  app's, the CLI's, the worker's and the sample's lock files resolve is listed at the version resolved, so a Dependabot
+  update that changes a shipped version fails CI until its PR updates the notices too.
 - **Adding a worker area** (sprint 3.8): a contract in Contracts (`I...Service`, methods ending in `Async` with the
   token last, names unique across contracts), listed in `WorkerContracts.All` and in `IWorkerService`'s bases; a handler
   (`...Handler : RpcHandler, I...Service`) registered in `WorkerRpcTargets` with `RpcTarget.For`; a fake partial in
@@ -565,7 +608,7 @@ Adding a feature a user would learn (the Definition of Done item, section 9):
      (`10-retainers-bar`, `10-retainers-smaller`, when the dump has one), and Purge all's question
      (`19-purge-all-question`). What they cannot judge: fonts and scaling on your monitor, and where a popup lands near
      the screen's edge. That the popups open, by mouse and keyboard, and what they say is tested (`InfoIconTests`,
-     `IcicleChartTests`), and so is what the purges delete (`SettingsViewModelTests`).
+     `IcicleChartTests`, `SunburstChartTests`), and so is what the purges delete (`SettingsViewModelTests`).
   2. Live's refusal: from an administrator terminal, `dotnet run --project src/HeapScope.Sample -- --scenarios StaticCache`.
      In HeapScope, not elevated, monitor that pid on the Live page: a warning says it runs elevated and what to do, and
      stays.
@@ -589,7 +632,8 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
 - `dump-stats --dump <path> [--by-address 1] [--cache-mb N]`: a raw ClrMD walk (the 0.4 baseline): objects, heap,
   references, timings, peak private bytes and working set; no budget check.
 - `stack-roots --dump <path>`: stack roots per thread and frame (diagnostic; no budget check).
-- `load-dump --dump <path> [--cache-mb 512] [--keep-cache 1] [--any-gc 1]` (run with `DOTNET_GCHeapCount` set to half the
+- `load-dump --dump <path> [--cache-mb 512] [--keep-cache 1] [--any-gc 1] [--edges memory]` (`--edges memory` keeps the
+  references in memory, as loads did before sprint 4.7, to compare; by default they go to a temporary file (the benchmark's own, under the temporary folder) as the worker's do; run with `DOTNET_GCHeapCount` set to half the
   processors in hex, as the worker runs; since 3.12 it refuses another GC setup without `--any-gc`, and prints each phase's
   process CPU, GC pause and pages read from disk (hard faults) and a hash of the graph built, whole and per column, so a loader change can be shown to build the
   same graph): HeapScope's loader on a real dump: counts, density,
@@ -646,8 +690,10 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     runs the heavy collection (classes with the `Run=Heavy` trait: gigabyte heaps and dumps, the Ctrl+C capture, what counts the process's memory, run one
     at a time) beside it (`test.sh integration-heavy`; the first job runs `integration-light`), which halves the wait
     for a PR. The local gate still runs the whole `integration` tier.
+  - Both run the known answers on .NET 8 and 9 as well (since 4.7): the CLI's check and the known answer classes.
   - Linux builds the engine, the worker, the CLI and the Avalonia app, runs their tests (the view model and headless UI
-    tests included, and since sprint 4.1 the capture tests), captures the fixture with the CLI (`dotnet-dump` before
+    tests included, and since sprint 4.1 the capture tests) and (since 4.7) the light integration tier, shows the app's window
+    under a virtual display (`xvfb-run`; exit 3, the dispatcher over its budget there, is a warning), captures the fixture with the CLI (`dotnet-dump` before
     capture ran on Linux), checks the CLI's JSON against the known answers with `jq` (counts, sizes, retained sizes, the
     path root, a complete graph, a named runtime version) and opens the dump in the app without a display
     (`--headless --smoke-open`). Then `build/capture-check.sh` starts the tutorial's sample with `sample start`,
@@ -656,6 +702,11 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     the SteadyAllocation scenario's `PricedOrder` from (the 4.1 review, M7), all with a scratch data folder; the capture
     log lines name the size estimate beside the size written, and the job warns when a dump is larger than its estimate.
     The app runs its live smoke run headless (`--smoke-live 1800`). The Linux package is captured by its own unpacked CLI too.
+  - Code scanning (`.github/workflows/codeql.yml`, 2026-11-25, owner): CodeQL's default queries on the C# code (read without a
+    build) and the workflows, on PRs and pushes into `develop` and `main` and weekly, on Linux; not a required check. A rule that
+    gives only false positives is turned off in `.github/codeql/codeql-config.yml` with its reason (the first: clear-text
+    storage, which reads names such as `Untrusted` as secrets), not dismissed alert by alert. Secret scanning is on (owner); push protection is
+    the owner's to turn on (the repository's API still said off on 2026-11-25).
   - No macOS runners since 2026-10-31 (owner: their minutes cost about ten times Linux's). Until then a macOS job did
     what Linux does, informational (an arm64 runner; ADR-025). Nothing in CI tests on macOS now.
   - Beside the tests (since 2026-10-31; before, after them), a package job publishes the self-contained builds per
@@ -668,7 +719,9 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     `osx-x64` are built on Linux and not run. On manual runs it uploads the archives (`HeapScope-<rid>`, kept 14 days),
     whatever the tests do, and it always uploads HeapScope's logs of the checks (`package-logs-<rid>`).
   The local gate runs the same tiers. Fixture dumps are never uploaded. The required check ("CI passed") on `develop`
-  and `main` is a repository setting the owner applies (the ruleset "Protect main and develop").
+  and `main` is a repository setting the owner applies (the ruleset "Protect main and develop"); confirmed on 2026-11-26
+  (sprint 4.8, M14) with `gh api repos/klundt-org/HeapScope/rulesets`, which showed no tag ruleset yet. Check it again after any
+  change to the job names in `ci.yml`: a required check that no job reports any more leaves every PR waiting.
 - A sprint's PR into `develop` is squash merged; the annotated tag `sprint-X.Y` goes on the resulting commit on
   `develop` and is pushed. In autonomous mode Claude merges sprint PRs once the gate passes; otherwise the owner
   merges.
@@ -680,8 +733,11 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
 - Versions follow the sprint number: `/close-sprint` sets `<Version>X.Y.0</Version>` in `Directory.Build.props`
   (`X.Y.Z` for an in-between sprint such as 2.3.5).
 - Releases: when the owner says so, a PR from `develop` to `main`, merged with a merge commit (never squash, so the
-  branches do not drift), then the annotated tag `vX.Y.0` on `main` and a GitHub Release (`gh release create`, marked
-  pre-release for now). Only the owner decides when to release. The CLI's dotnet tool goes to nuget.org from the release's
+  branches do not drift), then the annotated tag `vX.Y.0` on `main` (`git tag -a`, pushed), then
+  `gh workflow run release.yml --ref vX.Y.0 -f tag=vX.Y.0 -f publish=true` (since sprint 4.8, peer review 4.5 M1; on the tag, so its
+  provenance names the tag's commit), which makes the GitHub
+  Release as a draft, builds and runs it, and publishes it, marked pre-release for now (`-f prerelease=false` when that ends).
+  Only the owner decides when to release. The CLI's dotnet tool goes to nuget.org from the release's
   attached `HeapScope.Cli.X.Y.Z.nupkg`: the owner uploads it on nuget.org (Upload; a version can be unlisted, never
   replaced). The package's license file is `LICENSE.txt`, which `build/pack-tool.sh` joins from
   `build/package-license-header.txt`, `ADDITIONAL-TERMS.md`, `COMMERCIAL.md` and `LICENSE`, so nuget.org shows the
@@ -691,18 +747,77 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   every change to the CLI since the last version on nuget.org (it starts them over after a release, and adds to them
   otherwise). The architecture test `ReleaseNotesTests` fails a version missing from either, and `release.yml` refuses a
   release whose package notes start with another version.
-- Release builds (sprint 3.7; channels and formats since 3.9, ADR-039): publishing the GitHub release runs `release.yml`,
-  which builds the tag for win-x64 (a `.zip`), linux-x64, osx-arm64 and osx-x64 (each a `.tar.gz`; the macOS ones on Linux,
-  and its last step puts a note at the top of the release's notes saying they are untested) and packs the CLI's dotnet tool (its version
-  must match the tag), installs that tool file on Windows and Linux (`build/check-tool.sh` without a dump), with read
-  access only, and then, in one job that builds nothing, attaches the archives, the tool
-  package, an SBOM of the app, the CLI and the worker, and `SHA256SUMS`, attesting each in GitHub's attestation store
-  (`gh attestation verify <file> --repo
-  klundt-org/HeapScope` checks one; attestations need a public repository or GitHub Enterprise). To try it before a
-  release: `gh workflow run release.yml -f tag=<tag>` builds without attaching (a dry run; `-f dry-run=false` attaches);
-  manual runs need the workflow on the default branch. If a build fails after publishing, rerun the failed jobs: one
-  runtime failing does not cancel the others, and attaching replaces files of the same name. Security reports:
-  `SECURITY.md`.
+- Release builds (sprint 3.7; channels and formats since 3.9, ADR-039; built before it is public since 4.8, M1): `release.yml`
+  runs by hand only, on the tag (`--ref vX.Y.Z`: the run's ref and commit are what the provenance names, review H6), in this order.
+  Prepare: it refuses a run that is not on the tag or whose tag has moved since the run began (every job checks out the run's own
+  commit, never a ref from an input, which CodeQL would call untrusted code); the tag must be an annotated `vX.Y.Z` tag on `main` matching `<Version>`, and no
+  release of it may have files (HeapScope never replaces a release's files: a mistake is a new version); it creates a draft
+  with a line to INSTALL.md and the `RELEASE-NOTES.md` sections since the last release, or keeps the owner's draft and its
+  notes when one is there with no files. Build, with read access only: the tag for win-x64 (a `.zip`), linux-x64, osx-arm64
+  and osx-x64 (each a `.tar.gz`; the macOS ones on Linux, never run); win-x64 and linux-x64 are unpacked, capture the
+  LeakyConsole fixture with their own CLI and run as a user gets them (`build/check-install.sh`: `--version`, the worker, a
+  summary, the app without a display; Linux in a plain `ubuntu:24.04` container as root, which also checks a run by sudo); the
+  CLI's dotnet tool is packed (its version and its package notes must be the tag's) and installed on Windows and Linux
+  (`build/check-tool.sh`); SBOMs of the app, the CLI, the worker and the sample. Attest, in a job that holds only the rights to
+  attest: the nine files the release holds are named one by one (a missing or an extra file stops it), `SHA256SUMS` is made of
+  them, and each of the ten gets a build provenance attestation (`gh attestation verify <file> --repo klundt-org/HeapScope`
+  checks one; attestations need a public repository or GitHub Enterprise). Publish, in a job that builds nothing: the files
+  are attached without replacing any (an upload of a name already there fails), the note that the macOS packages are untested
+  goes at the top of the notes, and the draft is published. A failure before Publish leaves a draft, visible to maintainers
+  only: rerun the failed jobs, or delete the draft and run again. To try it without a release:
+  `gh workflow run release.yml --ref <branch or tag> -f tag=<a name for its files>` (it builds the ref the run is on) builds and runs everything and creates, attests and
+  attaches nothing (`publish` is off by default). The architecture test `ReleaseWorkflowTests` holds the workflow to these
+  rules. Security reports: `SECURITY.md`.
+- .NET servicing (sprint 4.8, peer review 4.5 M14). The released builds are self-contained, so they carry the .NET runtime of the SDK
+  that built them, and the CLI's dotnet tool runs on the user's installed .NET 10. Each monthly .NET servicing release (usually the
+  second Tuesday) is taken within two weeks: the SDK is updated on the development machines and CI's `setup-dotnet` follows
+  `global.json`; Dependabot's updates of the `Microsoft.Extensions.*` and `System.*` packages are merged once CI passes, with
+  THIRD-PARTY-NOTICES.md updated in the same PR (`ThirdPartyNoticesTests` fails until it is). When a servicing release fixes a
+  security issue in a part HeapScope ships, the next release follows within two weeks, whatever the sprint, and its notes name
+  the runtime it carries. The dumps HeapScope analyzes are another matter: the known answers are checked on .NET 8, 9 and 10
+  (`TestedRuntimes`), kept after Microsoft's end of support for as long as the fixtures can be captured, since services run old
+  runtimes; a new major version opens with the note that its answers are not checked until a sprint adds its known answers.
+- Single points of failure, and what the owner holds (sprint 4.8, M14). Written down so a lost account or machine is a known
+  recovery, not a surprise:
+  - The owner's GitHub account (rklundt) is the only owner of the organization klundt-org and of the repository: merging,
+    releasing and every repository setting go through it. It needs two-factor sign-in with its recovery codes kept offline; a
+    second organization owner (an account of the owner's own, kept for recovery) would remove this single point, and is the
+    owner's to decide.
+  - The `gh` sign-in on the development machines (the token Claude's sessions use for PRs, workflow runs and reading CI) lives
+    in each machine's credential store. A lost or retired machine: `gh auth logout` there, or revoke the token in the account's
+    settings (Applications, or Personal access tokens).
+  - nuget.org: the owner's account uploads `HeapScope.Cli` by hand from the release's file; no API key is stored on disk, in CI
+    or in the repository.
+  - The workflows hold no stored secrets: `release.yml` and `ci.yml` use the job's own `GITHUB_TOKEN`, with the least
+    permissions each job needs, and attestations use GitHub's OIDC token.
+  - Build inputs on the repository: the SkiaSharp native libraries' pre-release (`skia-native-<version>-<n>`, ADR-038), which
+    every package build downloads and checks by SHA-256. Deleting it breaks the builds until it is rebuilt
+    (`skia-native.yml`); immutable releases (below) protect it once on.
+  - CI runs on GitHub's hosted runners only: no machine of the owner's is in HeapScope's CI.
+- Repository settings for releases (drafted in sprint 4.8, M1; applied on the owner's word on 2026-12-01): tag rulesets on `v*`
+  that block updates and deletion with no bypass ("Release tags: no updates or deletion") and allow creation by repository admins
+  only ("Release tags: created by admins only"), in Settings, Rules, Rulesets; immutable releases (Settings, General, Releases: "Enable release immutability"), so a published
+  release's files and tag cannot change; and the required check "CI passed" on `main` and `develop`, as now. `release.yml`
+  refuses to replace files either way; the settings stop a person, or a token, from doing it by hand.
+- **The release checklist** (sprint 4.8; the first full release follows the trial by people outside, `docs/trial.md`, when the owner
+  says). Each step is the owner's or done on the owner's word:
+  1. The owner says to release, and which version. The trial's reports are read: no open High, and every wrong result explained
+     or fixed.
+  2. Every text marked draft in `docs/design/info-text.md` is approved or changed by the owner, and its rows say so.
+  3. `develop` is green and the local gate passed on it (`bash build/gate.sh`). `Directory.Build.props` has the version, and
+     `RELEASE-NOTES.md` and `src/HeapScope.Cli/package-release-notes.txt` start with it (`ReleaseNotesTests`); the notes say what
+     changed for a user, and a new JSON format if there is one (docs/cli-output.md).
+  4. The repository settings above are applied: the tag ruleset on `v*` and immutable releases (once on, a published release's
+     files cannot change, so check the draft first).
+  5. A PR from `develop` to `main`, merged with a merge commit once "CI passed"; then `git tag -a vX.Y.Z` on that commit of
+     `main` and `git push origin vX.Y.Z`.
+  6. A dry run on the tag: `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z`. Then the release:
+     `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z -f publish=true`, with `-f prerelease=false` for a full release.
+  7. Check what it published: the nine files and `SHA256SUMS` on the release, `gh attestation verify <file> --repo
+     klundt-org/HeapScope` for one of them, the macOS note at the top, and the Windows and Linux downloads installed as
+     INSTALL.md says on a machine that has never had HeapScope.
+  8. The owner uploads `HeapScope.Cli.X.Y.Z.nupkg` from the release to nuget.org.
+  9. `RELEASE-NOTES.md`'s table at the top gets the release's row, in the next PR into `develop`.
 - SkiaSharp native libraries (ADR-038, 2026-10-30): `.github/workflows/skia-native.yml` builds `libSkiaSharp` for win-x64,
   linux-x64 and macOS (one universal library for both macOS runtimes) from SkiaSharp's sources at a pinned commit, with
   only `skia_use_dng_sdk` and `skia_use_piex` off; it checks each library (`build/check-no-dng.sh`) and attests the set.

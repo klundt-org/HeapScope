@@ -58,7 +58,7 @@ internal static class Collections
 
     /// <summary>
     /// Every covered collection with its count, capacity and backing storage, read through the typed reader; <paramref name="counts"/>
-    /// counts the covered collections and those whose count could not be read (sprint 3.12, B7).
+    /// counts the covered collections and those whose count could not be read.
     /// </summary>
     public static IEnumerable<Shape> Shapes(InspectionContext context, ShapeCounts counts)
     {
@@ -163,7 +163,7 @@ internal sealed class EmptyCollectionsInspection : IInspection
             .OrderByDescending(r => r.Wasted).ThenBy(r => r.Object)
             .ToArray();
         var basis = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{counts.Scanned} collections of the covered types read, {counts.Unreadable} whose count could not be read; {rows.Length} empty with a capacity");
-        return new InspectionResult(rows.Length, rows.Sum(r => r.Bytes), rows.Sum(r => r.Wasted), null, Collections.Table(graph, rows), basis, Counts: new(counts.Scanned, counts.Unreadable));
+        return new InspectionResult(rows.Length, rows.Sum(r => r.Bytes), rows.Sum(r => r.Wasted), null, Collections.Table(graph, rows), basis, Counts: new(counts.Scanned, counts.Unreadable), Unread: new(counts.Unreadable, counts.Scanned, "collections"));
     }
 }
 
@@ -194,14 +194,14 @@ internal sealed class OversizedCollectionsInspection : IInspection
             .OrderByDescending(r => r.Wasted).ThenBy(r => r.Object)
             .ToArray();
         var basis = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{counts.Scanned} collections of the covered types read, {counts.Unreadable} whose count could not be read; {rows.Length} with Capacity>=2*Count+{Slack}");
-        return new InspectionResult(rows.Length, rows.Sum(r => r.Bytes), rows.Sum(r => r.Wasted), null, Collections.Table(graph, rows), basis, Counts: new(counts.Scanned, counts.Unreadable));
+        return new InspectionResult(rows.Length, rows.Sum(r => r.Bytes), rows.Sum(r => r.Wasted), null, Collections.Table(graph, rows), basis, Counts: new(counts.Scanned, counts.Unreadable), Unread: new(counts.Unreadable, counts.Scanned, "collections"));
     }
 }
 
 /// <summary>
-/// 64-bit XxHash3 of strings' full UTF-16 text, streamed from the dump in pieces (sprint 1.6 review H2): no string is
+/// 64-bit XxHash3 of strings' full UTF-16 text, streamed from the dump in pieces: no string is
 /// built, so a group of large equal-size strings costs one pooled buffer, not their text. Equal hashes of strings of
-/// equal size are treated as equal text (decision 3; a collision would merge two values, odds negligible).
+/// equal size are treated as equal text (a collision would merge two values, odds negligible).
 /// </summary>
 public static class StringHashes
 {
@@ -235,7 +235,7 @@ public static class StringHashes
 }
 
 /// <summary>
-/// Strings with the same text held more than once (decision 3 of 1.6): strings are grouped by size first (equal text
+/// Strings with the same text held more than once: strings are grouped by size first (equal text
 /// means equal size), then the text of each group of two or more is hashed (64-bit XxHash3 of the UTF-16 text, plus the
 /// size, as the key), one size group at a time, so memory stays at the largest group. Each copy after the first is
 /// wasted.
@@ -244,6 +244,16 @@ internal sealed class DuplicateStringsInspection : IInspection
 {
     /// <summary>Characters of a value shown in a row.</summary>
     public const int ShownLength = 100;
+
+    /// <summary>
+    /// The values listed, those that waste the most (20M strings in pairs made 10M rows, 1.3 to 2.8 GB); the totals
+    /// count every duplicate, and the note says how many more there were.
+    /// </summary>
+    public const int MostRows = 10_000;
+
+    // Per string: its index and size (12 bytes), and in the largest size group its address, hash, flag and key (37); and the rows.
+    private const long BytesPerString = 12 + 37;
+    private const long RowBytes = 64 + (2 * (ShownLength + 1)) + 32;
 
     private static readonly InspectionColumn[] s_columns =
     [
@@ -259,9 +269,22 @@ internal sealed class DuplicateStringsInspection : IInspection
 
     public string Name => "duplicate-strings";
 
-    // Version 2 (sprint 2.3.7): unreadable strings are counted and named in the note; the note says unreachable strings
-    // are included.
-    public int Version => 2;
+    // Version 2: unreadable strings are counted and named in the note; the note says unreachable strings
+    // are included. Version 3: the rows are the values that waste the most, at most MostRows, and the note says how many
+    // more there were.
+    public int Version => 3;
+
+    public long WorkingBytes(HeapGraph graph)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        long strings = 0;
+        for (var i = 0; i < graph.ObjectCount; i++)
+        {
+            strings += graph.Types.Kinds[graph.TypeIndices[i]].HasFlag(TypeKind.String) ? 1 : 0;
+        }
+
+        return (strings * BytesPerString) + (MostRows * RowBytes);
+    }
 
     public string Parameters => "equal UTF-16 text by 64-bit XxHash3 within equal sizes; reachable and unreachable strings";
 
@@ -305,7 +328,7 @@ internal sealed class DuplicateStringsInspection : IInspection
         }
 
         Array.Sort(sizes, sorted);
-        var rows = new List<DuplicateRow>();
+        var rows = new TopRows(MostRows);
         var done = 0;
         var groups = 0;
         long hashed = 0;
@@ -331,18 +354,24 @@ internal sealed class DuplicateStringsInspection : IInspection
         }
 
         // Text for the rows: the first characters of one copy each.
-        var shown = new string?[rows.Count];
-        reader.ReadStrings([.. rows.Select(r => graph.Addresses[r.Representative])], ShownLength + 1, (i, text) => shown[i] = text, context.CancellationToken);
-        var table = rows.Select((r, i) => r with { Text = Shorten(shown[i]) })
+        var kept = rows.Rows();
+        var shown = new string?[kept.Length];
+        reader.ReadStrings([.. kept.Select(r => graph.Addresses[r.Representative])], ShownLength + 1, (i, text) => shown[i] = text, context.CancellationToken);
+        var table = kept.Select((r, i) => r with { Text = Shorten(shown[i]) })
             .OrderByDescending(r => r.Wasted).ThenBy(r => r.Representative)
             .ToArray();
         // Every string in the dump counts, reachable or not: a full dump also holds garbage the next collection frees, the
-        // likeliest reason a figure here is disputed (sprint 2.3.7 review H3); unreadable strings are left out, and said so.
+        // likeliest reason a figure here is disputed; unreadable strings are left out, and said so.
         var note = unreadable > 0
             ? $"{unreadable:N0} strings could not be read from the dump and were left out. Unreachable strings are included."
             : "Unreachable strings (garbage the next collection would free) are included.";
-        var basis = $"strings {total}, size groups hashed {groups}, strings hashed {hashed}, unreadable {unreadable}";
-        return new InspectionResult(table.Length, table.Sum(r => r.Copies * r.Size), table.Sum(r => r.Wasted), note, new RowTable<DuplicateRow>(s_columns, table, 80 + (2 * ShownLength), (row, cells) =>
+        if (rows.Dropped > 0)
+        {
+            note += $" The {MostRows:N0} values that waste the most are listed; {rows.Dropped:N0} more, wasting {rows.DroppedWasted:N0} bytes, are counted in the totals but not listed.";
+        }
+
+        var basis = $"strings {total}, size groups hashed {groups}, strings hashed {hashed}, unreadable {unreadable}, values {rows.Count}, listed {table.Length}";
+        return new InspectionResult(rows.Count, rows.Bytes, rows.Wasted, note, new RowTable<DuplicateRow>(s_columns, table, 80 + (2 * ShownLength), (row, cells) =>
         {
             var type = graph.TypeIndices[row.Representative];
             cells[0] = row.Text;
@@ -360,7 +389,7 @@ internal sealed class DuplicateStringsInspection : IInspection
     /// Hashes one size group and adds a row per hash shared by two or more strings (sorting the hashes, no table). Returns
     /// how many strings of the group could not be read.
     /// </summary>
-    private static int HashGroup(HeapGraph graph, IObjectReader reader, int[] group, long size, List<DuplicateRow> rows, CancellationToken cancellationToken)
+    private static int HashGroup(HeapGraph graph, IObjectReader reader, int[] group, long size, TopRows rows, CancellationToken cancellationToken)
     {
         var addresses = new ulong[group.Length];
         for (var k = 0; k < group.Length; k++)
@@ -404,4 +433,41 @@ internal sealed class DuplicateStringsInspection : IInspection
         text is not null && text.Length > ShownLength ? string.Concat(text.AsSpan(0, ShownLength), "...") : text;
 
     private sealed record DuplicateRow(int Representative, long Copies, long Size, long Wasted, string? Text);
+
+    /// <summary>The rows that waste the most, at most a bound, and the totals of every row added.</summary>
+    private sealed class TopRows(int most)
+    {
+        // The least wasteful row kept is first: it goes when a more wasteful one comes (a lower index wins a tie, as in the order shown).
+        private readonly PriorityQueue<DuplicateRow, (long Wasted, int Index)> _kept = new(Comparer<(long Wasted, int Index)>.Create(
+            static (a, b) => a.Wasted != b.Wasted ? a.Wasted.CompareTo(b.Wasted) : b.Index.CompareTo(a.Index)));
+
+        public long Count { get; private set; }
+
+        public long Bytes { get; private set; }
+
+        public long Wasted { get; private set; }
+
+        public long Dropped { get; private set; }
+
+        public long DroppedWasted { get; private set; }
+
+        public void Add(DuplicateRow row)
+        {
+            Count++;
+            Bytes += row.Copies * row.Size;
+            Wasted += row.Wasted;
+            if (_kept.Count < most)
+            {
+                _kept.Enqueue(row, (row.Wasted, row.Representative));
+                return;
+            }
+
+            // Full: the least wasteful of the kept rows and this one goes.
+            var dropped = _kept.EnqueueDequeue(row, (row.Wasted, row.Representative));
+            Dropped++;
+            DroppedWasted += dropped.Wasted;
+        }
+
+        public DuplicateRow[] Rows() => [.. _kept.UnorderedItems.Select(static e => e.Element)];
+    }
 }

@@ -38,7 +38,7 @@ public enum TraceProfile
     Gc = 1,
 
     /// <summary>
-    /// Sampled allocations with call stacks (sprint 2.5): allocation ticks, one about every 100 KB allocated, plus the
+    /// Sampled allocations with call stacks: allocation ticks, one about every 100 KB allocated, plus the
     /// loader and JIT events and the rundown that name the methods on the stacks.
     /// </summary>
     Allocations = 2,
@@ -50,7 +50,7 @@ public enum TraceProfile
 public sealed record TraceRecording(string Path, long Bytes, TimeSpan Duration, bool StoppedEarly, string? Problem = null);
 
 /// <summary>
-/// Records an EventPipe trace of a .NET process through its diagnostics port (sprint 1.5): the same session dotnet-trace
+/// Records an EventPipe trace of a .NET process through its diagnostics port: the same session dotnet-trace
 /// starts, so nobody installs dotnet-trace. The file is a <c>.nettrace</c> that PerfView, Visual Studio or TraceEvent
 /// read. It is written to a partial file of its own (<see cref="PartialName"/>) and renamed when complete; an existing file
 /// is never overwritten. A live recording (<see cref="RecordLiveAsync"/>) is written under its final name, for a reader beside it.
@@ -59,7 +59,7 @@ public sealed record TraceRecording(string Path, long Bytes, TimeSpan Duration, 
 public static class TraceRecorder
 {
     // dotnet-trace's defaults without the type keyword (0x80000): while a session has it, the runtime never describes a type again, so
-    // every gcdump but the first had types without a name (sprint 4.4; see CHANGES.md of HeapScope.ThirdParty.GcDump).
+    // every gcdump but the first had types without a name (see CHANGES.md of HeapScope.ThirdParty.GcDump).
     private const long RuntimeDefaultKeywords = 0x14C14FCCBD & ~TypeKeyword;
     private const long TypeKeyword = 0x80000;
     private const long GcKeyword = 0x1;
@@ -100,12 +100,15 @@ public static class TraceRecorder
             throw new DumpFileExistsException($"{fullPath} already exists; HeapScope never overwrites a file. Choose another file name.");
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        // Created new under a name of its own before the session starts (sprint 3.7, peer review P15; 3.7 review): a file made
+        PrivateFiles.CreateUserDirectory(Path.GetDirectoryName(fullPath)!);
+        // Created new under a name of its own before the session starts: a file made
         // beforehand by someone else is never written into or deleted, and a recording into the same folder never meets it.
         var partial = PartialName(fullPath);
         var stopwatch = Stopwatch.StartNew();
-        var file = PrivateFiles.Open(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous);
+        // Unbuffered, as a live recording's: the session's small chunks went into a 64 KB buffer, so an idle target's trace
+        // stayed 0 bytes on disk for minutes. That was the "start that took over 60 s" of CI and the gate since 2026-11-20: the session
+        // had started; its bytes had not been written.
+        var file = PrivateFiles.Open(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous);
         var stoppedEarly = false;
         try
         {
@@ -126,7 +129,7 @@ public static class TraceRecorder
     }
 
     /// <summary>
-    /// Records the allocations profile for a reader beside it (sprint 4.3, ADR-037): into <paramref name="path"/> itself, each chunk
+    /// Records the allocations profile for a reader beside it (ADR-037): into <paramref name="path"/> itself, each chunk
     /// of the stream written as it arrives, the file shared for reading and deleting. A System.Runtime counter every
     /// <paramref name="counterInterval"/> makes the runtime send a thread's last samples when it goes idle (the process has one timer
     /// for all who ask, and the shortest interval wins: it is that of the run's own counters). Before it, a session with the rundown alone names the methods
@@ -146,7 +149,7 @@ public static class TraceRecorder
             throw new DumpFileExistsException($"{fullPath} already exists; HeapScope never overwrites a file. Choose another file name.");
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        PrivateFiles.CreateUserDirectory(Path.GetDirectoryName(fullPath)!);
         var stopwatch = Stopwatch.StartNew();
         var names = PartialName(fullPath);
         var stoppedEarly = false;
@@ -216,7 +219,7 @@ public static class TraceRecorder
 
                 // One that is not waited for (the limit passed) ends with the session: its error is nobody's.
                 _ = copy.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-                await session.StopAsync(limit.Token).ConfigureAwait(false);
+                await SessionStop.StopAsync(session, s_namesTimeout).ConfigureAwait(false);
                 await copy.WaitAsync(limit.Token).ConfigureAwait(false);
             }
 
@@ -226,20 +229,28 @@ public static class TraceRecorder
         {
             return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"not done in {s_namesTimeout.TotalSeconds:N0} s");
         }
-        catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnauthorizedAccessException or IOException)
+        catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnauthorizedAccessException or IOException or ObjectDisposedException)
         {
-            // The recording itself says what is wrong, if it fails too.
+            // The recording itself says what is wrong, if it fails too; a names session let go ends its copy this way.
             return $"{ex.GetType().Name}: {ex.Message}";
         }
     }
 
     private static async Task<EventPipeSession> StartAsync(int processId, IReadOnlyList<EventPipeProvider> providers, CancellationToken cancellationToken)
     {
+        // Bounded: a process that does not answer the start (frozen) ends the recording with a reason, not a wait.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(s_startWait);
         try
         {
             return await new DiagnosticsClient(processId)
-                .StartEventPipeSessionAsync(providers, requestRundown: true, circularBufferMB: 256, cancellationToken)
+                .StartEventPipeSessionAsync(providers, requestRundown: true, circularBufferMB: 256, limit.Token)
+                .WaitAsync(limit.Token)
                 .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TargetUnavailableException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Process {processId} did not answer the start of a recording within {s_startWait.TotalSeconds:N0} s. If it is stopped in a debugger, let it run, then record again."));
         }
         catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnauthorizedAccessException)
         {
@@ -255,24 +266,23 @@ public static class TraceRecorder
         var elapsed = Task.Delay(duration, cancellationToken);
         var first = await Task.WhenAny(copy, elapsed).ConfigureAwait(false);
         var stoppedEarly = first == copy || cancellationToken.IsCancellationRequested;
-        if (first != copy)
+        // A target that does not answer the stop (frozen in a debugger) has its session let go, which ends the copy.
+        // The stop writes the rundown that names methods, which takes seconds in a large process: the trace waits longer than a counter.
+        var letGo = first != copy && !await SessionStop.StopAsync(session, s_stopWait).ConfigureAwait(false);
+        stoppedEarly |= letGo;
+
+        // A stopped session ends its stream after the rundown; one that never ends (the target hung) must not
+        // hang the caller: give up after a while and keep what arrived.
+        if (await Task.WhenAny(copy, Task.Delay(s_streamEndTimeout, CancellationToken.None)).ConfigureAwait(false) == copy)
         {
             try
             {
-                await session.StopAsync(CancellationToken.None).ConfigureAwait(false);
+                await copy.ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or EndOfStreamException or IOException)
+            catch (Exception ex) when (letGo && ex is ObjectDisposedException or IOException or OperationCanceledException)
             {
-                // The process exited as the recording ended; what was recorded is kept.
-                stoppedEarly = true;
+                // The session let go ended the copy; the trace so far is in the file.
             }
-        }
-
-        // A stopped session ends its stream after the rundown; one that never ends (the target hung) must not
-        // hang the caller: give up after a while and keep what arrived (sprint 1.5 review).
-        if (await Task.WhenAny(copy, Task.Delay(s_streamEndTimeout, CancellationToken.None)).ConfigureAwait(false) == copy)
-        {
-            await copy.ConfigureAwait(false);
         }
         else
         {
@@ -304,6 +314,12 @@ public static class TraceRecorder
     /// <summary>How long a stopped session may take to end its stream (the rundown) before the recording stops waiting.</summary>
     private static readonly TimeSpan s_streamEndTimeout = TimeSpan.FromSeconds(60);
 
+    /// <summary>How long a recording's start waits for the target.</summary>
+    private static readonly TimeSpan s_startWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a recording's stop waits for the target, its rundown included.</summary>
+    private static readonly TimeSpan s_stopWait = TimeSpan.FromSeconds(30);
+
     private static void TryDelete(string path)
     {
         try
@@ -329,7 +345,7 @@ public static class TraceRecorder
             return new TargetUnavailableException($"No running process has id {processId}.", ex);
         }
 
-        // Sprint 4.1 review M2: the same reasons as a capture's (another user's, diagnostics off, another /tmp).
+        // The same reasons as a capture's (another user's, diagnostics off, another /tmp).
         return ex is UnauthorizedAccessException
             ? ElevationRequiredException.ForTrace(processId, name, ex)
             : CapturePlatform.Rules().NotAnswering(processId, $"{name} ({processId}) did not answer on its diagnostics port: {ex.Message} Is it a .NET 6 or later process?", ex);

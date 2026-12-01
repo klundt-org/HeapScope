@@ -58,9 +58,13 @@ public sealed class InspectionsTests : IClassFixture<AllLeaksDump>, IAsyncDispos
             [
                 "duplicate-strings", "empty-collections", "oversized-collections", "sparse-arrays", "large-arrays", "loh", "finalizable", "fragmentation",
                 "growing-static-collections", "event-handler-leaks", "timer-leaks", "disposed-but-referenced", "httpclient-instances", "undisposed-service-scopes",
-                "pending-async-methods", "finalizer-backlog", "type-growth",
+                "pending-async-methods", "finalizer-backlog", "type-growth", "wpf-binding-leaks", "wpf-collection-binding-leaks", "wpf-value-changed-handlers",
             ]);
         inspections.ShouldAllBe(i => i.Unavailable == null);
+
+        // A console app loaded no WPF: the WPF detectors say so, apart from being unavailable, and the others apply.
+        inspections.Where(i => i.NotApplicable != null).Select(i => i.Name).ShouldBe(["wpf-binding-leaks", "wpf-collection-binding-leaks", "wpf-value-changed-handlers"]);
+        inspections.Where(i => i.NotApplicable != null).ShouldAllBe(i => i.NotApplicable!.StartsWith("No object in this snapshot is of a WPF type", StringComparison.Ordinal));
         inspections.Where(i => i.Kind == InspectionKinds.Leak).Select(i => i.Name).ShouldBe(inspections.Skip(8).Select(i => i.Name), "the 2.6 detectors are the leak kind");
 
         var runs = new Dictionary<string, (InspectionResultDto Result, List<Dictionary<string, string?>> Rows)>();
@@ -99,6 +103,21 @@ public sealed class InspectionsTests : IClassFixture<AllLeaksDump>, IAsyncDispos
         fragmentation.Rows.Where(r => r["Heap"] is "Gen0" or "Gen1" or "Gen2").Sum(r => Long(r["PinnedObjects"])).ShouldBeGreaterThanOrEqualTo(1, "the handle-pinned buffer");
         Long(fragmentation.Rows.Single(r => r["Heap"] == "PinnedObjectHeap")["PinnedBytes"]).ShouldBeGreaterThanOrEqualTo(1_000, "the pinned object heap buffer");
         fragmentation.Rows.ShouldAllBe(r => r["Free"] != null);
+    }
+
+    [Fact]
+    public async Task An_inspection_that_does_not_apply_answers_why_with_no_rows_never_zero_found()
+    {
+        var handle = await _session.StartOpen(_dump).Result;
+
+        var run = await _session.RunInspectionAsync(handle, "wpf-binding-leaks", null, Ct);
+
+        run.Result.NotApplicable.ShouldNotBeNull().ShouldStartWith("No object in this snapshot is of a WPF type");
+        (run.Result.Count, run.Result.Rows.TotalCount, run.Result.Note).ShouldBe((0L, 0, run.Result.NotApplicable));
+
+        // Its row as a set says why there is none, not "no row 0".
+        var refused = await Should.ThrowAsync<WorkerException>(() => _session.QueryInstancesAsync(handle, new InstancesQuery(string.Empty, null, Set: new ObjectSetQuery(ObjectSetSpec.OfInspectionRow("wpf-binding-leaks", 0))), null, Ct));
+        refused.Message.ShouldContain("WPF binding leaks does not apply to this snapshot, so it has no rows: No object in this snapshot is of a WPF type");
     }
 
     [Fact]

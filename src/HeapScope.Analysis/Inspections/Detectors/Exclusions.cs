@@ -29,7 +29,7 @@ using HeapScope.Core.Graph;
 namespace HeapScope.Analysis.Inspections;
 
 /// <summary>
-/// What a detector left out, by reason, with the most common keys for each (sprint 2.6 re-review): a disputed absence
+/// What a detector left out, by reason, with the most common keys for each: a disputed absence
 /// ("why was my event not reported?") is answered from the log by name, not only by a count.
 /// </summary>
 internal sealed class Exclusions
@@ -48,6 +48,9 @@ internal sealed class Exclusions
 
         keys[key] = keys.GetValueOrDefault(key) + 1;
     }
+
+    /// <summary>Whether <paramref name="key"/> was left out for <paramref name="reason"/>.</summary>
+    public bool Has(string reason, string key) => _byReason.TryGetValue(reason, out var keys) && keys.ContainsKey(key);
 
     /// <summary>Everything left out, every reason together.</summary>
     public long Total => _byReason.Values.Sum(keys => keys.Values.Sum());

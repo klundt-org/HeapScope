@@ -42,7 +42,7 @@ public sealed partial class TrendSnapshotItem(SnapshotItemViewModel snapshot) : 
 }
 
 /// <summary>
-/// A trend across several open snapshots (sprint 3.3, decision 4): each row's objects and bytes in every ticked snapshot,
+/// A trend across several open snapshots: each row's objects and bytes in every ticked snapshot,
 /// ordered by capture time (open order when a time is only a file's), the change first to last and the steps it grew in.
 /// </summary>
 public sealed partial class TrendViewModel : TypeGridViewModel<CellRowItem>
@@ -103,7 +103,7 @@ public sealed partial class TrendViewModel : TypeGridViewModel<CellRowItem>
         }
     }
 
-    /// <summary>A ticked snapshot was opened again as a new worker snapshot: the trend runs again (3.11 review).</summary>
+    /// <summary>A ticked snapshot was opened again as a new worker snapshot: the trend runs again.</summary>
     public void Reopened(SnapshotItemViewModel item)
     {
         if (Choices.Any(c => c.Snapshot == item && c.IsIncluded))
@@ -111,6 +111,18 @@ public sealed partial class TrendViewModel : TypeGridViewModel<CellRowItem>
             Changed();
         }
     }
+
+    // Everything the last answer set, so nothing of an old set of snapshots is shown.
+    protected override void OnCleared()
+    {
+        (Columns, Ordered, OrderNote) = ([], [], null);
+        base.OnCleared();
+    }
+
+    // Whether a sort column is one a trend of this many snapshots has.
+    private static bool Exists(string column, int snapshots) =>
+        System.Text.RegularExpressions.Regex.Match(column, "^(?:Objects|Bytes)([0-9]+)$") is not { Success: true } perSnapshot
+        || int.Parse(perSnapshot.Groups[1].Value, CultureInfo.InvariantCulture) <= snapshots;
 
     /// <summary>Ticks or unticks a snapshot; the change queries again.</summary>
     [RelayCommand]
@@ -145,12 +157,37 @@ public sealed partial class TrendViewModel : TypeGridViewModel<CellRowItem>
         Changed();
     }
 
+    /// <summary>Whether the trend is shown: hidden, a change waits until it is. True until Compare says otherwise.</summary>
+    public bool IsActive
+    {
+        get => _isActive;
+        set
+        {
+            _isActive = value;
+            if (value && _pending)
+            {
+                _pending = false;
+                Changed();
+            }
+        }
+    }
+
+    private bool _isActive = true;
+
+    private bool _pending;
+
     private void Changed()
     {
         OnPropertyChanged(nameof(Hint));
+        if (CanQuery && !IsActive)
+        {
+            _pending = true;
+            return;
+        }
+
         if (CanQuery)
         {
-            Requery();
+            Requery(subjectChanged: true);
         }
         else if (_started)
         {
@@ -160,7 +197,7 @@ public sealed partial class TrendViewModel : TypeGridViewModel<CellRowItem>
 
     protected override async Task<GridQuery<CellRowItem>> RunQueryAsync(CancellationToken cancellationToken)
     {
-        // Capture time orders the snapshots unless one only has its file's time (2.3.5 review M4): then open order.
+        // Capture time orders the snapshots unless one only has its file's time: then open order.
         var included = Choices.Where(c => c.IsIncluded).Select(c => c.Snapshot).ToList();
         var byOpenOrder = included.Any(s => s.Handle.Descriptor.CaptureTimeFromFile || s.Handle.Descriptor.CapturedAtUtc is null);
         var ordered = byOpenOrder ? included : [.. included.OrderBy(s => s.Handle.Descriptor.CapturedAtUtc)];
@@ -174,7 +211,15 @@ public sealed partial class TrendViewModel : TypeGridViewModel<CellRowItem>
         OrderNote = byOpenOrder ? "A snapshot records no capture time (only its file's), so the trend runs in the order the snapshots were opened." : null;
         var finished = false;
         var progress = new Progress<JobProgress>(p => Status = finished || cancellationToken.IsCancellationRequested ? Status : ReferrersText.Progress(p));
-        var trend = await _session.QueryTypeTrendAsync([.. ordered.Select(s => s.Handle)], groupBy, Filter, SortColumn, Descending, progress, cancellationToken);
+        // A snapshot's column that is gone (one of the snapshots was unticked or closed) sorts by the change instead.
+        var sortColumn = SortColumn is { } asked && !Exists(asked, ordered.Count) ? TypeTrendColumns.BytesDelta : SortColumn;
+        if (sortColumn != SortColumn)
+        {
+            Logger.LogInformation("Trend: sorted by {Used}, as a trend of {Count} snapshots has no {Asked}", sortColumn, ordered.Count, SortColumn);
+            SortColumn = sortColumn;
+        }
+
+        var trend = await _session.QueryTypeTrendAsync([.. ordered.Select(s => s.Handle)], groupBy, Filter, sortColumn, Descending, progress, cancellationToken);
         finished = true;
         var result = trend.Result;
         return new GridQuery<CellRowItem>(

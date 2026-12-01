@@ -24,8 +24,8 @@ purpose.</sub>
 ### Leak detectors: memory keeps climbing, and you don't know why?
 
 Open a dump and read the list. HeapScope looks for event handler leaks, timers, disposed objects still referenced, growing
-static collections, undisposed service scopes, piles of `HttpClient`, async methods that never complete and a finalizer
-backlog.
+static collections, undisposed service scopes, piles of `HttpClient`, async methods that never complete, a finalizer
+backlog and, in WPF apps, bindings and value-changed handlers that WPF keeps alive.
 
 It checks for waste too: duplicate strings, oversized collections, sparse arrays and fragmentation. Each finding gives you
 the likely cause and a fix, and a leak detector's row opens the objects behind it (for a growing collection, the collection
@@ -138,7 +138,9 @@ HeapScope is in pre-release. Plainly:
   which is untested too.
 - **Unsigned builds.** Windows SmartScreen will warn you. [INSTALL.md](INSTALL.md) shows how to check a download against its
   checksums and build provenance.
-- **Modern .NET only.** It analyzes .NET 5 and later, not .NET Framework.
+- **Modern .NET only.** It analyzes .NET 5 and later, not .NET Framework. Its answers are checked on every change against
+  dumps of .NET 8, 9 and 10; a full dump of another version opens with a note that its answers are not checked. A heap dump of
+  .NET 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static fields: take a full dump.
 - **A size limit.** It is built for dumps up to about 8 GB and 50 million objects, and measured so far up to 4.4 GB and 58
   million objects. Larger ones are not a target yet.
 
@@ -146,6 +148,15 @@ HeapScope is in pre-release. Plainly:
 
 Download a release for Windows or Linux, with no .NET needed, or get the CLI as a `dotnet tool`. Untested macOS packages
 are there too. [INSTALL.md](INSTALL.md) takes you from download to your first snapshot.
+
+Your first answer, in a few minutes:
+1. Open the app and go to **Learn**, choose a lesson and press **Start lesson**: it starts HeapScope's own sample, a process
+   that leaks on purpose, and takes you through finding the leak; nothing of yours is needed.
+2. Then your own process: on **Processes**, choose it and press **Capture dump** (or `heapscope-cli capture --pid <pid> --out app.dmp`).
+3. Read the **Inspections** tab first: each finding says its likely cause and fix. The **Snapshot** tab shows what fills the
+   heap by type, and **Retainers** why it is still there (or `heapscope-cli inspect app.dmp` and `heapscope-cli paths app.dmp --type <type>`).
+
+When something does not work, [Getting help](SUPPORT.md) says where to ask and what to include.
 
 Or build it from source:
 
@@ -158,8 +169,15 @@ Or build it from source:
 
 - [User guide](docs/USER-GUIDE.md): how each part works, the shortcuts and filters, logs and getting help.
 - [Install](INSTALL.md) and [release notes](RELEASE-NOTES.md).
+- [Trying HeapScope](docs/trial.md): what to try before the first full release, how to report it, and what is known not to work.
+- [The command line's JSON output](docs/cli-output.md): what a script can rely on.
 - [Developer guide](docs/DEVELOPER.md), [architecture](docs/ARCHITECTURE.md) and [how to contribute](CONTRIBUTING.md).
 - [Security policy](SECURITY.md).
+
+## Getting help
+
+Questions, problems and results that look wrong: open an issue on [HeapScope's issues](https://github.com/klundt-org/HeapScope/issues).
+[SUPPORT.md](SUPPORT.md) says what to include, and which lines of HeapScope's log to paste (issues are public). Never attach a memory dump.
 
 ## License
 

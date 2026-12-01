@@ -55,13 +55,14 @@ in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-
 | 4.3 | Live session | Closed | 2026-11-25 | sprint-4.3 |
 | 4.4 | Allocated between two snapshots | Closed | 2026-11-25 | sprint-4.4 |
 | 4.5 | Peer review | Closed | 2026-11-25 | sprint-4.5 |
-| 4.6 | Right answers | Planned | | |
-| 4.7 | Runtimes, Linux and large heaps | Planned | | |
-| 4.8 | Ready to release | Planned | | |
-| 4.9 | Workspaces | Planned | | |
-| 4.10 | Analysis tabs | Planned | | |
-| 4.11 | Sunburst | Planned | | |
-| 4.12 | WPF leak detectors (optional) | Planned | | |
+| 4.6 | Right answers | Closed | 2026-11-25 | sprint-4.6 |
+| 4.7 | Runtimes, Linux and large heaps | Closed | 2026-11-26 | sprint-4.7 |
+| 4.8 | Ready to release | Closed | 2026-11-27 | sprint-4.8 |
+| 4.9 | Workspaces | Closed | 2026-11-27 | sprint-4.9 |
+| 4.10 | Analysis tabs | Closed | 2026-11-27 | sprint-4.10 |
+| 4.11 | Sunburst | Closed | 2026-11-27 | sprint-4.11 |
+| 4.12 | WPF leak detectors (optional) | Closed | 2026-11-30 | sprint-4.12 |
+| 4.13 | WPF detectors on .NET 8 and 9, and handlers from closed views | Planned | | |
 
 ---
 
@@ -119,6 +120,74 @@ Owner decisions, 2026-11-18:
 | 4.10 | Analysis tabs | M to L | Several analyses of a snapshot side by side, each with its own path (from 2.7; peer review P21 and the Live page split). |
 | 4.11 | Sunburst | S to M | (Peer review 4.5 M16) A sunburst view beside the icicle chart for dominators and call trees. |
 | 4.12 | WPF leak detectors (optional) | M | (Peer review 4.5 M12) With a WPF fixture app (from 2.6): binding to a non-INotifyPropertyChanged source, collection bindings, dependency property descriptors, x:Name. Dropped if time runs short. |
+| 4.13 | WPF detectors on .NET 8 and 9, and handlers from closed views | M | Owner, 2026-12-01, after the end-of-phase release: two of 4.12's follow-ups (BACKLOG.md). The x:Name detector and IBindingList collections stay in the backlog. |
+
+---
+
+## Sprint 4.13: WPF detectors on .NET 8 and 9, and handlers from closed views
+
+Planned. Added by the owner on 2026-12-01 from the review of 4.12; the x:Name detector and what WPF keeps for an IBindingList stay
+in BACKLOG.md.
+
+Goal:
+1. The three WPF detectors checked on .NET 8 and 9's WPF, not only .NET 10's: LeakyWpf multi-targeted, and the acceptance run
+   (leaky and clean, with live look-alikes) per runtime. The first two holders' roots are thread statics, which .NET 8 does not
+   report as roots, so .NET 8 may need a fix, not only a check (review of 4.12, M16).
+2. Handlers piling up on one long-lived element (the main window watched by closed views' view models): the value-changed
+   detector counts the subscribers only WPF keeps, even while their element is live (review of 4.12, L29).
+
+Owner decisions, 2026-12-01:
+- The .NET 8 and 9 SDKs may be downloaded for this sprint. Or run it on claude-dev-2, whose own .NET 8 SDK is in
+  `C:\HeapScopeLarge`, with `dotnet.exe <dll>`, since Smart App Control blocks newly built programs there.
+
+Tasks: to be filled by /start-sprint.
+
+---
+
+## Sprint 4.12: WPF leak detectors (optional)
+
+Closed 2026-11-30; its section is in [sprints/phase-4.md](sprints/phase-4.md) and its review in
+[reviews/sprint-4.12.md](reviews/sprint-4.12.md). ADR-020 is amended for it.
+
+---
+
+## Sprint 4.11: Sunburst
+
+Closed 2026-11-27; its section is in [sprints/phase-4.md](sprints/phase-4.md) and its review in
+[reviews/sprint-4.11.md](reviews/sprint-4.11.md). ADR-046 is added for it.
+
+---
+
+## Sprint 4.10: Analysis tabs
+
+Closed 2026-11-27; its section is in [sprints/phase-4.md](sprints/phase-4.md) and its review in
+[reviews/sprint-4.10.md](reviews/sprint-4.10.md). ADR-045 is added for it, amending ADR-044.
+
+---
+
+## Sprint 4.9: Workspaces
+
+Closed 2026-11-27; its section is in [sprints/phase-4.md](sprints/phase-4.md) and its review in
+[reviews/sprint-4.9.md](reviews/sprint-4.9.md). ADR-044 is added for it, amending ADR-029.
+---
+
+## Sprint 4.8: Ready to release
+
+Closed 2026-11-27; its section is in [sprints/phase-4.md](sprints/phase-4.md) and its review in
+[reviews/sprint-4.8.md](reviews/sprint-4.8.md). ADR-008, ADR-012, ADR-014, ADR-015, ADR-017 and ADR-039 are amended for it.
+
+---
+
+## Sprint 4.7: Runtimes, Linux and large heaps
+
+Closed 2026-11-26; its section is in [sprints/phase-4.md](sprints/phase-4.md) and its review in
+[reviews/sprint-4.7.md](reviews/sprint-4.7.md). ADR-002, ADR-015, ADR-020, ADR-025, ADR-033, ADR-034, ADR-037 and ADR-041 are amended for it.
+---
+
+## Sprint 4.6: Right answers
+
+Closed 2026-11-25; its section is in [sprints/phase-4.md](sprints/phase-4.md) and its review in
+[reviews/sprint-4.6.md](reviews/sprint-4.6.md). ADR-020 is amended for it.
 
 ---
 

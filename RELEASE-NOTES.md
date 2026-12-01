@@ -22,6 +22,103 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 4.12.0: WPF leak detectors (sprint 4.12)
+
+- **WPF leak detectors**: in a dump of a WPF app, three new leak detectors find what only WPF itself keeps alive: binding sources
+  without change notification (WPF binding leaks), collections without change notification bound to an items control (WPF
+  collection binding leaks), and handlers added with DependencyPropertyDescriptor.AddValueChanged and never removed. What the app
+  still reaches, such as the bindings of an open window, is not counted. Each reports a type once it has 10 such objects.
+- **Does not apply**: in a process without WPF these detectors say they do not apply, with why and what to do, instead of "0 found":
+  on the Inspections tab (listed last in their group, not run) and in `inspect` (exit 0; JSON without a count, CSV with the reason).
+- Limited: x:Name leaks (an element out of the tree but still in its name scope) are not detected, since one kept out on purpose looks
+  the same; the WPF holders were verified on .NET 10's WPF only; a DataView or BindingList bound to an items control is left out.
+
+## 4.11.0: Sunburst (sprint 4.11)
+
+- **Sunburst**: the Retainers tab draws what its focus keeps alive as an icicle or, by your choice, a sunburst of the same chart:
+  the focus in the center and each level a ring around it, each arc's angle its share. Hover names an arc, a click selects it and
+  a double-click focuses on it, as with the icicle's bars. Each tab keeps the shape you chose.
+- **A chart of the allocation trees**: the Allocations page draws its back traces or call tree above the tree, as an icicle or a
+  sunburst. A click on a segment opens its row in the tree, and a selected row lights its segment.
+- Limited: the allocation chart shows six levels and leaves out frames under 0.1 percent of the sampled bytes with what lies below
+  them (the tree lists every frame); a trace still being recorded has none; the shape is not kept across restarts.
+
+## 4.10.0: Analysis tabs (sprint 4.10)
+
+- **Analysis tabs**: open several tabs on one snapshot, each with its own types grid (filter, sort, grouping), analysis path and
+  Retainers tab, to follow two leads in one dump without losing either. New tab (Ctrl+T, Cmd+T on macOS) starts at the types grid;
+  Close tab (Ctrl+W) closes the one shown. The inspections run once per snapshot and are shared by its tabs.
+- **Links land in their tab**: a link from a tab's views opens in that tab; a link into another open snapshot shows that
+  snapshot's current tab.
+- **The tab on screen keeps its results first**: the worker lets go of other snapshots' result sets first, then of the other tabs',
+  and the log names the tab of every path step and link.
+- Limited: at most 8 tabs per snapshot, and the last one cannot be closed (close the snapshot instead); tabs are not kept across
+  restarts; opening a row in a new tab comes later.
+
+## 4.9.0: Workspaces (sprint 4.9)
+
+- **Each open snapshot keeps its own work**: switching between open snapshots shows each one's types grid (filter, sort,
+  grouping), analysis path, inspections and Retainers tab as you left them, without running anything again. Inspections
+  still running when you switch away stop, and run again when you come back.
+- **A link into a snapshot you closed** (a bookmark, a Compare row, an inspection row) says so instead of opening in another
+  snapshot; open the dump again to look there.
+- **Fewer re-runs**: the worker keeps the results of the snapshot on screen first, and more of them (128 result sets), and lets
+  go of a closed snapshot's at once.
+- Limited: several analyses of one snapshot side by side (analysis tabs) come in 4.10.
+
+## 4.8.0: Ready to release (sprint 4.8)
+
+- **Getting help** has one place: HeapScope's issues on GitHub, with forms for a bug, a wrong result and a question, and SUPPORT.md
+  saying what to include. Issues are public, so it asks for the lines of a log around a message, never a whole log. The About page
+  links to it, and Copy details carries the id of the last unexpected failure.
+- **A missing DAC is not a dead end**: the Settings page (and `heapscope-cli settings`) has the DAC folder and, off by default and
+  asking first, downloads from Microsoft's symbol server. A folder HeapScope cannot search is refused or named, and INSTALL says
+  where HeapScope looks and how to copy a DAC.
+- **sudo on Linux** works as written: HeapScope keeps your data folder and gives you what it writes, the dump included; the advice
+  gives the full path. Run that way, it ignores a DAC folder and download choice saved in the app, which your own programs could change.
+- **The command line's JSON** is versioned: every `--format json` output starts with `"Format": 1` (docs/cli-output.md). `inspect`
+  without a name now writes an object whose `Inspections` member is the list it wrote before.
+- **The worker**: a crash banner stays until you dismiss it; Restart worker in the status bar ends a worker that stops answering
+  (it asks first), and what it ends says so.
+- **When something goes wrong**: the app writes a crash report and offers it at its next start; a log that cannot be written is said
+  once; a full dump opened as administrator or root says its DAC runs with those rights.
+- **Large dumps**: after a first load switches to mapped mode the worker returns the graph's memory (50 MB kept on a 2 GB dump, from
+  743 MB).
+- **Releases** are built, run and attested before they are public.
+- **Limits**: the capture refusal's sudo advice does not give the full path yet; the macOS packages are still untested.
+
+## 4.7.0: Runtimes, Linux and large heaps (sprint 4.7)
+
+- **Dumps of .NET 8 and 9** are tested as .NET 10's are, on Windows and Linux. A dump of another version opens with a note that
+  its answers are not tested; one from before .NET 5 says it is not supported and what to use instead.
+- **A heap dump of .NET 8 taken on Windows** leaves out the memory that holds static fields. HeapScope now says so, and does not call
+  what only statics hold unreachable or report a clean growing static collections check; a full dump has them.
+- **Thread statics** root what they hold, struct ones included, on every runtime.
+- **Large dumps use less memory**: opening an 8 GB dump for the first time peaked at 3.6 GB, down from 5.3 GB; its references go to
+  a private temporary file while it loads (about 4 bytes each), deleted when the snapshot closes. Opening one checks the memory it
+  needs against what the machine has, read the same way on Windows, Linux (cgroups included) and macOS.
+- **Recordings start at once** on an idle process (one could wait a minute before its first bytes), and a recording's limit is
+  512 MB by default, lowered to fit the machine.
+- **Linux**: the app's tests run there in CI, its window under a virtual display.
+- **Limits**: a snapshot kept in memory keeps the references' file until it closes; after a large dump switches to mapped mode the
+  worker keeps about 1 to 2 GB it no longer needs (Backlog, 4.8). Older index caches are rebuilt when opened again.
+
+## 4.6.0: Right answers (sprint 4.6)
+
+- **A clean answer means checked**: a leak detector that could not read some of what it checks says how many, and one that could read
+  none of it says so instead of "0 found". The growing static collections detector also says how many collections of generic statics it
+  could not check.
+- **Grids show nothing of the snapshot before**: after another snapshot or pair is chosen, or when its query fails.
+- **A process stopped in a debugger no longer hangs HeapScope**: stopping a recording, the counters or a forced collection, and closing
+  the app, give up after a while and say so.
+- **Struct statics are named by their field** in retention paths and roots. Opening a dump again rebuilds its index cache.
+- **Try again** in Inspections, and an object's failed tab runs again when shown again. Compare and Trend work only while shown.
+- **heapscope-cli** says an `appsettings.json` it cannot read with its file and line, and an object no root reaches is said as found,
+  not as a fact.
+- **Lesson progress, bookmarks and settings** are kept when two HeapScope windows write them at once.
+- **Limits**: collections inside struct statics and in generic statics are not checked; three detectors can still give a clean answer
+  when they cannot read their fields (Backlog).
+
 ## 4.5.0: GC handles of Server GC processes (sprint 4.5)
 
 - **Wrong until now**: in full dumps of Server GC processes with fewer heaps than processors (most ASP.NET Core services, since

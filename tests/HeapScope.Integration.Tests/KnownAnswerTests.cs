@@ -93,7 +93,7 @@ public sealed class KnownAnswerTests(AllLeaksDump shared) : IClassFixture<AllLea
     [Fact]
     public void Every_fixture_has_a_known_answer_and_no_answer_is_orphaned()
     {
-        var expected = LeakCatalog.All.Concat(LeakCatalog.Detected).Select(l => l.Name).Concat(s_semanticNames).Append("Clean").Order(StringComparer.Ordinal);
+        var expected = LeakCatalog.All.Concat(LeakCatalog.Detected).Select(l => l.Name).Concat(s_semanticNames).Append("Clean").Append("Wpf").Order(StringComparer.Ordinal);
 
         KnownAnswer.AllNames().Order(StringComparer.Ordinal).ShouldBe(expected);
         foreach (var name in KnownAnswer.AllNames())
@@ -101,13 +101,13 @@ public sealed class KnownAnswerTests(AllLeaksDump shared) : IClassFixture<AllLea
             var answer = KnownAnswer.Load(name);
             answer.FormatVersion.ShouldBe(KnownAnswer.CurrentFormatVersion, name);
             answer.Name.ShouldBe(name);
-            answer.Kind.ShouldBeOneOf("leak", "semantics", "inspection", "detected", "clean");
+            answer.Kind.ShouldBeOneOf("leak", "semantics", "inspection", "detected", "clean", "wpf");
             if (answer.Kind != "clean")
             {
                 answer.Types.ShouldNotBeEmpty(name);
             }
 
-            if (answer.Kind is "leak" or "detected")
+            if (answer.Kind is "leak" or "detected" or "wpf")
             {
                 answer.Detections.ShouldNotBeNull(name).ShouldNotBeEmpty(name);
                 answer.Roots.ShouldNotBeNull(name);
@@ -417,7 +417,7 @@ public sealed class KnownAnswerTests(AllLeaksDump shared) : IClassFixture<AllLea
         _ = Dump.Heap.EnumerateRoots().Count();
         var recorded = Dump.Runtime.ClrInfo.ModuleInfo.FileName;
 
-        Dump.DacPath.ShouldBe(Path.Combine(Path.GetDirectoryName(recorded)!, "mscordaccore.dll"), StringCompareShould.IgnoreCase);
+        Dump.DacPath.ShouldBe(Path.Combine(Path.GetDirectoryName(recorded)!, OperatingSystem.IsWindows() ? "mscordaccore.dll" : OperatingSystem.IsMacOS() ? "libmscordaccore.dylib" : "libmscordaccore.so"), StringCompareShould.IgnoreCase);
         Dump.Locator.Unanswered.ShouldBeEmpty(string.Join(Environment.NewLine, Dump.Locator.Requests));
     }
 
@@ -429,7 +429,7 @@ public sealed class KnownAnswerTests(AllLeaksDump shared) : IClassFixture<AllLea
         var error = Should.Throw<InvalidOperationException>(() => DumpAnalysis.Open(shared.DumpPath, empty.Path));
 
         error.Message.ShouldContain("No DAC beside the dumped runtime");
-        error.Message.ShouldContain(Path.Combine(empty.Path, "mscordaccore.dll"));
+        error.Message.ShouldContain(Path.Combine(empty.Path, OperatingSystem.IsWindows() ? "mscordaccore.dll" : OperatingSystem.IsMacOS() ? "libmscordaccore.dylib" : "libmscordaccore.so"));
         error.Message.ShouldContain("Runtime: ");
         error.Message.ShouldContain("Debugging library: ");
         error.Message.ShouldContain("Times: LoadDump ");

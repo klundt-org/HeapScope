@@ -26,7 +26,7 @@ using System.Text.Json;
 namespace HeapScope.Core;
 
 /// <summary>
-/// The user's settings, shared by every HeapScope process on this machine (sprint 3.12): <c>settings.json</c> in the data
+/// The user's settings, shared by every HeapScope process on this machine: <c>settings.json</c> in the data
 /// folder's root (<see cref="HeapScopeFolders.Root"/>). The app writes it from its Settings page; the app, the worker and the
 /// command line read it. A missing file means the defaults, and a member a newer build wrote is kept on save; a file that cannot
 /// be read is the defaults for <see cref="Read"/>, and <see cref="TryRead"/> says so.
@@ -36,10 +36,22 @@ namespace HeapScope.Core;
 /// stay on this machine; owner, 2026-11-12). Off, the logs keep a filter's shape only: its length and its terms.
 /// </param>
 /// <param name="IncludeDumpValuesInLogs">
-/// Whether values read from a dump (field values, string text) are written into the logs (sprint 3.13.2; owner, 2026-11-19):
+/// Whether values read from a dump (field values, string text) are written into the logs (owner, 2026-11-19):
 /// off by default, turned on only after the user confirms. Off, the logs keep a value's length only.
 /// </param>
-public sealed record HeapScopeSettings(bool IncludeFilterTextInLogs = true, bool IncludeDumpValuesInLogs = false)
+/// <param name="DacFolder">
+/// A folder of this computer searched for a dump's data access component (ADR-017): the Settings page's DAC
+/// folder. A <c>--dac-folder</c> on the command line, or <c>Symbols:DacFolder</c> in appsettings, wins over it. Null: none.
+/// </param>
+/// <param name="AllowMicrosoftSymbolServer">
+/// Whether a DAC no folder of this computer has may be downloaded from Microsoft's symbol server (ADR-017 amended):
+/// off by default, turned on only after the user confirms, since a download sends the runtime module's identifiers.
+/// </param>
+public sealed record HeapScopeSettings(
+    bool IncludeFilterTextInLogs = true,
+    bool IncludeDumpValuesInLogs = false,
+    string? DacFolder = null,
+    bool AllowMicrosoftSymbolServer = false)
 {
     /// <summary>The file's name in the data folder's root.</summary>
     public const string FileName = "settings.json";
@@ -56,26 +68,16 @@ public sealed record HeapScopeSettings(bool IncludeFilterTextInLogs = true, bool
     /// <summary>
     /// Reads the settings in <paramref name="folders"/>: true with them, or with the defaults when there is no file; false when
     /// a file is there and cannot be read now (in use, damaged, not this user's), with the defaults in <paramref name="settings"/>.
-    /// A caller that must not fail open on a setting (the logs' privacy, sprint 3.12 review H5) tells the two apart.
+    /// A caller that must not fail open on a setting (the logs' privacy) tells the two apart.
     /// </summary>
-    public static bool TryRead(HeapScopeFolders folders, out HeapScopeSettings settings)
+    /// <param name="wait">Whether to wait while another process holds the file (a save does, the log's privacy check does not).</param>
+    public static bool TryRead(HeapScopeFolders folders, out HeapScopeSettings settings, bool wait = true)
     {
         ArgumentNullException.ThrowIfNull(folders);
-        settings = new HeapScopeSettings();
-        try
-        {
-            using var stream = new FileStream(PathIn(folders), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            settings = JsonSerializer.Deserialize<HeapScopeSettings>(stream, s_json) ?? new HeapScopeSettings();
-            return true;
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return false;
-        }
+        // Through the one helper: a file held for a moment is read again.
+        var (read, outcome, _) = PrivateJsonFile.Read<HeapScopeSettings>(PathIn(folders), s_json, wait);
+        settings = read ?? new HeapScopeSettings();
+        return outcome is JsonFileRead.Read or JsonFileRead.Missing;
     }
 
     /// <summary>The file's full path under <paramref name="folders"/>.</summary>
@@ -91,28 +93,6 @@ public sealed record HeapScopeSettings(bool IncludeFilterTextInLogs = true, bool
     {
         var path = PathIn(folders);
         PrivateFiles.CreateDirectory(folders.Root);
-        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            using (var stream = PrivateFiles.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                JsonSerializer.Serialize(stream, this, s_json);
-
-                // On the disk before it replaces the file: a power loss must not leave an empty file in its place (review H5).
-                if (stream is FileStream file)
-                {
-                    file.Flush(flushToDisk: true);
-                }
-            }
-
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
-        }
+        PrivateJsonFile.Write(path, this, s_json);
     }
 }

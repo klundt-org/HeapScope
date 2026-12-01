@@ -24,7 +24,7 @@
 namespace HeapScope.Analysis.Inspections;
 
 /// <summary>
-/// The runtime's private field names the inspections read, in one table (sprint 3.8, peer review P19): when a runtime
+/// The runtime's private field names the inspections read, in one table: when a runtime
 /// renames one, it changes here. A field missing from a dump reads as unknown, never as zero.
 /// </summary>
 internal static class RuntimeLayouts
@@ -79,5 +79,31 @@ internal static class RuntimeLayouts
     public static class Tasks
     {
         public const string StateFlags = "m_stateFlags";
+    }
+
+    /// <summary>
+    /// WPF's own holders of the WPF leak detectors, read in .NET 10's WPF: the types and the fields that keep a leaked object.
+    /// </summary>
+    public static class Wpf
+    {
+        /// <summary>WPF's base library: a process whose snapshot has no object from it did not load WPF.</summary>
+        public const string BaseModule = "WindowsBase.dll";
+
+        /// <summary>A binding's watch of a source property without change notification, kept by the property descriptor's handler table.</summary>
+        public const string ValueChangedRecord = "MS.Internal.Data.ValueChangedEventManager+ValueChangedRecord";
+        public const string RecordSource = "_source";
+        public const string RecordDescriptor = "_pd";
+        public const string DescriptorHandlers = "_valueChangedHandlers";
+
+        /// <summary>The binding engine's view of a bound collection, kept by its view table.</summary>
+        public const string ViewRecord = "MS.Internal.Data.ViewRecord";
+        public const string RecordView = "_view";
+        public const string ViewSourceCollection = "_sourceCollection";
+        public const string CollectionChanged = "System.Collections.Specialized.INotifyCollectionChanged";
+
+        /// <summary>A dependency property descriptor's value-changed handlers for one element, kept by the descriptor's table.</summary>
+        public const string PropertyChangeTracker = "MS.Internal.ComponentModel.PropertyChangeTracker";
+        public const string TrackerHandlers = "Changed";
+        public const string TrackerElement = "_object";
     }
 }

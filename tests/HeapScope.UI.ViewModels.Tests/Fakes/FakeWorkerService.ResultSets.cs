@@ -58,4 +58,24 @@ internal sealed partial class FakeWorkerService : IResultSetService
         _sets.Remove(resultSetId);
         return Task.CompletedTask;
     }
+
+    /// <summary>The snapshots the client said it shows, in order (null: none).</summary>
+    public List<Guid?> Shown { get; } = [];
+
+    /// <summary>The tabs the client said it shows, beside <see cref="Shown"/> (null: none).</summary>
+    public List<Guid?> ShownScopes { get; } = [];
+
+    public Task ShowSnapshotAsync(Guid? snapshotId, Guid? scope, CancellationToken cancellationToken)
+    {
+        lock (Shown)
+        {
+            Shown.Add(snapshotId);
+            ShownScopes.Add(scope);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Drops a set as the worker's store would evict it: the client's next page runs its query again.</summary>
+    public void Evict(Guid resultSetId) => _sets.Remove(resultSetId);
 }

@@ -453,3 +453,442 @@ the whole code base as outsiders, ranked, each finding checked in the code.
 **Review summary:** 1 Critical and 1 High fixed (GC handles of Server GC processes; a program by its bare name), 20 High and 16 Moderate ranked
 ([docs/reviews/peer-review-4.5.md](../reviews/peer-review-4.5.md)) and split into sprints 4.6 to 4.12. The fixes were reviewed by four: every High
 and Moderate fixed and confirmed, one Moderate deferred to 4.6.
+
+## Sprint 4.6: Right answers
+
+**Goal:** every answer HeapScope shows is about the snapshot it names, says when it did not check, and nothing hangs or crashes on the
+way there: the High and Moderate findings of [peer review 4.5](../reviews/peer-review-4.5.md) planned here, with what its fixes left.
+
+**Tasks**
+1. [x] H4: a grid whose subject changes (another snapshot, another pair, a snapshot closed) shows nothing of the old one: rows, totals,
+   heap bar and notes cleared first, also when the new query fails; Trend falls back to its default sort for a column gone; Compare and
+   Trend show the busy bar. Tests: a query of B that fails shows nothing of A, in Types, Compare and Trend (notes included); Trend
+   unticked to fewer snapshots sorts by the change.
+2. [x] H9: stopping an EventPipe session waits a bounded time, then lets it go, in one helper (`SessionStop`): 5 s for the forced
+   collection and the counters, 30 s for a recording, whose stop writes its rundown; a recording's and the counters' start wait 30 s;
+   closing the app waits 15 s for its host, logs what it waited for and always shuts down. Tests: the helper with a stop that never
+   answers; a recording of a suspended process ends. Deferred (Backlog): a forced collection of a suspended process.
+3. [x] H10: the file and process work at a job's start runs on the thread pool, never on the caller's (UI) thread: the trusted DACs an open reads, the session a recording takes, starting a worker (all jobs on the pool broke the synchronous start the views rely on). Deferred (Backlog): a test. Was: work that
+   records its thread is never run on the caller's.
+4. [x] H11: a run's allocation trace checks the free space of its own folder's disk (DumpCapturer's probe) on every system, goes on
+   after a failed check, and stops recording with a message after several in a row. Tests: the probe on a folder, failures counted.
+5. [x] H2: a detector that could not read objects says so: the result carries its counts (scanned, unread), the front ends show "not
+   checked" for what was unread, and a detector that could read none of what it needs is a refusal. Tests per detector with fields
+   missing; the CLI's and the app's text.
+6. [x] H3: the static storage bucket keeps its "static storage" detail always; statics of closed generic types and boxed struct statics
+   are named where ClrMD can read them; the growing static collections detector notes storage slots no static field names. Tests on a
+   fixture with `Cache<T>` statics and a struct static.
+7. [x] H16: the CLI has a boundary around its start: a mistake in `appsettings.json` is said with the file, the line and how to write a
+   backslash in JSON, and logged; unhandled exceptions are logged. INSTALL gets a Windows example. Tests: a damaged and a mistyped file.
+8. [x] H19: a failed nightly fuzz run opens an issue, or comments on the open one, naming its seed. Test: the workflow step, by a dry run.
+9. [x] M6: one private JSON file helper (a lock, shared reads with retries, a flushed temp file, a replace with retries, unreadable is not
+   empty) used by lesson progress, bookmarks and settings. Tests: a held file loses no progress; two writers lose no update.
+10. [x] M7: Inspections has Try again (for a failure, not a refusal; the chosen baseline kept); the Retainers tree and an object's tabs
+    that failed run again when shown again; Compare and Trend query only while shown and catch up when shown. Tests: Inspections, hidden
+    Compare. Deferred (Backlog): Retainers and Object retry tests, a hidden Trend test, a Try again in their status.
+11. [x] M8: a worker crash racing a restart is still a crash (WorkerCrashedException); SampleService raises its events safely and a kill its
+    timeout fires is logged, not thrown; a recording from the Processes page marks its session in use. Test: an architecture rule against raw
+    event raises in Application. Deferred (Backlog): an open trace keeping its session, and tests of the crash race, a throwing listener and a
+    recording's session in use.
+12. [x] M9: "no root found" in place of "unreachable" stated as fact where stack roots of a running process can be incomplete, and the
+    unreachable set's generation split. Wording drafts for the owner. Tests: the texts, the split.
+13. [x] What 4.5's fixes left: retained sizes (Compare's two sides, the Types grid, the CLI) say when a snapshot's GC handles were not all
+    checked. Test: `DominatorIndexBuilderTests`. A cache loaded again by itself once the second walk is on was built and taken out after the
+    review: the dump that needed the walk off would end the worker on every open. `heapscope-cli open --rebuild` is the step, as the note says.
+14. [x] The tests that failed in CI now and then: the run's trace that had no bytes for 60 s (a start that hangs, near task 2), the
+    bookmarks status of a damaged file on Linux, the live allocations follower (fixed 2026-11-25, watched). Each fixed or explained.
+
+**Decisions**
+- All of the findings the owner put in 4.6 (2026-11-25), in this order: what shows wrong answers first, then what hangs, then the rest.
+  Decided autonomously.
+- New user-facing texts are drafts in `docs/design/info-text.md` ("Sprint 4.6 additions") until the owner approves them; the sprint is built
+  with them. Decided autonomously.
+- No protocol change after all: task 5's counts and task 13's caution reach clients in the notes that exist (process-model.md). Decided
+  autonomously.
+- Settings for the DAC on the Settings page (H15) stay in 4.8 with the rest of "Ready to release"; task 7 only says the file and line.
+  Decided autonomously.
+
+**Findings** (2026-11-25)
+- Statics: on .NET 10 a struct static with references is boxed in the runtime's storage; HeapScope now roots the box by its field. Statics
+  of closed generic types stay in that storage with no field to name them (ClrMD lists none), so the growing static collections detector
+  says how many of their collections it could not check.
+- The known answers' own walk (ClrMD's) lacked the GC handles 4.5's second walk finds in LeakyApi, a Server GC process: the unreachable set
+  disagreed by up to 100 objects, wrongly on the test's side. Its walk now adds them.
+- A recording's stop writes its rundown, which took more than 5 s in the gate; recordings wait 30 s.
+- A recording's start took more than 60 s once under the gate's load (CI saw it four times): not explained; bounded at 30 s with a message,
+  and the tests say what they saw.
+
+**Review summary:** 6 High and 19 Moderate, and in the confirmations 4 Moderate and some Low
+([docs/reviews/sprint-4.6.md](../reviews/sprint-4.6.md)); every High fixed and confirmed, 14 Moderate fixed and 5 deferred (Backlog), the
+confirmations' fixed. Gate: pass, 0 warnings, 2,207 tests.
+
+---
+
+## Sprint 4.7: Runtimes, Linux and large heaps
+
+**Goal:** what README promises is what was tested: dumps of .NET 8, 9 and 10 give the known answers, the integration tier runs on
+Linux and the app's window is shown there, and a large heap opens within the memory HeapScope says it has, on every system: the
+findings H1, H5 to H8, H12 and M11 of [peer review 4.5](../reviews/peer-review-4.5.md), with what 4.6 left for them.
+
+**Tasks**
+1. [x] Tests leave nothing in the temp folder: one helper for a test's folder (`TestFolders`: deleted with retries, one that stays is
+   said on the error stream, never swallowed), used by the integration tier's dump folders; every test assembly's start sweeps the dump
+   folders and the tests' `heapscope-*` folders a run left more than a day ago (the small shared data and sessions folders stay).
+   Tests: `TestFoldersTests` (a held file said, a stale folder swept, a fresh one or one named by hand kept).
+2. [x] H1: the fixtures (Leaks, LeakyConsole, LeakyApi) build for net8.0, net9.0 and net10.0; the tests pick a fixture's runtime by
+   `HEAPSCOPE_FIXTURE_RUNTIME` (net10.0 when unset); the known answers (`KnownAnswerTests`, `LoaderKnownAnswerTests`,
+   `DetectorTests`, `check-known-answers.sh`) pass on each, with any answer that differs by runtime stated in its file. CI runs them
+   for .NET 8 and 9 on Windows and Linux (the classes on Linux since the review). Tests: the known answer classes per runtime; a runtime's own answer where it differs.
+   Found: .NET 8 reports its static storage only as strong handles, so a static ClrMD cannot name (a generic type's) blamed a
+   handle; the loader now names a handle's array that holds a static's slot as the storage (loader version 7). And a heap dump of
+   .NET 8 leaves out the memory its statics are in: the loader says so (`StaticsChecked` missing, when none of CoreLib's statics read; loader version 8),
+   with a note, the unreachable set refused and the detectors noted as for unchecked handles. Tests: `HeapDumpStaticsTests`, the
+   statics case in `UncheckedHandlesTests`; the tests take full dumps of .NET 8. No answer differs by runtime.
+3. [x] H1: opening a dump of a runtime HeapScope was not tested on (before .NET 8) says so beside the result, in the app and the CLI, and
+   the log names it; README, ADR-002 and INSTALL say which runtimes are tested (8, 9 and 10) and which open untested (5 to 7). Tests: the
+   note for a .NET 6 version, one before .NET 5, none for 8 to 10 (`TestedRuntimesTests`); the CLI prints it as every note.
+4. [x] M11: thread statics have a fixture (`[ThreadStatic]` and `ThreadLocal<T>` holding leak objects, on a parked thread) and a known
+   answer; the loader names a thread static by its field, "(thread static)", once per thread that set it (loader version 7): .NET 8
+   reports no thread static root (its arrays were blamed on a strong handle), .NET 9 and 10 only the runtime's arrays. A ThreadLocal's
+   values are reached through its own static field. Tests: `A_thread_static_is_named_by_its_field_and_a_thread_local_is_reached_through_its_static`
+   on each runtime.
+5. [x] H12: the integration tier runs on Linux: the project builds for net10.0, the paths of the fixtures, the CLI and the worker are
+   the system's own, and the Windows-only tests (minidumps, elevation, `cmd.exe`) skip elsewhere and say why; CI runs the light
+   integration tier on Linux. Tests: the tier itself, green in CI on Linux.
+6. [x] H12: the app's window is shown on Linux in CI under a virtual display (`xvfb-run`): it opens the fixture dump and drills down as the
+   headless smoke run does. A real desktop (claude-dev-3) stays in the Backlog. Tests: the CI step.
+7. [x] H7: the memory budget reads the system's own numbers off Windows: `/proc/meminfo` (MemAvailable) and a cgroup's limit and use on
+   Linux, `sysctl` and the VM statistics on macOS (untested); the worker's own memory on macOS is its physical footprint. One reader for the
+   worker and the front ends. Tests: the parsers on sample texts; a cgroup limit below the machine's; on Linux CI, nonzero numbers before
+   any collection.
+8. [x] H6: an inspection runs inside a memory reservation sized by its own estimate (`IInspection.WorkingBytes`: a byte per object by
+   default, Duplicate strings 49 bytes per string and its rows), refused with the reservations' next step when it cannot fit; Duplicate
+   strings lists the 10,000 values that waste the most, its totals count every duplicate and the note says how many more there were
+   (version 3). Tests: the bound, its note and its estimate (`Duplicate_strings_list_the_values_that_waste_the_most_and_count_the_rest`);
+   a refusal is the reservations' own (their tests).
+9. [x] H8: a recording's default limit is one whose read fits beside two snapshots on the 16 GB baseline (512 MB), and a recording's
+   limit is checked against the machine at its start, not only at its read: lowered and logged (said in the stop's text: Backlog). The
+   one streaming reader stays in the Backlog. Tests: the default; a limit over the machine lowered (`TraceReadCostTests`).
+10. [x] H5: the worker checks a first load of a full dump: it reserves the load's estimate, less what it holds already, while it loads,
+    and logs the estimate against what was used and how the load ended. One that does not fit is logged, not refused: the worker is not
+    told whether the user accepted the front ends' warning (heapscope-cli open --no-overcommit refuses before asking); a refusal in the
+    worker needs a protocol change (Backlog). An 8 GB DenseHeap dump is measured (first load, peak, reopen in both modes, the indices;
+    and with the working set capped): 5,279 MB against 4 GB, so the references go to a mapped temporary file as they are read
+    (not into the cache: their count is not known until the pass ends; ADR-015 amended), falling back to memory, logged, when
+    space is short or the file fails, and freezing collects its chunks. Tests: `A_first_load_is_reserved_and_logged_against_its_estimate`,
+    `EdgeStoreTests` (the same graph; the file released on every path; each fallback),
+    `A_load_that_writes_its_references_to_a_file_builds_the_same_graph`; the measurements in budgets.md (2 GB: 1,920 to 1,161 MB;
+    8 GB: 5,279 to 3,569 MB, under 4 GB, the same graph). `FirstLoadEstimate` refitted to 0.45 bytes per dump byte plus 704 MB
+    (`Estimate_covers_the_measured_first_load_peaks`).
+11. [x] M11: the reverse index built without a cache takes a reservation; a capture's disk check counts the index caches the dump will
+    need (by the graph's bytes per object); counters read the interval the target reports and log one that differs from the one asked.
+    Tests: each.
+12. [x] The trace start that takes over 60 s under load (CI since 2026-11-20, the 4.6 gate). Found: not a slow start, nor the names
+    session (CI's run of this sprint saw it on a LeakyApi with no session before). `TraceRecorder.RecordAsync` wrote through a 64 KB
+    buffer, so an idle target's trace stayed 0 bytes on disk, and the tests wait for bytes before they start their load. Fixed: written
+    unbuffered, as a live recording is. Test: `An_idle_targets_recording_has_bytes_on_disk_within_seconds` (1.8 s with the fix; none in
+    30 s without). A live recording, already unbuffered, was seen late once (`AllocatedBetweenTests`, 4.6): not explained by this.
+
+**Decisions**
+- Owner, 2026-11-25: .NET 8 and 9 runtimes may be downloaded (this machine has them already; CI gets them with setup-dotnet).
+- Owner, 2026-11-25: about 20 GB in `artifacts/` for the 8 GB dump is fine, and the old fixture dumps there may be deleted (D: has
+  1 TB free, so they are kept unless the space is needed).
+- Owner, 2026-11-25: Linux runs the integration tier headless in CI now, and the app's window under a virtual display; a real desktop
+  later (claude-dev-3).
+- Decided autonomously: .NET 5 to 7 are opened, marked untested, not refused; ADR-002's decision stands, amended with what is tested.
+- Decided autonomously: the worker protocol and the loader version are bumped only if a task needs it (task 4 does: loader 7).
+- Decided autonomously: the 1 GB trace limit becomes 512 MB; the streaming reader for a finished trace is Backlog (L).
+- Decided autonomously: the test temp cleanup (task 1) joins the sprint: a killed run left 17 GB in the temp folder (owner, 2026-11-25).
+- Decided autonomously: the edges written straight into the cache only if the 8 GB measurement misses the 4 GB first load budget.
+  It missed (5,279 MB); owner, 2026-11-26: fix it in 4.7. Built as their own mapped temporary file instead of the cache
+  (ADR-015 amended); the 8 GB dump then peaked at 3,569 MB, and the first load estimate was refitted to it.
+
+**Review summary:** 7 High and about 14 Moderate, and in the confirmations 4 Moderate; then the task 10 follow-up (the references'
+temporary file), 2 High and 9 Moderate, and in its confirmations 3 Moderate ([docs/reviews/sprint-4.7.md](../reviews/sprint-4.7.md)).
+Every High fixed and confirmed; the Moderates fixed, or deferred to the Backlog where said. Measured: an 8 GB DenseHeap dump's first
+load peak 5,279 MB down to 3,569 MB (under the 4 GB budget, the same graph), a 2 GB one's 1,920 MB down to 1,161 MB;
+`FirstLoadEstimate` refitted to 0.45 bytes per dump byte plus 704 MB. Gate: pass, 0 warnings, 2,267 tests.
+
+## Sprint 4.8: Ready to release
+
+**Goal:** someone outside can install HeapScope, get help, recover from the common dead ends (a missing DAC, sudo on Linux, a stuck
+worker), trust what a release contains and script its CLI output, so that a trial by people outside can start; the first full release
+follows it when the owner says. Peer review 4.5: H14, H15, H17, M1 to M5, M13, M14; from the Backlog: the memory the drop before the
+mapped switch does not return, a note when a load's references fall back to memory, `ColumnBytes` split.
+
+**Tasks**
+1. [x] H14: one place to get help. GitHub Issues on the repository, with issue templates (a bug, a wrong result, a question) and a
+   `SUPPORT.md`; a "Getting help" section in README and INSTALL; every message that says to contact support names that page and the
+   error's id, and says what the log holds and how to check it before attaching it (CONTRIBUTING and INSTALL agree). Wording drafts for
+   the owner. Tests: an architecture test that no user-facing text says "support" without the page; the templates' fields.
+2. [x] H15: a missing DAC is not a dead end. The app's Settings page gets the DAC folder (picked or typed) and the opt-in Microsoft
+   symbol server, saved where the worker reads them; the missing-DAC message names that page in the app and the options in the CLI;
+   INSTALL says where the DAC is found and how to copy one. Tests: the settings round trip, the worker reading them, the message per front end.
+3. [x] H17: sudo on Linux works as written. The advice names the full path (`secure_path` drops the user's `PATH`), and HeapScope run
+   under sudo keeps the invoking user's data folder and gives the files it writes (dumps, sessions) to that user (`SUDO_UID`), so a
+   dump of a service is readable afterwards. Tests: the texts; the owner change on Linux CI (as root in the container).
+4. [x] M1: a release is built and run before it is public. The workflow creates a draft, builds every package, runs each archive it
+   can run (Windows and Linux: `--version`, open a fixture dump), refuses to replace an existing tag's assets, attests only the
+   assets, then publishes. Tag protection and immutable releases are repository settings (owner, listed). Tests: the workflow's dry run
+   on a test tag in a fork-free way (workflow_dispatch with publish off).
+5. [x] M2: THIRD-PARTY-NOTICES lists the versions shipped, and a test compares it with the lock files. Test: `Notices_list_the_shipped_versions`.
+6. [x] M3: opening an untrusted dump runs the dump's runtime's DAC, native code, with the user's rights: security-privacy.md and INSTALL
+   say so (draft), and opening a dump while elevated adds a note. Sandboxing the reader stays in the Backlog (L). Tests: the note.
+7. [x] M4: CLI output is a versioned contract: every `--json` output carries `"format": 1`, docs/cli-output.md says what may change
+   within a format and what bumps it. Tests: each command's JSON has the field; a contract test per command's top-level shape.
+8. [x] M5: the worker. A crash banner stays until the worker is back or dismissed; "Restart worker" for a stuck one (also the CLI's
+   timeout message names it). One process for live and snapshots stays (Backlog, with its reason). Tests: the banner's life; restart.
+9. [x] M13: the support paths, each small: the app's crash path writes a report it offers; Copy details carries version, system, id;
+   a log that cannot be written is said once; every failure shown has its log line; the worker's first start says what it is doing
+   and is measured; Purge does what its text promises; README's path to a first answer; INSTALL's Linux steps checked on a clean
+   container. Tests: per item.
+10. [x] M14: CI and the project's single points: the required check confirmed, the known flaky tests (CounterMonitor, the gcdump cancel,
+    the load cancellation, the churn recording start) made deterministic or bounded, a .NET servicing policy in DEVELOPER.md, and the
+    token and org's single points written down with what the owner holds. Tests: the flaky tests 20 times in a loop without a failure.
+11. [x] From the Backlog: the memory the drop before the mapped switch does not return (find what holds it; `load-dump` back near
+    3.12's 34 MB), a snapshot note when a load's references fell back to memory (draft wording), `ColumnBytes` split into private and
+    file-backed for the memory mode's log. Tests: `load-dump`'s private bytes after the drop; the note; the split.
+12. [x] The trial: docs/trial.md, what to try, how to report, and what is known not to work; the release checklist for the first full
+    release in DEVELOPER.md 7. The trial itself and the release are the owner's.
+
+**Decisions**
+- Owner, 2026-11-26 (asked: it changes ADR-017's 1.2 amendment): the symbol server opt-in is per user, on the Settings page and
+  `heapscope-cli settings --symbol-server on --yes`, off by default and on only after the user confirms; ADR-017 amended. The DAC
+  folder is per user too (`--saved-dac-folder` on the command line, since the run's `--dac-folder` is taken); the command line and
+  appsettings win over both.
+- Decided autonomously (owner to confirm): the help channel is GitHub Issues on klundt-org/HeapScope, with templates, not
+  Discussions or email; a log may be attached after the user checks it (it holds paths and type names, filter text only when the
+  user turned it on).
+- Decided autonomously (owner to confirm): no macOS runners stays (owner's rule) although the reviewer notes they are free for public
+  repositories; the macOS packages stay untested.
+- Decided autonomously: repository settings (tag protection, immutable releases, required checks) are the owner's; the sprint
+  drafts them in DEVELOPER.md 7 and the owner applies them.
+- Decided autonomously: the JSON output's version is a top-level `"format": 1`, additive only within a format. Built as `"Format": 1`,
+  the first member, in PascalCase like every other member; a list (`inspect` without a name) became the object's `Inspections`.
+- Decided autonomously: under sudo, HeapScope gives what it writes to `SUDO_UID` and keeps that user's data folder.
+- Decided autonomously: one worker process for live and snapshots stays; a second process is Backlog.
+- Decided autonomously in the review (owner to confirm): a whole log, when the lines in an issue are not enough, is shared by email to the
+  owner's address, never posted (SUPPORT.md).
+- Decided autonomously: user-facing texts are built as drafts (docs/design/info-text.md "Sprint 4.8 additions") for the owner.
+
+**Review summary:** 6 High and 18 Moderate ([reviews/sprint-4.8.md](../reviews/sprint-4.8.md)). The Highs, all fixed: under sudo the root
+worker no longer takes what decides which DAC it loads from the user's folder (the saved DAC folder and opt-in are ignored, the trust
+list and DAC copies are root's, and nothing in root's home is given away, the reviewers' re-check); a DAC folder the search leaves out is
+refused or named; Restart worker is logged and what it ends says so; the help pages say issues are public; HelpLinks moved to
+Contracts with a source check; a release runs on its tag and builds one resolved commit. Moderates: 12 fixed, 6 fixed in part or
+deferred to the Backlog (the error id as protocol data, the JSON rows' keys, PrivateFiles.Copy, a failed Give logged, a DAC-only
+symbol locator, the capture refusal's sudo advice). Measured: the worker after the mapped switch on a 2 GB dump 50 MB private and
+8 MB of GC heap (743 and 698 MB before); the flaky loop's 20 runs (BACKLOG.md); the release workflow's dry run and CI on the branch.
+ Gate at close: pass, 0 warnings, 2,327 tests
+(the known answers run in CI).
+
+---
+
+## Sprint 4.9: Workspaces
+
+**Goal:** each open snapshot gets a workspace of its own (its types grid, analysis path, inspections and retainers), so switching
+snapshots keeps every view as it was and links land in their snapshot's workspace, with the worker's result sets kept for the
+workspace shown; and the code is ready for analysis tabs (4.10): classes kept small, comments that explain without sprint ids, and
+view model tests on a real UI thread. Peer review 4.5: H13 (analysis tabs do not fit the page model: one set of views re-pointed,
+paths per snapshot, links without a workspace, 32 result sets) and M15 (classes grow back, sprint and review ids in about 1,600
+comments, tests without a UI thread).
+
+**Tasks**
+1. [x] A workspace per open snapshot: `SnapshotWorkspaceViewModel` owns its types grid, analysis path (navigator), inspections and
+   retainers; the Snapshots page keeps one per open snapshot and shows the current one; closing a snapshot disposes its workspace.
+   Views bind to the current workspace. Compare stays on the page. Tests: switching between two snapshots keeps each one's filter, sort,
+   path, inspection results and retainers as they were, without a new query; closing one drops its workspace.
+2. [x] Links land in their workspace: a `NavigationTarget` names its snapshot, and following one shows that snapshot's workspace
+   first (Compare, bookmarks, Retainers links, the Live page's files). Tests: a link into a snapshot not shown shows its workspace and
+   step; a link of a closed snapshot is refused with why.
+3. [x] The worker's result sets follow the workspace shown: the client tells the worker which snapshot is shown, and the result set
+   store evicts the sets of snapshots not shown first; a workspace shown again re-runs only what was evicted. Protocol version bump.
+   Tests: three snapshots open, the shown one's sets survive the others' queries; the eviction order; the re-run.
+4. [x] M15, classes: the view models over 600 lines are split along their parts (CompareViewModel, LiveAllocationsViewModel,
+   InspectionsViewModel, SnapshotsViewModel once the workspace is out), and an architecture test caps a view model file at 600 lines,
+   with a named, shrinking list of exceptions. Tests: the cap; the split classes' existing tests unchanged.
+5. [x] M15, comments: source comments say why without sprint or review ids (a decision keeps its ADR number); an architecture test
+   refuses new ones in src. Tests: the rule, with its patterns.
+6. [x] M15, the UI thread: a test dispatcher that runs on a thread of its own, and checks that a view model's state changes there;
+   the workspace and page tests use it. Tests: a property set off that thread fails the test; the workspace tests pass on it.
+7. [x] Docs: an ADR for workspaces (amending ADR-029's shared types grid), ARCHITECTURE.md's page model, process-model.md's result set
+   store, code-map.md, DEVELOPER.md's view model and comment conventions.
+
+**Decisions**
+- Decided autonomously: a workspace per open snapshot now; several workspaces of one snapshot (analysis tabs) are 4.10's, on this model.
+- Decided autonomously: Compare stays on the Snapshots page, across workspaces; it takes its two snapshots as before.
+- Decided autonomously: the worker is told which snapshot is shown (a protocol call) and evicts other snapshots' result sets first,
+  rather than the client releasing them eagerly: a workspace shown again keeps what still fits.
+- Decided autonomously: comment ids go from src only; tests and docs keep theirs (their records); an ADR number stays in a comment.
+- Decided autonomously: 600 lines per view model file, with a list of named exceptions that only shrinks.
+- Decided autonomously: page and workspace tests move to the single-thread dispatcher; other view model tests keep the immediate one.
+
+**Review summary:** 1 High and 15 Moderate ([reviews/sprint-4.9.md](../reviews/sprint-4.9.md)). The High, fixed: logging.md now
+describes the sprint's lines. Moderates: 12 fixed (a hidden workspace defers its growth reruns, a switch stops only a rerun in
+flight even while it ends, a chosen None baseline survives, the worker keeps 128 sets and drops a closed snapshot's, the eviction and tell lines at
+Information, the workspace lines say new or kept and what may still run, more workspace tests, a robust test UI thread watching the page's subjects, the
+comment rule over views, project files and wrapped ids, and the sweep's damaged comments repaired); 3 deferred, all to 4.10 or
+before it (measuring three Medium snapshots open, sets tagged by workspace, links routed by workspace). 18 Lows listed. Measured:
+about 1,950 comment lines in src and about 80 XML comments lost their ids; the four view models are 496 to 549 lines. Gate at
+close: pass, 0 warnings, 2,371 tests (the known answers run in CI).
+
+---
+
+## Sprint 4.10: Analysis tabs
+
+**Goal:** several analyses of one snapshot side by side, each in a tab with its own types grid, path and retainers, so a person can
+follow two leads in one dump without losing either; links land in the tab they came from, and the worker keeps the shown tab's
+results first. Inputs: the 4.9 review's deferred M4, M6 and M7 (ADR-044), and its Lows L2 and L6, which touch the same code.
+
+1. [x] Measure first (4.9 review M6): a smoke run that opens three dumps (`--smoke-open` and `--smoke-more a;b`), walks a path and runs
+   the inspections on each, and logs the UI process's working set, private bytes and managed heap after each; run on the three
+   Medium dumps (or what of them opens here) and recorded in budgets.md. Tests: the options take several dumps; the smoke run's
+   measure line.
+2. [x] Tabs of a snapshot: a snapshot's analysis holds its tabs (each a `SnapshotWorkspaceViewModel`: types grid, path, retainers)
+   and one inspections view shared by them (one run per snapshot); the page shows the selected snapshot's current tab. New tab
+   starts at the types grid; closing a tab disposes it and its sets; the last tab of a snapshot cannot be closed; at most 8 tabs
+   per snapshot, a ninth refused with why. Tests: a second tab keeps its own filter and path; the inspections run once for two
+   tabs; closing a tab releases its sets; the cap.
+3. [x] Links land in their tab (4.9 review M7, L2, L6): a tab is the navigator of its own views, so a link of its snapshot lands in
+   the tab it came from, and one into another snapshot goes to the page, which shows that snapshot's current tab; the navigator
+   keeps one path (its snapshot's); a Retainers link into a tab not yet shown navigates before the tab queries. Tests: a link in
+   the second tab stays there; a cross-snapshot link; the Retainers order.
+4. [x] The worker keeps the shown tab's sets first (4.9 review M4): the client says which snapshot and which tab are shown
+   (`ShowSnapshotAsync(snapshot, scope)`, protocol 26); new sets of the shown snapshot carry the shown tab; eviction goes other
+   snapshots first, then the shown snapshot's other tabs, then the rest. Tests: the eviction order with two tabs; the scope over the
+   pipe; the page tells the scope on a tab switch.
+5. [x] The tab strip: on the Snapshots page above the tabs, the selected snapshot's tabs with their titles (the current step's),
+   New tab and Close tab, and Ctrl+T and Ctrl+W (Cmd on macOS) in the shortcut table; texts as drafts. Tests: the view binds the
+   tabs and commands (UI tests), the shortcuts list, the page and workspace tests on the UI thread.
+6. [x] Docs: ADR-045 for tabs (amending ADR-044), ARCHITECTURE.md 3.2, process-model.md (protocol 26, the store), code-map.md,
+   logging.md (the tab lines), the user guide (a draft), info-text.md (drafts).
+
+**Decisions**
+- Decided autonomously: a tab holds its own types grid, path and retainers; the inspections are per snapshot, shared by its tabs, so
+  a second tab does not run them again.
+- Decided autonomously: a new tab starts at the types grid; "open in a new tab" from a row is left for later (Backlog).
+- Decided autonomously: at most 8 tabs per snapshot; the last tab of a snapshot cannot be closed (closing the snapshot closes them).
+- Decided autonomously: the worker learns the shown tab with the shown snapshot (one call, protocol 26) and tags new sets of that
+  snapshot with it, since only the shown tab queries (ADR-044); sets of no snapshot and Compare's stay untagged.
+- Decided autonomously: Ctrl+T and Ctrl+W (Cmd+T and Cmd+W on macOS) for New tab and Close tab; tabs are not kept across restarts.
+- Decided autonomously: the 4.9 Lows L2 and L6 come in with task 3; the other Lows stay in the review file.
+
+**Review summary:** 2 High and 9 Moderate ([reviews/sprint-4.10.md](../reviews/sprint-4.10.md)), all fixed and confirmed. The Highs: the
+shared inspections' result sets were tagged with a tab and evicted as another tab's (they now carry none, and the tab tier takes only
+another tab's), and no log line said which tab a step or a link landed in (every path line, the workspace and tab lines and the
+evictions name it). Moderates: the measurement redone with 8 tabs paged deep and closed, the smoke phases counted right, the tab
+strip only on the Snapshot and Retainers tabs, a store test that proves the tab tier, the path list's selection kept across tabs
+(fixed in the re-check), tab tests for every move, the memory line tested, late links through the page, logging.md. 18 Lows
+listed. Measured: two Medium snapshots and 8 tabs on one hold 69 MB of managed heap in the UI process (about 1 to 3.5 MB a tab),
+back to 35 MB when all close; a third in-memory Medium's inspections were refused by the worker budget on 32 GB. Gate at close: pass
+(after a saturated machine and a try on claude-dev-2, review file), 0 warnings, 2,388 tests (the known answers run in CI).
+
+---
+
+## Sprint 4.11: Sunburst
+
+**Goal:** a sunburst beside the icicle chart, for the dominator tree on the Retainers tab and for the allocation call tree and back
+traces, so a person sees at a glance which part of a heap or of an interval's allocations is biggest, and from a chart reaches its row.
+Input: peer review 4.5 M16 (the sunburst had no layout for call trees: the allocation trees had no chart at all).
+
+1. [x] Sunburst geometry, toolkit free (UI.ViewModels): the focus as the center disc, each level a ring, each segment an arc whose angle
+   is its share of the top; neighbors with one parent too narrow to point at are one "+N smaller" arc, as in the icicle; the arc under
+   a point; the path to a selected arc. The texts (a segment's description and label) shared with the icicle. Tests: children lie
+   inside their parent's angle; the grouping; the hit test of the center, a ring, a gap and outside; an empty chart.
+2. [x] The sunburst control (UI): the same inputs as the icicle (segments, total, selected segment, focus command); hover says what an
+   arc is, a click selects it and the path to it turns amber, a double-click runs the focus command; the center names the focus and
+   its size. Tests: UI tests of the arcs drawn, a click and a double-click.
+3. [x] The Retainers tab: a choice of Icicle or Sunburst above the chart, kept by the tab; the icicle parts of RetainersViewModel move to
+   a part file of their own (the 600-line rule). Tests: the choice shows one chart; selection and focus work from the sunburst;
+   view tests.
+4. [x] The allocation chart (worker, protocol 27): a layout of the call tree (from the outermost frames) and of the back traces (from
+   the allocating frames) of an interval and type, as chart segments keyed like the tree's rows (AllocationTreeKeys), six levels,
+   segments under 0.1 percent left out; `QueryAllocationChartAsync` beside the tree query, logged with its counts. Tests: children fit
+   inside their parent, the keys are the tree's, the totals are the tree's; the query over the pipe; the session method.
+5. [x] The chart on the Allocations page: above the back traces or call tree, Icicle or Sunburst, queried with the tree for the same
+   interval, type and kind; a click on a segment opens its ancestors in the tree and selects its row, and a selected row selects its
+   segment. Tests: a segment reveals and selects its row; a row selects its segment; the chart follows the interval, type and kind.
+6. [x] Docs: ADR-046 (the charts: the sunburst drawn from the icicle's segments, the allocation chart's layout in the worker), ARCHITECTURE.md,
+   process-model.md (protocol 27), code-map.md, logging.md, the user guide (a draft), info-text.md (drafts).
+
+**Decisions**
+- Decided autonomously: the sunburst draws the icicle's segments (no new dominator query); the choice of chart is per tab and per
+  Allocations view, starts at the icicle, and is not kept across restarts.
+- Decided autonomously: the sunburst's rings carry no words (they curve and are short); the center names the focus, and hover names
+  every arc.
+- Decided autonomously: the allocation chart has no focus of its own: a double-click, like a click, shows the row in the tree, whose
+  rows already narrow by type and interval. Both allocation trees get the chart.
+- Decided autonomously: no chart in the CLI (its trees are text); no new sample scenario or lesson (the charts show what the
+  existing lessons find); the screenshots stay as they are.
+
+**Review summary:** 1 High and 14 Moderate ([reviews/sprint-4.11.md](../reviews/sprint-4.11.md)), all fixed and confirmed but the
+measurement of M6, deferred to the Backlog. The High: a contested allocation chart could not be backed up from the log (now each
+level's count, bytes and widest segments, what was left out and the cut, every click with its bytes and share, and the tree's revealed
+row). Moderates: arcs drawn with no parent under them, a stale chart clickable while the next one loads, Close not stopping the chart,
+the sunburst squeezing the tree, missing tests, the back traces' grouping allocations, a redraw rebuilding every arc, what the chart
+left out and the cap, failures and empty charts that vanished, the wrong note in a cut tree, the drafts' missing limits, and a tally
+that grew with the whole trace. 24 Lows listed. Measured: none beyond the tests (the large-trace measurement is in the Backlog). Gate at close: pass, 0 warnings, 2,417 tests
+(the known answers run in CI).
+
+---
+
+## Sprint 4.12: WPF leak detectors (optional)
+
+**Goal:** the inspections find the WPF leaks dotMemory finds (a binding to a source without change notification, a collection
+binding, a dependency property descriptor's value-changed handler, an x:Name kept after its element left the tree) in a dump of a WPF
+app, and say "does not apply" for a process without WPF instead of "0 found". Inputs: the 2.6 sprint's deferral (a WPF fixture app is
+needed) and peer review 4.5 M12 (the capability model does not know "applies").
+
+1. [x] The WPF fixture (`fixtures/LeakyWpf`): a WPF app in code only (no XAML, no window shown, its own STA dispatcher thread) whose
+   switches make each leak N times (`--leak all|none|binding,collection,dp,xname`, `--count N`) and `--clean` the same done
+   right (a notifying source, an ObservableCollection, RemoveValueChanged, UnregisterName); it builds on every system and runs on
+   Windows only. A dump of each switch is read by hand first (paths to the leaked objects) and the holders found are recorded, field by
+   field, before a detector is written. Tests: the fixture starts and is ready with each switch (Windows only, skipped elsewhere with why).
+   Done: `WpfDetectorTests` (the fixture starts with each leak, refuses an unknown one, and holds 300 of each leak and its holder, raw
+   ClrMD; the clean run holds none). The holders are recorded in `fixtures/KnownAnswers/Wpf.json`.
+2. [x] "Applies" in the capability model (peer review 4.5 M12, ADR-020 amended): an inspection says whether it applies to a snapshot
+   (a WPF detector applies when the process loaded WPF); the worker lists one that does not apply with why, apart from one that cannot
+   run, and running it answers no rows with that reason, never "0 found" (protocol 28). The Inspections tiles and `inspect` say it.
+   Tests: the list and the run on a graph with and without WPF, over the pipe; the tile; the CLI.
+   Done: `IInspection.NotApplicable`, `InspectionInfo.NotApplicable` and `InspectionResultDto.NotApplicable` (protocol 28); tested by
+   `WpfLeakDetectorTests`, `InspectionsTests`, `DetectorTests` (the CLI) and `InspectionsViewModelTests`.
+3. [x] The WPF binding leak detector: sources bound through a property descriptor (a source without INotifyPropertyChanged) that the
+   descriptor's value-changed handlers keep alive. Tests: a synthetic graph; the fixture's dump; `--clean` reports none.
+   Done: `wpf-binding-leaks`, sources of `ValueChangedEventManager+ValueChangedRecord` (`_source`) by type, at least 10.
+4. [x] The dependency property descriptor leak detector: components whose AddValueChanged was never undone, kept by the descriptor's
+   trackers. Tests: as for task 3.
+   Done: `wpf-value-changed-handlers`, the handlers' objects of each `PropertyChangeTracker` (`Changed`, or the element `_object` for a
+   static handler) by type, at least 10.
+5. [x] The collection binding and x:Name leak detectors, each where task 1 found a holder that is certain (precision over recall,
+   ADR-020); a pattern without one is deferred with why. Tests: as for task 3.
+   Done: `wpf-collection-binding-leaks`, collections without INotifyCollectionChanged held by a `ViewRecord` (`_view`, then
+   `_sourceCollection`) by type, at least 10. x:Name is deferred (Backlog): its holder is certain (the name scope's map), but an
+   element taken out of the tree on purpose, to be shown again, looks the same as a leaked one, and the two `_parent` fields
+   (logical and visual) would both have to be read.
+6. [x] Known answers and CI: `fixtures/KnownAnswers/Wpf.json`, checked by an integration test on Windows (skipped elsewhere), in CI's
+   Windows job; a clean LeakyApi and LeakyConsole run still report nothing, and the WPF detectors say they do not apply there.
+   Done: `WpfDetectorTests` (300 of each, one row per leak, the clean run none, a row opens its objects, the CLI), in the light
+   integration tier on Windows and Linux (skipped there with why); `DetectorTests` and `InspectionsTests` check "does not apply".
+7. [x] Docs: ADR-020 amended (applies), process-model.md (protocol 28), code-map.md, logging.md, the fixtures README, the user guide
+   (a draft), info-text.md (drafts).
+
+**Decisions**
+- Decided autonomously: the fixture comes first, and each detector follows a holder seen in a real dump (field names verified on
+  .NET 10's WPF); a pattern whose holder is not certain is deferred with why, the sprint being optional.
+- Decided autonomously: "applies" is decided per inspection from the snapshot itself (the types it loaded), not by a setting; a
+  detector that does not apply is listed and answered with why, not refused as unavailable.
+- Decided autonomously: the fixture is code only and shows no window, so it runs on CI's Windows runner; it builds on Linux and
+  macOS (Windows targeting) so the solution still builds there, and its tests skip off Windows with why.
+- Decided autonomously: thresholds are constants logged as each detector's parameters, set from the fixture, as for the 2.6 detectors.
+- Decided autonomously: no tutorial scenario or lesson; a WPF scenario needs a per-lesson platform requirement (Backlog).
+- Decided autonomously (review H1): a detector counts an object only when WPF's holders alone keep it (a walk that avoids them,
+  `Reachability.ComputeAvoiding`), and the fixture's `--live` look-alikes stand beside the leaks in both runs.
+- Decided autonomously (review M10): the integration project builds LeakyWpf on Windows only; the solution keeps it (Windows targeting).
+- Decided autonomously (review M14, M16): binding lists are left out of the collection detector, and the holders on .NET 8 and 9's WPF
+  are checked later (Backlog).
+
+**Review summary** ([reviews/sprint-4.12.md](../reviews/sprint-4.12.md)): 3 High, 19 Moderate, 34 Low. Fixed: the three Highs (only what
+WPF alone keeps is counted, with live look-alikes in the fixture; "applies" by WPF's own type names as well as its base module; the
+handler cap, unread targets and cached lambdas said and counted), each confirmed after a second round, and 16 Moderates; fixed in part: M10 (Linux) and M14 (binding lists);
+deferred: M16 (.NET 8 and 9's WPF). Measured: 300 leaked and 300 live of each pattern, each detector one row of exactly 300; the clean
+run none. Gate at close: pass, 0 warnings, 2,438 tests (the known answers run in CI).

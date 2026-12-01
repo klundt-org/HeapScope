@@ -41,12 +41,16 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
 {
     private readonly ConcurrentDictionary<Guid, Entry> _snapshots = new();
     private readonly SemaphoreSlim _loadGate = new(1, 1);
-    private readonly SnapshotKinds _kinds = new(options, choice => LogDac(logger, choice));
+    private readonly SnapshotKinds _kinds = new(
+        options,
+        choice => LogDac(logger, choice),
+        (dump, reason) => logger.LogWarning("References of {Dump} kept {Reason}; from there on they take 4 bytes each of the worker's memory", dump, reason),
+        symbols => LogSymbols(logger, symbols));
     private readonly IndexCacheSigner _signer = signer;
     private readonly ReverseIndexBuilder _reverseBuilder = new(logger, signer);
     private SnapshotOpener? _opener;
 
-    /// <summary>The memory reserved by large derived computations of every snapshot (sprint 2.3 review M2).</summary>
+    /// <summary>The memory reserved by large derived computations of every snapshot.</summary>
     private readonly MemoryReservations _reservations = new();
 
     private DominatorIndexBuilder? _dominatorBuilder;
@@ -60,7 +64,7 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
     public int Count => _snapshots.Count;
 
     /// <summary>
-    /// The resolved object sets and detector tables of the open snapshots (sprint 3.1), within one budget over all of them.
+    /// The resolved object sets and detector tables of the open snapshots, within one budget over all of them.
     /// Closing a snapshot forgets its entries, and the cache refuses entries for snapshots that are no longer open.
     /// </summary>
     public ObjectSetCache Sets => LazyInitializer.EnsureInitialized(ref _sets, () =>
@@ -71,7 +75,7 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
     });
 
     /// <summary>
-    /// Looks at a file without loading it (sprint 1.2 review): size, index cache state (header and fingerprint, no
+    /// Looks at a file without loading it: size, index cache state (header and fingerprint, no
     /// section hashing) and whether it is open. Application uses it to decide the memory warning.
     /// </summary>
     public SnapshotProbe Probe(string requestedPath)
@@ -85,7 +89,7 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
             : SnapshotCacheState.Invalid;
         var detail = failure?.Detail;
 
-        // A cache an older loader wrote is rebuilt on open, a full load: the memory warning must see it (3.12 re-review).
+        // A cache an older loader wrote is rebuilt on open, a full load: the memory warning must see it.
         if (state == SnapshotCacheState.Valid
             && IndexCacheReader.ReadMetadata(cachePath, _signer, fingerprint, out _) is { } written
             && written.LoaderVersion < _kinds.For(written.Info.Kind).LoaderVersion)
@@ -151,7 +155,7 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
 
     /// <summary>
     /// The type aggregation of a loaded snapshot, computed once on first use (one parallel pass over the objects) and
-    /// kept with the snapshot until it is closed (sprint 1.3). The computation is shared: it holds its own lease and runs
+    /// kept with the snapshot until it is closed. The computation is shared: it holds its own lease and runs
     /// until the snapshot closes, so a caller that cancels (a superseded query) only stops waiting. Returns null when the
     /// snapshot is not loaded or closes meanwhile.
     /// </summary>
@@ -221,7 +225,7 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
     }
 
     /// <summary>
-    /// The DAC each runtime was created with, by the loader and later by the field reader (sprint 2.3.7 review M3). A
+    /// The DAC each runtime was created with, by the loader and later by the field reader. A
     /// download from the symbol server is a warning: it sent module identifiers to Microsoft (ADR-017).
     /// </summary>
     private static void LogDac(ILogger logger, DacChoice choice)
@@ -235,6 +239,19 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
             logger.LogInformation("DAC for {Dump}: {Dac}, accepted by {Rule}; looked at {Candidates}", choice.DumpPath, choice.Path, choice.Rule, string.Join("; ", choice.Candidates));
         }
     }
+
+    /// <summary>
+    /// The DAC lookup the loads use from now on, with where each value came from: the command line or the
+    /// Settings page. Downloads on is a warning, as at the worker's start (ADR-017).
+    /// </summary>
+    private static void LogSymbols(ILogger logger, WorkerSymbols symbols) => logger.Log(
+        symbols.AllowMicrosoftSymbolServer ? LogLevel.Warning : LogLevel.Information,
+        "DAC lookup from here on: DAC folder {Folder} ({FolderFrom}); symbol server downloads {Downloads} ({DownloadsFrom}){Note}",
+        symbols.DacFolder ?? "(none)",
+        symbols.DacFolderFrom,
+        symbols.AllowMicrosoftSymbolServer ? "on" : "off",
+        symbols.AllowFrom,
+        symbols.AllowMicrosoftSymbolServer ? "; a missing DAC may be downloaded from Microsoft's symbol server, which sends module identifiers (never dump contents)" : string.Empty);
 
     private sealed record Entry(ISnapshot Snapshot, SnapshotDescriptor Descriptor, IndexState Index)
     {
@@ -262,5 +279,5 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
         init => Opener.ProcessNameForTests = value;
     }
 
-    private SnapshotOpener Opener => LazyInitializer.EnsureInitialized(ref _opener, () => new SnapshotOpener(locator, _signer, _kinds, logger));
+    private SnapshotOpener Opener => LazyInitializer.EnsureInitialized(ref _opener, () => new SnapshotOpener(locator, _signer, _kinds, logger, _reservations));
 }

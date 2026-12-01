@@ -50,6 +50,7 @@ public static class RuntimeFixtures
     private static string s_literal = string.Empty;
     private static Thread? s_localThread;
     private static Thread? s_interiorThread;
+    private static Thread? s_threadStaticThread;
 
     public static void Create(int count)
     {
@@ -68,9 +69,18 @@ public static class RuntimeFixtures
         }
 
         s_collectible.AddRange(CollectibleCounters(count));
+
+        // Statics the loader must name (peer review 4.5 H3): of a closed generic type, and inside a struct.
+        for (var i = 0; i < count; i++)
+        {
+            GenericStatics<int>.Items.Add(new GenericStaticEntry(i));
+            StructStatics.Add(new StructStaticEntry(i));
+        }
+
         s_literal = FrozenLiteral;
         s_localThread = StartParked(ParkWithLocal, "HeapScope fixture local root");
         s_interiorThread = StartParked(ParkWithInteriorPointer, "HeapScope fixture interior root");
+        s_threadStaticThread = StartParked(ready => ParkWithThreadStatics(ready, count), "HeapScope fixture thread static root");
     }
 
     public static string Literal => s_literal;
@@ -106,6 +116,19 @@ public static class RuntimeFixtures
         thread.Start();
         ready.Wait();
         return thread;
+    }
+
+    /// <summary>
+    /// Holds <paramref name="count"/> <see cref="ThreadStaticEntry"/> objects in a <c>[ThreadStatic]</c> field and as many
+    /// <see cref="ThreadLocalEntry"/> objects in a <see cref="ThreadLocal{T}"/> value of this thread only, then blocks forever
+    /// (peer review 4.5 M11: thread statics had no fixture).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ParkWithThreadStatics(ManualResetEventSlim ready, int count)
+    {
+        ThreadStatics.Fill(count);
+        ready.Set();
+        s_parked.Wait();
     }
 
     /// <summary>Holds a <see cref="StackRootedObject"/> only in a local, then blocks forever.</summary>
@@ -167,4 +190,79 @@ public sealed class StackRootedObject(int id)
 public struct InteriorElement
 {
     public long Value;
+}
+
+/// <summary>A closed generic type's static (peer review 4.5 H3): ClrMD lists no statics of generic instantiations.</summary>
+public static class GenericStatics<T>
+{
+    public static readonly List<GenericStaticEntry> Items = [];
+}
+
+/// <summary>Held by <see cref="GenericStatics{T}"/> of int only.</summary>
+public sealed class GenericStaticEntry(int id)
+{
+    public int Id { get; } = id;
+}
+
+/// <summary>A static struct holding a reference (peer review 4.5 H3): the runtime boxes it in its static storage.</summary>
+public static class StructStatics
+{
+    private static readonly StructStaticHolder s_holder = new([]);
+
+    public static void Add(StructStaticEntry entry) => s_holder.Items.Add(entry);
+}
+
+/// <summary>A struct with a reference field, held in a static.</summary>
+public readonly record struct StructStaticHolder(List<StructStaticEntry> Items);
+
+/// <summary>Held by the list inside <see cref="StructStatics"/>.</summary>
+public sealed class StructStaticEntry(int id)
+{
+    public int Id { get; } = id;
+}
+
+/// <summary>Statics of one thread (peer review 4.5 M11): a [ThreadStatic] field and a ThreadLocal value, set on the parked thread only.</summary>
+public static class ThreadStatics
+{
+    [ThreadStatic]
+    private static List<ThreadStaticEntry>? s_threadItems;
+
+    // A struct with a reference, boxed per thread (the GC review of 4.7): rooted at its box.
+    [ThreadStatic]
+    private static ThreadStaticHolder s_threadHolder;
+
+    private static readonly ThreadLocal<List<ThreadLocalEntry>> s_local = new(() => []);
+
+    public static void Fill(int count)
+    {
+        s_threadItems = [];
+        s_threadHolder = new ThreadStaticHolder([]);
+        for (var i = 0; i < count; i++)
+        {
+            s_threadItems.Add(new ThreadStaticEntry(i));
+            s_threadHolder.Items.Add(new ThreadStaticStructEntry(i));
+            s_local.Value!.Add(new ThreadLocalEntry(i));
+        }
+    }
+}
+
+/// <summary>Held by <see cref="ThreadStatics"/>' [ThreadStatic] field on one thread.</summary>
+public sealed class ThreadStaticEntry(int id)
+{
+    public int Id { get; } = id;
+}
+
+/// <summary>Held by <see cref="ThreadStatics"/>' ThreadLocal value on one thread.</summary>
+public sealed class ThreadLocalEntry(int id)
+{
+    public int Id { get; } = id;
+}
+
+/// <summary>A struct with a reference, held in a [ThreadStatic] field: boxed per thread.</summary>
+public readonly record struct ThreadStaticHolder(List<ThreadStaticStructEntry> Items);
+
+/// <summary>Held by the list inside the [ThreadStatic] struct of <see cref="ThreadStatics"/>.</summary>
+public sealed class ThreadStaticStructEntry(int id)
+{
+    public int Id { get; } = id;
 }

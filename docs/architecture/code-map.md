@@ -5,14 +5,15 @@ brackets.
 
 Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
 
-- **Core.** `HeapScopeFolders` (every HeapScope data folder in one place, moved by `HEAPSCOPE_DATA_FOLDER` or the worker's
-  `--data-folder`) [3.8]; `HeapScopeSettings` (the user's settings, `settings.json` in the data folder) and `LogPrivacy`
+- **Core.** `SystemMemory` and `ProcessMemory` (the machine's memory and this process's, from the system on Windows, Linux and
+  macOS) [4.7]; `FirstLoadEstimate` and `TraceReadCost` (what a first load and a trace's read cost the worker) [4.7]; `HeapScopeFolders` (every HeapScope data folder in one place, moved by `HEAPSCOPE_DATA_FOLDER` or the worker's
+  `--data-folder`) [3.8]; `HeapScopeSettings` (the user's settings, `settings.json` in the data folder; the DAC folder and the symbol server opt-in [4.8]) and `InvokingUser` (who ran HeapScope with sudo on Linux: their data folder, and `Give` for what HeapScope writes) [4.8], and `LogPrivacy`
   (what the logs may hold, followed within a second by every process) [3.12], with `LogPrivacyChange` (both settings as one
   value) [3.13.2]; `RequestRefusedException` (a request the worker
   refuses for a reason the user can act on; any other exception at its boundary is a bug) [3.12]. `ISnapshot`, `GraphSnapshot` and `DumpSnapshot` (a full dump: the graph plus a reader, section 5.1) [1.5];
   `SnapshotInfo` with `FreeBytes` and `SnapshotFacts` [1.6]; the capability model; `IObjectReader` (fields as a tree of
   `ObjectField`, typed `ObjectValue`s with `ObjectValueKind` and `EnumMember`, `ReadField` by path, `ReadStrings` in bulk,
-  string text, reference paths) [1.5, 1.6]. `Graph/`: the compact graph, `HeapGraphBuilder`, `TypeKind.ReferenceArray`
+  string text, reference paths) [1.5, 1.6]. `Graph/`: the compact graph, `HeapGraphBuilder` (its `EdgeStore` writes a load's references to a temporary file and maps it [4.7]), `TypeKind.ReferenceArray`
   [1.6] and `TypeNameForms` (a full dump's type name in the form a gcdump records it [1.8], and a runtime event's in the snapshots' spelling [4.4]); types without a method
   table are told apart by name and module [1.8]. `Loading/`: the loader contract both loaders share (`ISnapshotLoader`
   with its `Version`, `LoadResult`, `LoadProgress`, `LoadTimings`, `LoadDiagnostics`) and `SnapshotFileSignature` (a
@@ -23,7 +24,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   [1.6]. `Graph/ReverseReferences` (the incoming references CSR, built by counting and filling, or from an index file's
   columns) and `HeapGraph.Attach` (an optional index is disposed with the graph, after the snapshot's last lease) [2.1];
   `DependentHandle` and `HeapGraph.DependentHandles` / `IsDependentHandleEdge` [2.2]. `LeaseTracker` (the leases of
-  section 6.5) [0.5]; `PrivateFiles` (owner-only folders and files: 0700 and 0600 off Windows, an owner-only access list
+  section 6.5) [0.5]; `PrivateJsonFile` and `JsonFileRead` (HeapScope's small JSON files: a lock, shared reads, a whole replace; 4.6) [4.6]; `PrivateFiles` (owner-only folders and files: 0700 and 0600 off Windows, an owner-only access list
   on Windows) [2.3.6, 3.7]; `Loading/DacChoice` (the DAC a dump was read with and why) [2.3.7]; `IndexCachePaths` (a
   snapshot's index cache, its sidecar kinds and the writer's temporary files, for Storage and for deletion) [3.4].
   `ValueReadsRefused` (why a snapshot's field values and strings are refused) and `Loading/LoadPhaseCost` (a load phase's
@@ -79,8 +80,8 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
 - **Capture.** Process discovery and elevation, `DumpSizeEstimator` (the disk preflight's estimate) [1.1]; `DumpCapturer` (full dumps written by the runtime) and `GcDumpCapturer`
   (the vendored heap snapshot over EventPipe, failures classified, its log lines sent to the HeapScope log) [1.8], both
   writing through `PartialSnapshotFile` (reserve, never overwrite, commit by rename, discard with retries) [1.9];
-  `TraceRecorder` (EventPipe sessions to `.nettrace`, profiles cpu and gc) [1.5]; `CounterMonitor` (an EventPipe session
-  on the target's `System.Runtime` EventCounters) and `CounterSampleBuilder` (counter events to one `CounterSample` per
+  `TraceRecorder` (EventPipe sessions to `.nettrace`, profiles cpu and gc, written unbuffered since 4.7) [1.5]; `CounterMonitor` (an EventPipe session
+  on the target's `System.Runtime` EventCounters; since 4.7 it reads the interval the target reports and logs one that differs) and `CounterSampleBuilder` (counter events to one `CounterSample` per
   interval) [1.7]. `IProcessFacts` (a process's image path, command line, runtime, user id, private and readable bytes per system, chosen by
   `CapturePlatform.ProcessFacts`): `WindowsProcessFacts` (the kernel calls `ProcessDiscovery` made before) and
   `LinuxProcessFacts` (reads `/proc/<pid>`), whose text `ProcText` parses on every system: the command line, a deleted
@@ -103,7 +104,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   shared with the loader, runtime creation failures wrapped with a next step) [1.5]; `MinidumpHeader` [1.2, 1.8];
   `CoreFileHeader` (a Linux or macOS core cut short: program headers or load commands, or a segment's file range, past
   the end of the file; such a core loses CompleteGraph and ExactCounts like a truncated minidump), a core's capture time
-  from the file's write time marked `SnapshotFacts.CaptureTimeFromFile` with a note, loader version 3 [2.3.5]; `ClrMdDumpLoader.ProcessNameOf`: the executable's path the dump records, else its modules, and which rule chose it, loader version 4 [3.10]; `HandleTables` and `HeapCountReader`: the GC handles the runtime's walk leaves out, loader version 5 [4.5];
+  from the file's write time marked `SnapshotFacts.CaptureTimeFromFile` with a note, loader version 3 [2.3.5]; `ClrMdDumpLoader.ProcessNameOf`: the executable's path the dump records, else its modules, and which rule chose it, loader version 4 [3.10]; `HandleTables` and `HeapCountReader`: the GC handles the runtime's walk leaves out, loader version 5 [4.5]; .NET 8's static storage named, thread statics named by their field (struct ones at their box) and `SnapshotFacts.StaticsChecked`, loader version 8 [4.7];
   `UnixLocalPath` (the local path rule on Linux and macOS: the mount holding the path, links resolved) [2.3.5];
   `DacLocator` and `LocalOnlyFileLocator` (the matching DAC from local folders only, ADR-017, section 6.3) [0.1, 1.2];
   a DAC next to the dump only once trusted by its SHA-256 and loaded from a private copy (`BesideDumpDirectories`,
@@ -119,7 +120,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   the full dump loader's form), `ObservedReadStream` (progress and cancellation while the vendored reader reads) [1.8].
 - **ThirdParty.GcDump.** The vendored dotnet-gcdump code (PerfView's `MemoryGraph`, `GCHeapDump` and the EventPipe heap
   dumper), MIT, with its five changes listed in its `CHANGES.md` [1.8, 1.9, 3.7].
-- **Contracts.** `PathIdentity`, the one rule for when two paths name the same file (case ignored on Windows and macOS),
+- **Contracts.** `HelpLinks` (the one place to get help, the issues and SUPPORT.md, which messages name; in Contracts since the 4.8 review, H5, so the front ends name it) [4.8]; `PathIdentity`, the one rule for when two paths name the same file (case ignored on Windows and macOS),
   its source also compiled into Loaders.ClrMd and Capture as an internal copy [3.12]. The worker contracts by area since 3.8 (`IWorkerControl`, `IWorkerTestHooks`, `ISnapshotService`,
   `IResultSetService`, `IHeapQueryService`, `IRetentionService`, `IInspectionService`, `IAllocationTraceService`, listed
   in `WorkerContracts.All`; `IWorkerService` aggregates them for clients), `WorkerProtocol`, `HeapScopeErrorCode`, the wire enums and `CapabilityDescriptions`
@@ -142,9 +143,9 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `DominatorTreeKeys` (the row keys clients link with), the icicle request and segments, the set retention request,
   result and `RetainedBySetColumns`; `ResultColumn.Bound` with `ValueBound` and `ValueBoundTexts` [2.4].
 - **Worker.** `Program` and `ParentProcessWatcher` (the worker exits with its front end) [0.3]; `WorkerOptions`'
-  `--settings-folder` (the client's settings file) and `WorkerErrors`' fixed message with an id for an unexpected failure
+  `--settings-folder` (the client's settings file) and `Symbols()` (the DAC lookup a load uses, read from it at each load, `WorkerSymbols`) [4.8], and `WorkerErrors`' fixed message with an id for an unexpected failure
   [3.12]; `Rpc/`:
-  `WorkerRpcServer`, `ResultSetStore`, `ThrottledProgress` [0.3]. Since 3.8 (peer review P5) one handler per contract,
+  `WorkerRpcServer`, `ResultSetStore` (evicting the sets of snapshots not shown first, ADR-044 [4.9]), `ThrottledProgress` [0.3]. Since 3.8 (peer review P5) one handler per contract,
   registered by `WorkerRpcTargets` (`RpcTarget.For<TContract, THandler>`): `ControlHandler`, `TestHooksHandler`,
   `SnapshotHandler`, `ResultSetHandler`, `HeapQueryHandler`, `RetentionHandler`, `InspectionHandler`,
   `AllocationTraceHandler`, each an `RpcHandler` (the logged guard), over shared services: `SnapshotAccess` (leases), `DerivedQueries` (reverse
@@ -167,7 +168,9 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   DAC, the identity line) [3.12]; `DacRefusals` (the words for a DAC that cannot be used, ADR-041) [3.12];
   `SnapshotKinds` (per kind: the loader and its version, the oldest version that may open in place of a rebuild, the DAC
   check and the process name read again [3.12], the snapshot over a graph, the kind's notes) [1.9], and whether the kind
-  holds garbage, what an unreached object means and why its objects cannot be matched by address [3.8]; `DerivedData`, per-snapshot derived data on the snapshot's
+  holds garbage, what an unreached object means and why its objects cannot be matched by address [3.8]; `UncheckedRoots` (why a snapshot's
+  roots are not all known: GC handles, static fields or both) and `TestedRuntimes` (the note for a dump of a runtime the known answers
+  are not checked on, or one before .NET 5) [4.7]; `DerivedData`, per-snapshot derived data on the snapshot's
   entry, dropped in one step when it closes: each slot is one shared computation with its own lease; a caller that
   cancels only stops waiting, and the computation is canceled when the last waiter leaves before it finishes and nobody
   joins within a 2 s grace period (so a grid's re-query joins it), or when the snapshot closes (`DerivedWaiter`, after
@@ -182,7 +185,8 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   dependent-handle and framework marks on the wire) [2.2]. `SnapshotStore.Dominators.cs` (the dominators slot and the
   group retention per grouping), `DominatorIndexBuilder` (the dominators opened from their sidecar or computed into it,
   with the fallbacks), `MemoryReservations` (the worker-wide memory check of the large derived computations, with
-  `Refusal`'s next steps), and retained sizes in `RetentionHandler` and `DerivedQueries`; `TypeSummarySource` and
+  `Refusal`'s next steps; since 4.7 also around a first load, an inspection's `IInspection.WorkingBytes` and the reverse index built
+  without a cache), and retained sizes in `RetentionHandler` and `DerivedQueries`; `TypeSummarySource` and
   `InstancesSource` add a retained column when asked [2.3]. In `RetentionHandler`: the tree and the icicle with
   `DominatorTreeSource`, and set retention with `RetainedBySetSource` [2.4]. `ObjectSetResolver` (resolving an
   `ObjectSetSpec` into its members, logged with its size; a set's dominators with `SetDominatorsSource`),
@@ -203,7 +207,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `Monitoring/TimelineWriter`, `AllocationRecording` (awaited before it is disposed; since 4.3 live, `LiveTraceFile` and `TraceEnded` tell who follows it) and `RunRecord`, a file per type
   [P11]; `Sessions/SessionFileCheck` (a session's file, or which check refused it) [3.7 review M2].
   `Workers/` (`WorkerHost`, `IWorkerClient`, exceptions, log forwarding), `Jobs/JobTracker`,
-  `Logging/FileLoggerProvider`, `WorkerOperations` [0.3]; `Settings/SettingsService` (the Settings page's setting and its
+  `Logging/FileLoggerProvider`, `WorkerOperations` [0.3]; `Settings/SettingsService` (the Settings page's settings, the DAC folder checked before it is saved [4.8], and its
   Purge logs and Purge all, with `PurgePlan`) [3.12]; `Snapshots/`: `SnapshotSession` (summaries, diffs with both
   snapshots reopened after a restart through `UseBothAsync`, instances, objects, inspections, referrers [2.1], retention paths [2.2], retained sizes [2.3]) and
   `ResultSetHandle` (section 4.6) [1.3 to 1.6]; `Sessions/`: `SessionLibrary`, `CaptureService` (per-kind capture settings in one table)
@@ -218,7 +222,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `TimelineFile` reads a timeline back; `CaptureService` keeps one capture or forced collection per process at a time
   (`CaptureFailure.Busy`) and forces collections through Capture's `GcTrigger` [3.4]. A run awaits every capture and
   forced collection at its end, refuses new ones once stopping, marks its session in use, logs a rule deferred by a busy
-  process and re-arms one that lost the race, and stops its allocation trace at `MonitorOptions.TraceLimitBytes` (1 GB)
+  process and re-arms one that lost the race, and stops its allocation trace at `MonitorOptions.TraceLimitBytes` (512 MB, fitted to the machine by `TraceReadCost.Fit` since 4.7)
   or under 1 GB of free disk (`TraceStopped`) [3.4 review]. `ICaptureService.StartCapture`
   records a source (`SnapshotSource.Timed` for rules) and takes a `SnapshotKindDto` [1.7, 1.8]. `Exports/CsvExport`:
   a result set or in-memory rows as CSV, page by page, without hidden columns and, unless opted in, without value
@@ -239,7 +243,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   other snapshot [3.3].
 - **UI.ViewModels** (sprint 2.3.6, moved from the WPF app; no UI toolkit). Since 3.8 every query runs through
   `QueryRunner` (its activity, progress, and a refusal logged as shown; grids through `GridQueryViewModel`) [P8]. `SettingsViewModel` (the Settings page above About) [3.12]. `Services/`: `IUiDispatcher` (post to the UI
-  thread, `YieldToRenderAsync`) with `ImmediateUiDispatcher` for tests, `IUserInteraction` (asynchronous dialogs; opening a file or showing it in its folder since the timeline row) with
+  thread, `YieldToRenderAsync`) with `ImmediateUiDispatcher` for tests (and the tests' own `SingleThreadUiDispatcher`), `IUserInteraction` (asynchronous dialogs; opening a file or showing it in its folder since the timeline row) with
   `AutomaticUserInteraction` for smoke runs. `ViewModels/`: the shell, pages and jobs [0.3]; `GridQueryViewModel<TRow>`
   (the query lifecycle shared by the grids: debounced filter, latest query wins, column-name sort, first page preloaded
   before the grid binds, release) and `TypeGridViewModel<TRow>` (grouping) over the generic `VirtualRowList<TRow>` (data
@@ -288,6 +292,22 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   Sprint 3.11: opening a dump again refreshes its row in place (`SnapshotItemViewModel.Reload`, `SnapshotsViewModel.ShowOpened`)
   and runs Compare and Trend again when they use it (`CompareViewModel.Reopened`, `TrendViewModel.Reopened`); `InfoTexts` and
   `IcicleGeometry`'s "+N smaller" groups are under UI below.
+  Sprint 4.9 (ADR-044): `SnapshotWorkspaceViewModel` (a snapshot's types grid, navigator, inspections and retainers;
+  `Show`, `Hide`, `SetActiveTab`), one per open snapshot behind `SnapshotsViewModel.Current` (`ShowWorkspace`,
+  `CloseWorkspace`), and `InspectionsViewModel.Suspend` for a hidden workspace's unfinished run. The large view models
+  split along their parts: `SnapshotItemViewModel`, `Format`, `SnapshotsViewModel.Dac.cs` (DAC trust);
+  `DiffRowItem`, `CompareViewModel.Allocated.cs`, `CompareViewModel.Links.cs`; `InspectionTileViewModel`,
+  `FragmentItem`, `BaselineChoice`, `InspectionTarget`, `InspectionsViewModel.Baselines.cs`;
+  `LiveAllocationsViewModel.Follow.cs` (following a live trace).
+  Sprint 4.10 (ADR-045): `SnapshotAnalysisViewModel` (a snapshot's tabs, the inspections they share, `AddTab`, `RemoveTab`, at most
+  `MaxTabs`), `SnapshotWorkspaceViewModel` as one tab and the navigator of its own views, and the page's tabs in
+  `SnapshotsViewModel.Tabs.cs` (`ShowAnalysis`, `ShowTab`, `NewTab`, `CloseTab`, `NavigateIn`); the UI's tab strip
+  (`AnalysisTabs` on the Snapshots page) and `ShortcutKeys.NewTab` and `CloseTab`; `--smoke-more` for the memory of several
+  snapshots open (`UiOptions.SmokeMorePaths`).
+  Sprint 4.11 (ADR-046): `ChartShape`, `ChartSubject`, `ChartSegments` (which segments are drawn and which grouped, for both shapes),
+  `ChartTexts` (a segment in words), `SunburstGeometry` and `SunburstArc`; the chart parts of the Retainers tab in
+  `RetainersViewModel.Chart.cs` and of the allocation trees in `AllocationTreeViewModel.Chart.cs` (a segment opens its row's
+  parents and selects it); the UI's `Controls/SunburstChart` beside `IcicleChart`, which also takes a `Subject`.
 - **UI** (Avalonia, sprint 2.3.6, ADR-025). `Program` (the desktop app, or `--headless` on Avalonia's headless platform
   for CI smoke runs), `App` (host start and bounded stop, last-chance handlers, power throttling off on Windows, theme)
   and `UiHost` (DI, `UiOptions`). `Views/`: `MainWindow` (the shell, the attribution strip as `AttributionText`,
@@ -373,6 +393,11 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   reverse index. Application: `RunInspectionAsync(..., baseline)`. UI.ViewModels: the Inspections tab's detector group
   and `BaselineChoice`. Cli: `inspect --baseline`. Fixtures: `DetectorLeaks.cs` (`TimerLeak`, `DisposedReferencedLeak`,
   `CleanWorkload`), LeakyApi's `Leaks:Detected` and `Clean:Enabled`, LeakyConsole's `--detected`.
+  The WPF leak detectors [4.12]: `WpfLeakDetector` (their base: "applies" when a type of the snapshot is from WindowsBase.dll or is
+  named as one of WPF's own, such as its dispatcher, for a snapshot without module names; the rows by type), `WpfBindingLeaksDetector`, `WpfCollectionBindingLeaksDetector`, `WpfValueChangedHandlersDetector`, the holders' field names in
+  `RuntimeLayouts.Wpf`; "applies" is `IInspection.NotApplicable` and `InspectionResult.DoesNotApply`, listed and answered by
+  `InspectionHandler` and `InspectionRunner`, shown by `InspectionTileViewModel.Reason` and by `inspect`; what only the holders keep,
+  by `Reachability.ComputeAvoiding`; an inspection row of one that does not apply is refused with why (`ObjectSetResolver`).
 - **Allocation traces [2.5, ADR-028].** Capture: `TraceProfile.Allocations` (GC events at verbose with loader and JIT
   events; the rundown on stop). Core: `Allocations/AllocationTrace` (frames, a deduplicated stack tree, types, and per
   sample its time, innermost stack node, type and bytes; `NoStackFrame`, unnamed frames labeled
@@ -386,18 +411,21 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `Allocations/AllocationProfile` (sample
   ranges by binary search, the timeline, types, totals, top stacks, a stack's frames) and `AllocationTreeRows` (the call
   tree and back traces flattened from open keys like ADR-027, with `AllocationRow`, `AllocationTreeView`,
-  `AllocationFilter`). Worker: `Traces/LiveTrace` (a trace followed, its reservation and its lines in the log) [4.3], `Traces/TraceStore` (open traces, a memory reservation while reading,
-  `ReadReservation`) and `AllocationTraceHandler` with `AllocationTypesSource` and `AllocationTreeSource`. Application:
+  `AllocationFilter`), and `AllocationChartLayout` (the same trees laid out as a chart keyed like their rows, with
+  `AllocationChartSegment` and `AllocationChart`; the back traces' grouping shared with the rows in `BackTraceGroups`) [4.11]. Worker: `Traces/LiveTrace` (a trace followed, its reservation and its lines in the log) [4.3], `Traces/TraceStore` (open traces, a memory reservation while reading,
+  `ReadReservation`) and `AllocationTraceHandler` with `AllocationTypesSource` and `AllocationTreeSource` (and the chart query,
+  `QueryAllocationChartAsync`, with `AllocationChartRequest` and `AllocationChartResult` in Contracts [4.11]). Application:
   `Allocations/AllocatedBetween` (which run's trace lies between two snapshots, or why none does), `DiffAllocations` and
   `AllocationsUnavailableException` (the trace of a question about snapshots cannot be used) [4.4] and
-  `Allocations/AllocationSession` (`TraceHandle`, reading again after a worker restart, `AllocationScope`, and
+  `Allocations/AllocationSession` (`TraceHandle`, reading again after a worker restart, `AllocationScope`, `QueryChartAsync`, and
   `StartRecord`, which records into the current session's folder and opens the trace). UI.ViewModels:
   `AllocationsViewModel` (the page), `AllocationTraceViewModel` (a trace: interval, type, stacks), `AllocationTypesViewModel`,
   `AllocationTreeViewModel`, `AllocationRowItem`, `AllocationTimelineGeometry`, `TimeInterval`; Record allocations and Stop
   on `ProcessesViewModel`. UI: `Views/Pages/AllocationsPage` and `Controls/AllocationTimeline` (drag selects the
   interval). Cli: `trace --profile allocations` and `AllocationsCommand` (`allocations`). Benchmarks: `allocations`.
 - **Fixtures.** The leak fixtures and known answers (ADR-013), `WasteFixtures` (LeakyConsole `--waste`) and `Waste.json`
-  [1.6].
+  [1.6]. `LeakyWpf` (a WPF app in code only, Windows targeting, run on Windows only: `--leak`, `--count`, `--clean`, `--live`) and `Wpf.json`,
+  checked by `WpfDetectorTests` [4.12].
 - **build/.** The worker deployment targets [0.1]; since 3.6 the scripts CI and the local gate share: `gate.sh` (the
   full gate, bash, replacing 1.9's `gate.ps1`), `test.sh` (a test tier: `fast` or `integration`, projects found rather
   than listed, TRX results), `fixture-dump.sh` (start LeakyConsole, dump it), `publish.sh` (self-contained builds, 2.3.6),

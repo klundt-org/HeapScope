@@ -10,6 +10,21 @@ Outside a sprint:
 - SkiaSharp's native library without Adobe's DNG SDK and Google's piex (High, from the 3.8 owner actions): built
   2026-10-30 (ADR-038; `skia-native.yml`, `build/skia-native.sh`, `build/check-no-dng.sh`).
 
+Built in sprint 4.8:
+- The memory the drop before the mapped switch did not return (from 4.7): a local of the frame that loaded the graph kept it alive
+  through the collection, in the worker and in `load-dump` (budgets.md); the switch runs after that frame returns now. The 8 GB
+  dump's figure is still to be measured again on claude-dev-2.
+- A snapshot note when a load kept its references in memory (F12), and the graph's columns split into private and file-backed
+  bytes for the memory mode's log (F13; the choice still counts all the columns, review M4).
+- A session document read during a save on Windows (the readers test, one run in five): read again briefly before "missing".
+- The known flaky tests (M14): in 20 loops in a worktree of their own (2026-11-27), the readers test, CounterMonitor and both gcdump
+  cancels never failed; the churn recording failed once (its `diff` ran past 2 min) and the load cancel three times (its 2 s
+  criterion), all while 2 GB loads on the same machine took every processor, and loops 7 to 20 were clean with builds beside them.
+  The churn test now ends at once with the reason when its recording stops, and the CLI monitor's rule run is 30 s.
+  Sprint 4.9's last full run (2026-11-27) failed three that pass alone: the load cancel (2.7 s against 2 s), the sample's
+  CLI start (no "Stop it:" within 60 s), and `StartFailureTests`, whose message left out the log folder: find what that one
+  shares with tests running beside it.
+
 Swept in sprint 3.12:
 - The intermittent dispatcher lag under load (from 0.3) and the worker's Server GC threads (from 0.3): traced (tasks 3 and
   6). No stall waited for a processor; the UI's own gen 0 and gen 1 collections were a quarter of the lag under load (a 64 MB
@@ -50,6 +65,32 @@ Sprint 3.11:
 Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.6 to 4.9 to it.
 
 **High**
+- From the sprint 4.8 review (deferred, decided autonomously; [reviews/sprint-4.8.md](reviews/sprint-4.8.md)): the error id as error data
+  in the protocol (`ErrorDetails`, a protocol bump) instead of read from the message's text, kept by an injectable service, not the
+  static `ErrorIds` (M7); the JSON rows' keys pinned per command in docs/cli-output.md and `CliJsonContractTests`, or a stable key
+  per column apart from its header (M8); a `PrivateFiles.Copy` that gives ownership under sudo, an architecture test against raw
+  `File.Copy` and create modes in src, and a capture in CI's sudo check (M9); a failed `InvokingUser.Give` logged once and said in
+  the capture's result (M13); a symbol server locator that answers DAC requests only and reads the opt-in at each request, so a reader
+  already open honours one withdrawn (the re-check of M5), or texts naming every module it may ask for, checked against ClrMD (M16); the capture refusal's sudo advice with the full path on the command line (M12, the rest).
+- Live sessions in a process of their own (from peer review 4.5 M5, sprint 4.8; M): one worker does both, so a snapshot whose load
+  ends the worker (a damaged dump, a DAC that crashes) stops a live session too, and Restart worker stops both. Kept in one
+  process on purpose (sprint 4.8, decided autonomously): a second process would hold its own runtime and caches (256 MB idle by
+  `FirstLoadEstimate.WorkerIdleBytes`), start a second time, and need its own pipe, protocol checks and crash handling; a crash
+  is said on the banner, which now stays until dismissed, and Restart worker in the status bar ends a stuck one. Worth
+  splitting when a crash of one is seen to cost the other in a trial.
+- The reader in a sandbox (from peer review 4.5 M3, sprint 4.8; L): reading a full dump runs the runtime's DAC, native code, with
+  the user's rights (security-privacy.md). A worker for untrusted dumps that runs with fewer rights (a restricted token or
+  AppContainer on Windows, a user namespace with seccomp on Linux) would contain a dump made to attack it. 4.8 documents it and
+  notes an elevated open.
+- The WPF detectors' follow-ups (sprint 4.12): an x:Name detector (deferred: the name scope's map holds the element for certain, but
+  an element taken out of the tree to be shown again looks the same as a leaked one; it needs both `_parent` fields, logical and
+  visual, and a rule for the scope's owner); the binding rows naming the bound property (the descriptor's name, a string read from
+  the dump); retained bytes on the WPF rows (they count the kept objects' own bytes, like the 2.6 detectors); what WPF keeps for an
+  IBindingList (a DataView, a BindingList), now left out unverified, with its own cause and fix if it is kept. Planned in sprint
+  4.13 (owner, 2026-12-01): the holders checked on .NET 8 and 9's WPF, and handlers piling up on one long-lived element.
+- Capabilities beyond snapshots (peer review 4.5 M12, its other half; sprint 4.12 built "applies" for inspections only): platform and
+  environment requirements for features and lessons (a WPF lesson on Windows only, capture or live sessions per system), said as
+  the inspections say "does not apply".
 - The tutorial's follow-ups (built in sprint 3.13, ADR-042): pre-built tutorial files (captures and traces shipped, so a
   lesson runs without starting the sample, and where capture is not available); a lesson on reading an object's
   fields (the Inspection scenario has none yet); a per-lesson platform or capability requirement, with the first lesson that
@@ -70,7 +111,7 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   release PR #66, the push run only: its wait ended 64 ms past its deadline; the rerun passed),
   `UiResponsivenessTests.Ui_stays_responsive_during_a_5M_synthetic_job` and `PageCostTests` (2026-11-14, the wrap's full run
   beside four reviewers and a build; both passed alone), `AllocationTraceTests` (2026-11-15, the 3.13 wrap's full Debug run:
-  its shared recording failed, so its 12 tests failed at once; all passed alone), `CounterMonitorTests` (again 2026-11-15), `AllocationTraceTests` in CI (2026-11-21, PR #78: its recording's session did not start within 60 s; the rerun passed. Diagnose it if it comes back), `DiffTests` (leak deltas short of the known answers), `CliCancelTests` (2026-11-13: its fixture took 90 s to grow its heap and missed its ready wait). Three gate runs on sprint
+  its shared recording failed, so its 12 tests failed at once; all passed alone), `CounterMonitorTests` (again 2026-11-15), `AllocationTraceTests` in CI (2026-11-21, PR #78: its recording's session did not start within 60 s; the rerun passed. Explained in sprint 4.7, task 12: the recording was written through a 64 KB buffer, so an idle target's file stayed empty and the test's wait for bytes ran out; written unbuffered since), `DiffTests` (leak deltas short of the known answers), `CliCancelTests` (2026-11-13: its fixture took 90 s to grow its heap and missed its ready wait), `SampleTests` churn scenario (2026-11-26, the 4.7 gate: its recording did not start within 60 s; passed alone). Three gate runs on sprint
   3.10 (2026-11-04), each failing differently, each test passing alone: `DiffTests` again and `LeakyApiGrowthTests` (growth a
   little short of the known answers, for example `System.Byte[]` 4,973 of 5,000), `UiResponsivenessTests` (one operation of at
   most 159 ms as a job ended, 17 ms alone), and all 12 `AllocationTraceTests` (their fixture's setup canceled). `DiffTests` has
@@ -160,6 +201,19 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   (gc-specialist Low); monitoring cards showing a capture's warning (support Low).
 
 **Medium**
+- From sprint 4.7 (decided autonomously; [reviews/sprint-4.7.md](reviews/sprint-4.7.md) M10 to M13): a reverse index whose sidecar could
+  not be written is built in memory without a reservation; the inspections that list rows other than Duplicate strings (sparse arrays,
+  large arrays) estimate a byte per object; a virtual display mode of the smoke run that exempts its timing gates as the headless run
+  does, so the X11 run in CI can require exit 0; a lowered trace limit said in the stop's text; a parent cgroup's lower memory limit;
+  the worker refusing a first load that does not fit when the open says it may not overcommit (a protocol field); the 1 GB trace
+  reader replaced by one streaming reader (H8, L); a real Linux desktop run of the app (claude-dev-3); the cause of a live recording's
+  late start once in the 4.6 gate (`AllocatedBetweenTests`), which the file buffer of 4.7 does not explain.
+- From sprint 4.6 (decided autonomously; [reviews/sprint-4.6.md](reviews/sprint-4.6.md) M15 to M19 and H5): the settings and lesson progress
+  saves off the UI thread; the unread counts as data in the inspection DTO; the event handler detector, the disposed objects detector with no
+  flag readable, and the collection inspections with an items field unread saying what they could not read, with a test per detector with
+  fields missing; collections inside struct statics checked; a stop let go after its wait logged everywhere; an open allocation trace keeping
+  its session; tests of H10's thread, the worker crash race, a throwing sample listener, a recording's session in use, Retainers and Object
+  retry, hidden Trend, and a forced collection of a suspended process.
 - Capture on Linux, what sprint 4.1 left out (decided autonomously): finding a process whose diagnostics socket is in
   another temp folder (discovery looks only in this user's `TMPDIR`; the refusal says which `TMPDIR` to start HeapScope
   with); a run on a real Linux machine besides CI (none on the development machine; the owner's planned Ubuntu laptop
@@ -190,8 +244,7 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   suspend or clock step; a 32-bit target's live call stacks; live wordings for two refusals (its Lows).
 - From 4.3: a stall of 140 to 170 ms, with no processor time used by the UI thread, in some runs of the live smoke runs on a real
   window (3 of 11, with and without the live allocations, none headless): find what it waits for.
-- From 3.8 (decided autonomously): an analysis workspace per snapshot, extracted from
-  the Snapshots page, with a design for the worker's result sets of hidden snapshots (P21, Phase 4); the Object view,
+- From 3.8 (decided autonomously; the workspace per snapshot, P21, came in 4.9 with ADR-044): the Object view,
   the inspections page, the allocation trace page and the icicle loading through the query runner (P8's second wave);
   `OfTypeKeys` and `TypeGroups.MatchTypes` as one matcher (S5, both normalize the module since 3.8).
 - From the 3.8 review (decided autonomously): view models reading cells by column name and refusing a missing required
@@ -241,7 +294,7 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   2.3.6):
   - Unix file semantics stated by tests: replacing or deleting a mapped index cache on Linux and macOS succeeds and
     the open graph keeps reading the old file; the Windows-only tests skip there today. (Capture.Tests joined the Linux
-    CI job in sprint 4.1.)
+    CI job in sprint 4.1, and the light integration tier in 4.7.)
 - gcdump survivors without a recorded root as path and dominator sources (from the 2.3 review M6; agreed with the
   product owner on 2026-10-25 to defer the fix). Today they retain nothing, and the note beside retained sizes gives their
   count and bytes. The fix marks them "root not recorded" sources in `PathRoots.Sources` (so paths and dominators keep
@@ -306,9 +359,14 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   2.7 wrote the first form, a grid as CSV; the export of a whole analysis (several views, the snapshot's metadata) and
   JSON and HTML remain.
 - From the 2.7 review (decided autonomously): a column projection on page requests, so an export without values never
-  reads or sends them (M2, a protocol change); releasing the worker result sets of snapshots not shown, and measuring
-  front end and worker memory with three Medium snapshots open, each with a full analysis path, and trimming the row
-  lists of subjects not shown (M3); export marks for a gcdump's sampled counts (L17).
+  reads or sends them (M2, a protocol change); measuring front end and worker memory with three Medium snapshots open, each with a
+  full analysis path, and trimming the row lists of subjects and workspaces not shown (M3; sprint 4.9 made the worker
+  evict the sets of snapshots not shown first, ADR-044); export marks for a gcdump's sampled counts (L17).
+- From 4.10 (decided autonomously): "open in a new tab" from a row of a grid or the path (tabs start at the types grid now).
+- From the 4.11 review (decided autonomously): measure the allocation tree and its chart queried together (each runs the interval's
+  samples and, for back traces, the grouping) on the 600 s trace and a large synthetic one, in the `allocations` benchmark, and record
+  it in budgets.md (M6; the grouping's allocations were trimmed in 4.11); the allocation call tree and back traces in the CLI
+  (`allocations --view calltree|backtraces`), which has none yet (ADR-046). The 4.11 review's Lows are listed in docs/reviews/sprint-4.11.md.
 - More channels and formats (sprint 3.9 decided GitHub Releases with a Windows `.zip`, a Linux `.tar.gz` and the CLI's
   dotnet tool, ADR-039; product owner, 2026-10-31):
   - nuget.org for the dotnet tool: since 3.13.1 the owner uploads the release's package by hand (ADR-039). Next: publish
@@ -327,8 +385,8 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
 - One type entry among several with one name and module (from the 2.4 review M12): the set and the tree's Type grouping
   take every entry of the name; naming one entry (an unloaded `AssemblyLoadContext`'s stale copy) is an additive field.
 - Reveal an icicle bar's row by opening its dominator path (from the 2.4 review M13).
-- The navigator's history at the Snapshots page level, keyed by `NavigationTarget`, so Back returns from the Retainers
-  tab (from the 2.4 review L14; with 2.7's history).
+- The tab's history across its page tabs, keyed by `NavigationTarget`, so Back returns from the Retainers tab (from the 2.4
+  review L14; with 2.7's history; since 4.10 each analysis tab owns its path, ADR-045).
 - Extract the type grid toolbar (2.3.7 M14 rest, from 2.4): group by, filter and totals are repeated on the types
   grid and the Compare tab; extract it when a third grid needs it.
 - Typed fake rows for the older fakes (2.3.7 M15 rest, from 2.4): the type, instance and reference fakes still take

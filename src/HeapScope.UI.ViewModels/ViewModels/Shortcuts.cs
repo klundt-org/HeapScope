@@ -23,7 +23,7 @@
 
 namespace HeapScope.UI.ViewModels;
 
-/// <summary>The commands with a keyboard shortcut (sprint 2.7).</summary>
+/// <summary>The commands with a keyboard shortcut.</summary>
 public enum ShortcutKeys
 {
     Back,
@@ -36,16 +36,22 @@ public enum ShortcutKeys
     Refresh,
     Help,
 
-    /// <summary>Opens the selected rows as one object set (sprint 3.1).</summary>
+    /// <summary>Opens the selected rows as one object set.</summary>
     OpenAsSet,
+
+    /// <summary>Opens a tab of the selected snapshot.</summary>
+    NewTab,
+
+    /// <summary>Closes the selected snapshot's tab shown.</summary>
+    CloseTab,
 }
 
 /// <summary>One line of the shortcuts list.</summary>
 public sealed record Shortcut(string Gesture, string Description);
 
 /// <summary>
-/// HeapScope's keyboard shortcuts in one table (sprint 2.7): the window matches keys against these gestures and the
-/// shortcuts list (F1, the About page) shows them, so the two never differ. The command key is Ctrl on Windows and Linux
+/// HeapScope's keyboard shortcuts in one table: the window matches keys against these gestures and the
+/// shortcuts list (the About page) shows them, so the two never differ. The command key is Ctrl on Windows and Linux
 /// and Cmd on macOS; gestures use Avalonia's syntax.
 /// </summary>
 public static class Shortcuts
@@ -69,6 +75,8 @@ public static class Shortcuts
         ShortcutKeys.Refresh => "F5",
         ShortcutKeys.Help => "F1",
         ShortcutKeys.OpenAsSet => CommandKey + "+Shift+O",
+        ShortcutKeys.NewTab => CommandKey + "+T",
+        ShortcutKeys.CloseTab => CommandKey + "+W",
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -94,6 +102,8 @@ public static class Shortcuts
             new(Show(Gesture(ShortcutKeys.Bookmark)), "Bookmark the shown object, or the selected row's object"),
             new(Show(Gesture(ShortcutKeys.OpenAsSet)), "Open the selected rows (types, compared types, an inspection row) as one set of objects"),
             new(Show(Gesture(ShortcutKeys.OpenDump)), "Open a dump"),
+            new(Show(Gesture(ShortcutKeys.NewTab)), "Open another analysis tab of the selected snapshot"),
+            new(Show(Gesture(ShortcutKeys.CloseTab)), "Close the selected snapshot's tab shown (never its last one)"),
             new(Show(Gesture(ShortcutKeys.Refresh)), "Refresh the page (processes, sessions, Live's process list)"),
             new("Enter", "Open the selected row (also a double-click)"),
             new("Right, Left", "Expand or collapse the selected tree row"),

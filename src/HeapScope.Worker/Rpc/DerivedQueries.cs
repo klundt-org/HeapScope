@@ -55,21 +55,27 @@ internal sealed class DerivedQueries(SnapshotStore snapshots)
         var snapshot = snapshots.TryGet(snapshotId) ?? throw SnapshotAccess.NotLoaded(snapshotId);
         var index = await snapshots.GetDominatorsAsync(snapshotId, progress, cancellationToken).ConfigureAwait(false)
             ?? throw SnapshotAccess.NotLoaded(snapshotId);
-        return (index, Info(index, snapshot.Info.Kind, snapshot.Graph.ObjectCount, SnapshotAccess.IsComplete(snapshot)));
+        return (index, Info(index, snapshot.Info.Kind, snapshot.Graph.ObjectCount, SnapshotAccess.IsComplete(snapshot), SnapshotKinds.Describe(snapshot.Info.Kind).Unchecked(snapshot.Info)));
     }
 
     /// <summary>
-    /// How the dominators were obtained, with the caveats a reader of retained sizes needs (review M6): an incomplete graph
+    /// How the dominators were obtained, with the caveats a reader of retained sizes needs: an incomplete graph
     /// misses references, and a gcdump's survivors whose root it did not record retain nothing, so in both cases the
     /// retained sizes of the objects that share with them may be overstated.
     /// </summary>
-    public static DominatorIndexInfo Info(DominatorIndex index, SnapshotKind kind, long objectCount, bool completeGraph)
+    public static DominatorIndexInfo Info(DominatorIndex index, SnapshotKind kind, long objectCount, bool completeGraph, Snapshots.UncheckedRoots? roots = null)
     {
         ArgumentNullException.ThrowIfNull(index);
         var notes = new List<string>();
         if (!completeGraph)
         {
             notes.Add("This snapshot is incomplete, so some references are missing and retained sizes may be overstated.");
+        }
+
+        // Said wherever retained sizes are shown, Compare's two sides included: a side without them all counts less.
+        if (roots is not null)
+        {
+            notes.Add($"{roots.Sentence} (see its notes), so what only {roots.HeldBy} holds retains nothing here.");
         }
 
         var unrooted = objectCount - index.Reachable;
@@ -119,7 +125,7 @@ internal sealed class DerivedQueries(SnapshotStore snapshots)
     }
 
     /// <summary>
-    /// The interfaces of each type of a snapshot (decision 6), read once and kept with the snapshot. gcdumps and snapshots
+    /// The interfaces of each type of a snapshot, read once and kept with the snapshot. gcdumps and snapshots
     /// without a dump reader refuse; <paramref name="side"/> names the snapshot in a comparison's message.
     /// </summary>
     public async Task<TypeInterfaces> GetInterfacesAsync(Guid snapshotId, ISnapshot snapshot, IProgress<JobProgress>? progress, CancellationToken cancellationToken, string? side = null)

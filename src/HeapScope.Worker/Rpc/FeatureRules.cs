@@ -102,7 +102,7 @@ internal static class FeatureRules
     }
 
     // A missing capability as Contracts words it for the snapshot's kind (a gcdump's "capture a full dump"); a full dump
-    // whose values are refused says why instead (sprint 3.12, one rule for value reads).
+    // whose values are refused says why instead (one rule for value reads).
     private static string Worded(SnapshotCapabilities missing, ISnapshot snapshot) =>
         (missing & DumpSnapshot.ReaderCapabilities) != SnapshotCapabilities.None && snapshot.TryGetService<ValueReadsRefused>(out var refused)
             ? refused.Reason
@@ -115,9 +115,9 @@ internal static class FeatureRules
             return noGarbage;
         }
 
-        if (!SnapshotKinds.Describe(snapshot.Info.Kind).HandlesChecked(snapshot.Info))
+        if (SnapshotKinds.Describe(snapshot.Info.Kind).Unchecked(snapshot.Info) is { } roots)
         {
-            return "Not all GC handles could be checked for this snapshot, so live objects could look unreachable. The snapshot's notes say what to do.";
+            return $"{roots.Sentence}, so live objects could look unreachable. The snapshot's notes say what to do.";
         }
 
         // References were lost reading this dump: live objects would show as garbage (section 5.2, as ADR-032).

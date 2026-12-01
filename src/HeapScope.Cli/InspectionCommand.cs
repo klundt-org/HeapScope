@@ -30,7 +30,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HeapScope.Cli;
 
 /// <summary>
-/// The <c>inspect</c> command (sprint 1.6, ADR-020): the simple inspections of a dump. Without a name it runs every
+/// The <c>inspect</c> command (ADR-020): the simple inspections of a dump. Without a name it runs every
 /// inspection and prints one summary line each; with a name it prints that inspection's cause, fix and rows.
 /// </summary>
 internal static partial class CliCommands
@@ -46,7 +46,7 @@ internal static partial class CliCommands
         var top = TopOption();
         var all = AllOption();
         var format = FormatOption();
-        var baselineDump = new Option<FileInfo?>("--baseline") { Description = "An earlier dump of the same process: the leak detectors that measure growth (growing-static-collections) compare with it (sprint 2.6)." };
+        var baselineDump = new Option<FileInfo?>("--baseline") { Description = "An earlier dump of the same process: the leak detectors that measure growth (growing-static-collections) compare with it." };
 
         var command = new Command("inspect", "Find common memory waste (duplicate strings, empty and oversized collections, sparse and large arrays, the large object heap, finalizable objects, fragmentation) and name leaks (growing static collections, event handlers, timers, disposed but referenced objects, HttpClient instances, undisposed service scopes). Opens the dump first and reuses its index cache. Exit codes: 0 ok, 1 error (an unknown or unavailable inspection), 64 usage, 130 canceled.");
         command.Arguments.Add(dump);
@@ -110,6 +110,11 @@ internal static partial class CliCommands
             var columns = run.Rows.Info.Columns;
             switch (parseResult.GetValue(format))
             {
+                case "csv" when result.NotApplicable is { } reason:
+                    // A table with no rows would read as nothing found: the answer is the reason, in its own column.
+                    await output.WriteLineAsync("NotApplicable").ConfigureAwait(false);
+                    await output.WriteLineAsync(Quoted(reason)).ConfigureAwait(false);
+                    break;
                 case "csv":
                     await WriteCsvAsync(output, columns, rows).ConfigureAwait(false);
                     break;
@@ -122,14 +127,23 @@ internal static partial class CliCommands
                             inspection.Cause,
                             inspection.Fix,
                             Baseline = result.BaselineSnapshotId is null ? null : baseline?.Path,
-                            result.Count,
-                            result.Bytes,
+                            // Nothing was looked for: no count (null, as in the summary), never 0.
+                            Count = result.NotApplicable is null ? result.Count : (long?)null,
+                            Bytes = result.NotApplicable is null ? result.Bytes : (long?)null,
                             result.WastedBytes,
                             result.Note,
+                            result.NotApplicable,
                             Rows = JsonRows(columns, rows),
                         }).ConfigureAwait(false);
                     break;
                 default:
+                    if (result.NotApplicable is { } notApplicable)
+                    {
+                        // Nothing was looked for: no count, no rows.
+                        await output.WriteLineAsync($"{inspection.Title}: does not apply. {notApplicable}").ConfigureAwait(false);
+                        break;
+                    }
+
                     await output.WriteLineAsync($"{inspection.Title}: {SummaryText(result)}").ConfigureAwait(false);
                     await output.WriteLineAsync("Cause: " + inspection.Cause).ConfigureAwait(false);
                     await output.WriteLineAsync("Fix:   " + inspection.Fix).ConfigureAwait(false);
@@ -149,7 +163,7 @@ internal static partial class CliCommands
         var lines = new List<(InspectionInfo Info, InspectionResultDto? Result)>();
         foreach (var inspection in inspections)
         {
-            if (inspection.Unavailable is not null)
+            if (inspection.Unavailable is not null || inspection.NotApplicable is not null)
             {
                 lines.Add((inspection, null));
                 continue;
@@ -167,21 +181,23 @@ internal static partial class CliCommands
                     l.Info.Name,
                     l.Info.Title,
                     l.Info.Unavailable,
+                    l.Info.NotApplicable,
                     l.Result?.Count,
                     l.Result?.Bytes,
                     l.Result?.WastedBytes,
                     l.Result?.Note,
-                })).ConfigureAwait(false);
+                }),
+                "Inspections").ConfigureAwait(false);
             return Success;
         }
 
         if (format == "csv")
         {
-            await output.WriteLineAsync("Name,Count,Bytes,WastedBytes,Unavailable").ConfigureAwait(false);
+            await output.WriteLineAsync("Name,Count,Bytes,WastedBytes,Unavailable,NotApplicable").ConfigureAwait(false);
             foreach (var (info, result) in lines)
             {
                 await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
-                    $"{info.Name},{result?.Count},{result?.Bytes},{result?.WastedBytes},\"{info.Unavailable?.Replace("\"", "\"\"", StringComparison.Ordinal)}\"")).ConfigureAwait(false);
+                    $"{info.Name},{result?.Count},{result?.Bytes},{result?.WastedBytes},{Quoted(info.Unavailable)},{Quoted(info.NotApplicable)}")).ConfigureAwait(false);
             }
 
             return Success;
@@ -193,7 +209,8 @@ internal static partial class CliCommands
         foreach (var (info, result) in lines)
         {
             var time = result is null ? string.Empty : result.ElapsedSeconds.ToString("N1", CultureInfo.InvariantCulture) + " s";
-            await output.WriteLineAsync($"{info.Name.PadRight(width)} {time,7}  {(result is null ? "unavailable: " + info.Unavailable : SummaryText(result))}").ConfigureAwait(false);
+            var finding = result is not null ? SummaryText(result) : info.NotApplicable is { } notApplicable ? "does not apply: " + notApplicable : "unavailable: " + info.Unavailable;
+            await output.WriteLineAsync($"{info.Name.PadRight(width)} {time,7}  {finding}").ConfigureAwait(false);
             if (result?.Note is { } note)
             {
                 await output.WriteLineAsync($"{string.Empty.PadRight(width)} {string.Empty,7}  Note: {note}").ConfigureAwait(false);
@@ -202,6 +219,8 @@ internal static partial class CliCommands
 
         return Success;
     }
+
+    private static string Quoted(string? text) => "\"" + text?.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
 
     private static string SummaryText(InspectionResultDto result) => string.Create(CultureInfo.InvariantCulture,
         $"{result.Count:N0} found, {Mb(result.Bytes)}{(result.WastedBytes is { } wasted ? $", {Mb(wasted)} wasted" : string.Empty)}");

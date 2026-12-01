@@ -36,10 +36,10 @@ namespace HeapScope.Capture;
 public sealed record ForcedGc(bool Completed, int GcNumber, TimeSpan Elapsed);
 
 /// <summary>
-/// Forces a full blocking garbage collection in a .NET process (sprint 3.4, decision 1): an EventPipe session with the
+/// Forces a full blocking garbage collection in a .NET process: an EventPipe session with the
 /// runtime's GC and GC heap collect keywords makes the runtime run an induced full collection, as a gcdump capture does,
 /// without walking the heap. Needs a .NET 5 or later target with a diagnostics port. The runtime runs the collection
-/// while it enables the session, so the timeout covers the session's start too (review of 3.4).
+/// while it enables the session, so the timeout covers the session's start too.
 /// </summary>
 public static class GcTrigger
 {
@@ -109,14 +109,9 @@ public static class GcTrigger
             // Ends at the collection's end, the deadline, or when the stream ends (the target exited).
             await Task.WhenAny(completed.Task, processing, Task.Delay(Timeout.Infinite, deadline.Token)).ConfigureAwait(false);
             var finished = completed.Task.IsCompleted;
-            try
-            {
-                await session.StopAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or EndOfStreamException or IOException)
-            {
-                // The target exited after the collection.
-            }
+
+            // Bounded, so a target frozen after its session started does not keep the gate.
+            await SessionStop.StopAsync(session).ConfigureAwait(false);
 
             await Task.WhenAny(processing, Task.Delay(TimeSpan.FromSeconds(10), CancellationToken.None)).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();

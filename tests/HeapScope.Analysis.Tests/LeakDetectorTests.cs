@@ -43,7 +43,7 @@ public sealed class LeakDetectorTests
     {
         var detectors = InspectionCatalog.All.Where(i => i.Kind == InspectionKind.Leak).Select(i => i.Name).ToList();
 
-        detectors.ShouldBe(["growing-static-collections", "event-handler-leaks", "timer-leaks", "disposed-but-referenced", "httpclient-instances", "undisposed-service-scopes", "pending-async-methods", "finalizer-backlog", "type-growth"]);
+        detectors.ShouldBe(["growing-static-collections", "event-handler-leaks", "timer-leaks", "disposed-but-referenced", "httpclient-instances", "undisposed-service-scopes", "pending-async-methods", "finalizer-backlog", "type-growth", "wpf-binding-leaks", "wpf-collection-binding-leaks", "wpf-value-changed-handlers"]);
         InspectionCatalog.All.Where(i => i.UsesBaseline).Select(i => i.Name).ShouldBe(["growing-static-collections", "type-growth"]);
         InspectionCatalog.All.Where(i => i.UsesReferrers).Select(i => i.Name).ShouldBe(["event-handler-leaks"]);
         InspectionCatalog.All.Where(i => i.Kind == InspectionKind.Leak).ShouldAllBe(i => i.Parameters.Length > 0);
@@ -73,6 +73,34 @@ public sealed class LeakDetectorTests
         Rows(result).ShouldHaveSingleItem()[0].ShouldBe("App.Cache.s_items");
         result.Note!.ShouldContain("No baseline");
         Run("growing-static-collections", Statics(cache: 9_000, bounded: 1_000).Graph, Statics(cache: 9_000, bounded: 1_000).Reader).Count.ShouldBe(0);
+    }
+
+    // Review of 4.6 (High): a collection it counts whose count cannot be read is not checked, and said so, never "not counted".
+    [Fact]
+    public void A_static_collection_whose_count_cannot_be_read_is_not_checked_and_said_so()
+    {
+        var (graph, reader) = Statics(cache: 12_000, bounded: 1_000);
+        reader.Fields.Remove((graph.Addresses[0], "_size"));
+
+        var result = Run("growing-static-collections", graph, reader);
+
+        (result.Count, result.Unread).ShouldBe((0, new InspectionUnread(1, 2, "static collections")));
+        result.Basis.ShouldNotBeNull().ShouldContain("count unreadable");
+        result.Basis.ShouldNotContain("collection type not counted");
+    }
+
+    // The second review of 4.6: a count the baseline could not read is no growth from 0.
+    [Fact]
+    public void A_count_the_baseline_could_not_read_is_not_growth()
+    {
+        var (current, reader) = Statics(cache: 12_000, bounded: 1_000);
+        var (baseline, baselineReader) = Statics(cache: 10, bounded: 1_000);
+        baselineReader.Fields.Remove((baseline.Addresses[0], "_size"));
+
+        var result = Run("growing-static-collections", current, reader, new InspectionBaseline(baseline, s_info, baselineReader));
+
+        (result.Count, result.Unread!.Count).ShouldBe((0, 1));
+        result.Basis.ShouldNotBeNull().ShouldContain("count unreadable in the baseline");
     }
 
     [Fact]
@@ -461,7 +489,7 @@ public sealed class LeakDetectorTests
         result.Rows.MembersOf(0).ShouldNotBeNull().Count.ShouldBe(1_200);
         result.Basis!.ShouldStartWith("4 state machine box types; 2199 reachable application async calls waiting in 2 methods, 1500 ended but still referenced, 1 unreadable; left out: framework method waiting by design 3000");
         result.Basis!.ShouldContain("reported: App.Jobs.WaitAsync 1200 (115200 bytes); largest below the threshold: App.Jobs.PollAsync 999");
-        result.Note!.ShouldContain("could not be read");
+        result.Unread.ShouldNotBeNull().Count.ShouldBe(1, "said by the worker as not checked (peer review 4.5 H2)");
     }
 
     [Fact]
@@ -608,7 +636,7 @@ public sealed class LeakDetectorTests
         // The host walks them once per snapshot and keeps them; a detector never walks them itself.
         var (graph, reader) = Clients(owning: 3, sharing: 0);
         var users = InspectionCatalog.All.Where(i => i.UsesReachable).Select(i => i.Name).ToList();
-        users.ShouldBe(["event-handler-leaks", "timer-leaks", "disposed-but-referenced", "httpclient-instances", "undisposed-service-scopes", "pending-async-methods", "type-growth"], ignoreOrder: true);
+        users.ShouldBe(["event-handler-leaks", "timer-leaks", "disposed-but-referenced", "httpclient-instances", "undisposed-service-scopes", "pending-async-methods", "type-growth", "wpf-binding-leaks", "wpf-collection-binding-leaks", "wpf-value-changed-handlers"], ignoreOrder: true);
         var detector = InspectionCatalog.Find("httpclient-instances")!;
         Should.Throw<InvalidOperationException>(() => detector.Run(new InspectionContext(graph, s_info, reader, null, Ct)));
     }
@@ -694,7 +722,7 @@ public sealed class LeakDetectorTests
         }
 
         new InspectionCounts(3, 1).ToString().ShouldBe("scanned 3, left out 1");
-        InspectionCatalog.All.Count.ShouldBe(17);
+        InspectionCatalog.All.Count.ShouldBe(20);
     }
 
     [Fact]

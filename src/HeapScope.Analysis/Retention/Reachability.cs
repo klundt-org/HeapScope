@@ -28,10 +28,10 @@ using HeapScope.Core.Graph;
 namespace HeapScope.Analysis.Retention;
 
 /// <summary>
-/// Which objects a root reaches (sprint 2.6, for the leak detectors): a walk from the retaining roots and the frozen
+/// Which objects a root reaches (for the leak detectors): a walk from the retaining roots and the frozen
 /// objects over references and dependent handles, a bit per object. Objects no root reaches are garbage the GC has not
 /// collected yet; a leak detector counts reachable objects only. Unlike <see cref="PathRoots.Sources"/>, the finalizer
-/// queue does not count (review M7): the GC already found its objects dead, and they only wait for their finalizers.
+/// queue does not count: the GC already found its objects dead, and they only wait for their finalizers.
 /// </summary>
 public sealed class Reachability
 {
@@ -62,7 +62,7 @@ public sealed class Reachability
     public bool IsReachable(int objectIndex) => (_bits[objectIndex >> 6] & (1UL << (objectIndex & 63))) != 0;
 
     /// <summary>
-    /// What the retention views count as alive (sprint 3.5): a walk from <see cref="PathRoots.Sources"/>, the finalizer
+    /// What the retention views count as alive: a walk from <see cref="PathRoots.Sources"/>, the finalizer
     /// queue included, so an object this leaves out has no retention path and retains nothing (ADR-024).
     /// </summary>
     public static Reachability ComputeFromPathRoots(HeapGraph graph, CancellationToken cancellationToken)
@@ -78,6 +78,29 @@ public sealed class Reachability
     public static Reachability Compute(HeapGraph graph, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(graph);
+        return Walk(graph, LeakRoots(graph), cancellationToken);
+    }
+
+    /// <summary>
+    /// The same walk that never enters the objects marked in <paramref name="avoided"/> (a bit per object): what a root reaches
+    /// without them. An object reachable by <see cref="Compute"/> but not by this is kept alive only through the avoided
+    /// objects, as a leak detector's holder keeps what it leaked. Built for one question and not kept.
+    /// </summary>
+    public static Reachability ComputeAvoiding(HeapGraph graph, ulong[] avoided, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(avoided);
+        return Walk(graph, LeakRoots(graph), cancellationToken, avoided);
+    }
+
+    /// <summary>A bit per object of <paramref name="graph"/>, for <see cref="ComputeAvoiding"/>.</summary>
+    public static ulong[] NewMask(HeapGraph graph) => new ulong[(graph.ObjectCount + 63) >> 6];
+
+    /// <summary>Marks <paramref name="index"/> in a mask from <see cref="NewMask"/>.</summary>
+    public static void Set(ulong[] mask, int index) => Mark(mask, index);
+
+    private static List<int> LeakRoots(HeapGraph graph)
+    {
         var starts = new List<int>();
         foreach (var root in graph.Roots.Roots.Span)
         {
@@ -95,17 +118,17 @@ public sealed class Reachability
             }
         }
 
-        return Walk(graph, starts, cancellationToken);
+        return starts;
     }
 
-    private static Reachability Walk(HeapGraph graph, IEnumerable<int> starts, CancellationToken cancellationToken)
+    private static Reachability Walk(HeapGraph graph, IEnumerable<int> starts, CancellationToken cancellationToken, ulong[]? avoided = null)
     {
         var bits = new ulong[(graph.ObjectCount + 63) >> 6];
         var stack = new ChunkedStack();
         long count = 0;
         foreach (var start in starts)
         {
-            if (Mark(bits, start))
+            if (!IsSet(avoided, start) && Mark(bits, start))
             {
                 count++;
                 stack.Push(start);
@@ -116,7 +139,7 @@ public sealed class Reachability
         {
             foreach (var next in graph.GetReferences(node))
             {
-                if (Mark(bits, next))
+                if (!IsSet(avoided, next) && Mark(bits, next))
                 {
                     count++;
                     stack.Push(next);
@@ -130,6 +153,8 @@ public sealed class Reachability
 
         return new Reachability(bits, count);
     }
+
+    private static bool IsSet(ulong[]? mask, int index) => mask is not null && (mask[index >> 6] & (1UL << (index & 63))) != 0;
 
     private static bool Mark(ulong[] bits, int index)
     {

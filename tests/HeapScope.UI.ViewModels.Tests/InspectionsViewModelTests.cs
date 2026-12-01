@@ -47,6 +47,23 @@ public sealed class InspectionsViewModelTests : IDisposable
 
     private InspectionsViewModel Inspections => _snapshots.Inspections;
 
+    // Peer review 4.5 M7: an inspection that failed (the worker stopped) can be run again, with one snapshot open too.
+    [Fact]
+    public async Task A_failed_inspection_offers_try_again_which_runs_them_all_again()
+    {
+        await _snapshots.OpenPathAsync(Dump("a.dmp"));
+        _worker.Service.InspectionFailure = new HeapScope.Application.Workers.WorkerCrashedException("The analysis worker stopped.");
+        _snapshots.Tab = SnapshotTabs.Inspections;
+        await Inspections.RunTask;
+        (Inspections.CanTryAgain, Inspections.Tiles[0].Status).ShouldBe((true, "The analysis worker stopped."));
+
+        Inspections.TryAgainCommand.Execute(null);
+        await Inspections.RunTask;
+
+        (Inspections.CanTryAgain, Inspections.Tiles[0].Status).ShouldBe((false, (string?)null));
+        _worker.Service.InspectionRuns.Count(r => r == "duplicate-strings").ShouldBe(2);
+    }
+
     [Fact]
     public async Task Inspections_run_only_once_the_tab_is_shown_and_fill_their_tiles()
     {
@@ -127,6 +144,23 @@ public sealed class InspectionsViewModelTests : IDisposable
 
         _worker.Service.InspectionRequests.Last().ShouldBe(new InspectionRequest(growth.SnapshotId, "growing-static-collections"));
         _worker.Service.InspectionRuns.Count(n => n == "timer-leaks").ShouldBe(1, "choosing a baseline runs only the detectors that use one");
+    }
+
+    [Fact]
+    public async Task A_detector_that_does_not_apply_is_not_run_says_why_and_comes_last_in_its_group()
+    {
+        _worker.Service.Inspections.Insert(0, new InspectionInfo("wpf-binding-leaks", "WPF binding leaks", "Bindings.", "Notify.", null, InspectionKinds.Leak, NotApplicable: "This process did not load WPF."));
+        _worker.Service.Inspections.Insert(1, new InspectionInfo("timer-leaks", "Timer leaks", "Timers.", "Dispose them.", null, InspectionKinds.Leak));
+        await _snapshots.OpenPathAsync(Dump("a.dmp"));
+
+        _snapshots.Tab = SnapshotTabs.Inspections;
+        await Inspections.RunTask;
+
+        Inspections.Tiles.Select(t => t.Title).Take(3).ShouldBe(["Timer leaks", "WPF binding leaks", "Duplicate strings"]);
+        var wpf = Inspections.Tiles[1];
+        (wpf.IsAvailable, wpf.IsApplicable, wpf.Status, wpf.Summary, wpf.HasFindings).ShouldBe((false, false, null, "Does not apply. This process did not load WPF.", false));
+        _worker.Service.InspectionRuns.ShouldNotContain("wpf-binding-leaks", "nothing to look for");
+        _worker.Service.InspectionRuns.ShouldContain("timer-leaks");
     }
 
     [Fact]
@@ -287,8 +321,12 @@ public sealed class InspectionsViewModelTests : IDisposable
         var kept = Inspections.Tiles.Where(t => t.Run is not null).Select(t => t.Run!.Rows.Info.Id).ToList();
         kept.ShouldAllBe(id => _worker.Service.LiveSets.Contains(id));
 
+        // Each snapshot keeps its workspace (peer review 4.5 H13): nothing shown, b's results stay; closing b releases them.
+        var b = _snapshots.Selected!;
         _snapshots.Selected = null;
         Inspections.Tiles.ShouldBeEmpty();
+        kept.ShouldAllBe(id => _worker.Service.LiveSets.Contains(id));
+        await _snapshots.CloseCommand.ExecuteAsync(b);
         await WaitUntilAsync(() => kept.All(id => !_worker.Service.LiveSets.Contains(id)));
     }
 
@@ -311,12 +349,15 @@ public sealed class InspectionsViewModelTests : IDisposable
         await Inspections.RunTask;
         Inspections.BaselineChoices.Count.ShouldBe(2);
         Inspections.Baseline!.Snapshot!.Path.ShouldEndWith("a.dmp", Case.Sensitive);
-        _worker.Service.InspectionRequests.Last(r => r.Name == "growing-static-collections").BaselineSnapshotId.ShouldBe(Inspections.Baseline.Snapshot.Descriptor.SnapshotId);
+        // b's workspace ran its growth detector again with a while a was shown (each snapshot keeps its workspace, H13).
+        var mine = current.Handle.Descriptor.SnapshotId;
+        await WaitUntilAsync(() => _worker.Service.InspectionRequests.Any(r => r.Name == "growing-static-collections" && r.SnapshotId == mine && r.BaselineSnapshotId is not null));
+        _worker.Service.InspectionRequests.Last(r => r.Name == "growing-static-collections" && r.SnapshotId == mine).BaselineSnapshotId.ShouldBe(Inspections.Baseline.Snapshot.Descriptor.SnapshotId);
 
         // A baseline the person chose (None) stays while other snapshots close; a chosen snapshot that closes gives way.
         await _snapshots.OpenPathAsync(Dump("c.dmp"));
         _snapshots.Selected = current;
-        Inspections.Baseline!.Snapshot!.Path.ShouldEndWith("a.dmp", Case.Sensitive, "selecting a snapshot chooses its default again");
+        Inspections.Baseline!.Snapshot!.Path.ShouldEndWith("a.dmp", Case.Sensitive, "b's workspace kept its default");
         Inspections.Baseline = Inspections.BaselineChoices[0];
         await Inspections.RunTask;
         await _snapshots.CloseCommand.ExecuteAsync(_snapshots.Snapshots.Single(s => s.Handle.Path.EndsWith("c.dmp", StringComparison.Ordinal)));

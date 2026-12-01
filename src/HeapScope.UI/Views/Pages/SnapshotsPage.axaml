@@ -42,7 +42,7 @@
               ToolTip.Tip="Closes the snapshot and deletes its dump and index caches, after asking. It works only for a dump in a HeapScope session; any other dump you delete yourself." />
       <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" Text="{Binding Status}" TextWrapping="Wrap" MaxWidth="600" />
     </StackPanel>
-    <!-- The open snapshots, the selected one's analysis path (sprint 2.7) and the bookmarks of every open snapshot. -->
+    <!-- The open snapshots, the selected one's analysis path and the bookmarks of every open snapshot. -->
     <Grid DockPanel.Dock="Left" Width="224" Margin="0,0,16,0" RowDefinitions="Auto,0,Auto,3*,Auto,*">
       <ListBox Grid.Row="0" x:Name="SnapshotList" MaxHeight="220" ItemsSource="{Binding Snapshots}" SelectedItem="{Binding Selected, Mode=TwoWay}"
                AutomationProperties.Name="Open snapshots">
@@ -112,20 +112,44 @@
         </ListBox>
       </DockPanel>
     </Grid>
+    <!-- The selected snapshot's analysis tabs (ADR-045): each its own types grid, path and retainers; the inspections are shared. -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6" IsVisible="{Binding ShowsTabStrip}">
+      <Button x:Name="NewTabButton" DockPanel.Dock="Right" Content="New tab" Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding NewTabCommand}"
+              ToolTip.Tip="Opens another analysis of this snapshot at its types grid, with its own path, filter and Retainers tab, beside the ones you have. The inspections are the same in every tab. Up to 8 tabs." />
+      <ListBox x:Name="AnalysisTabs" ItemsSource="{Binding Tabs}" SelectedItem="{Binding CurrentTab, Mode=TwoWay}"
+               ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="4" />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:SnapshotWorkspaceViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding Title}" VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+              <Button Content="x" Padding="4,0" VerticalAlignment="Center"
+                      Command="{Binding $parent[ListBox].((vm:SnapshotsViewModel)DataContext).CloseTabCommand}" CommandParameter="{Binding}"
+                      IsVisible="{Binding $parent[ListBox].((vm:SnapshotsViewModel)DataContext).CurrentAnalysis.CanCloseTab}"
+                      ToolTip.Tip="Closes this tab, with its path and results. The last tab of a snapshot stays; closing the snapshot closes it." />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
     <TabControl SelectedIndex="{Binding SelectedTab, Mode=TwoWay}">
       <TabItem Header="Snapshot">
         <pages:SnapshotTab />
       </TabItem>
-      <!-- Comparison of two open snapshots (sprint 1.4, ADR-018): per-type deltas, no object identity. -->
+      <!-- Comparison of two open snapshots (ADR-018): per-type deltas, no object identity. -->
       <TabItem Header="Compare">
         <pages:CompareTab />
       </TabItem>
-      <!-- Inspections of the selected snapshot (sprint 1.6, ADR-020): tiles with finding, cause and fix, fragmentation
+      <!-- Inspections of the selected snapshot (ADR-020): tiles with finding, cause and fix, fragmentation
            bars, and the selected inspection's rows; double-click opens a row's objects on the Snapshot tab. -->
       <TabItem Header="Inspections">
         <pages:InspectionsTab />
       </TabItem>
-      <!-- The dominator tree of the selected snapshot (sprint 2.4, ADR-027): the biggest retainers, the icicle and what a
+      <!-- The dominator tree of the selected snapshot (ADR-027): the biggest retainers, the icicle and what a
            type's objects retain together. -->
       <TabItem Header="Retainers">
         <pages:RetainersTab />

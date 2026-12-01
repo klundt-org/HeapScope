@@ -24,6 +24,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using HeapScope.Application.Events;
 using HeapScope.Application.Workers;
 using HeapScope.Core;
 using Microsoft.Extensions.Logging;
@@ -32,14 +33,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace HeapScope.Application.Tutorial;
 
 /// <summary>
-/// The tutorial's sample (sprint 3.13, ADR-042): reads the shipped sample's scenario catalog, starts a sample with the chosen
+/// The tutorial's sample (ADR-042): reads the shipped sample's scenario catalog, starts a sample with the chosen
 /// scenarios as the user, marks its process as a sample and stops it. Refused while this process runs elevated (the sample would
 /// be elevated too) and above <see cref="MaxRunning"/> at once in this process; every sample exits with the process that
 /// started it (it watches this process's pid), and the ones still running are stopped when this service is disposed.
 /// Each running sample has a record in the data folder (<c>samples/&lt;pid&gt;.json</c>, with its start time), so
-/// <see cref="StopRecorded"/> can stop one that another HeapScope process started, on any system (review H4).
-/// A sample that cannot be started or read is refused with a next step, never an unexpected failure (review H2), and every
-/// start, refusal, stop and exit is logged with what support needs to back it up (review H5).
+/// <see cref="StopRecorded"/> can stop one that another HeapScope process started, on any system.
+/// A sample that cannot be started or read is refused with a next step, never an unexpected failure, and every
+/// start, refusal, stop and exit is logged with what support needs to back it up.
 /// </summary>
 public sealed class SampleService : IDisposable
 {
@@ -86,7 +87,7 @@ public sealed class SampleService : IDisposable
 
     /// <summary>
     /// What to do when the sample is missing or broken: update the command line's dotnet tool, or reinstall the release
-    /// (review M8: one sentence was wrong for the tool).
+    /// (one sentence was wrong for the tool).
     /// </summary>
     public static string RepairStep => WorkerHostOptions.RunningDotnetHost() is not null
         ? "Update HeapScope's command line: dotnet tool update -g HeapScope.Cli"
@@ -144,7 +145,7 @@ public sealed class SampleService : IDisposable
             using var process = StartProcess(launch, [.. launch.Prefix, "--list"]);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(_readyTimeout);
-            await using var killOnTimeout = timeout.Token.Register(process.Kill).ConfigureAwait(false);
+            await using var killOnTimeout = timeout.Token.Register(() => KillQuietly(process)).ConfigureAwait(false);
             string? json = null;
             try
             {
@@ -232,7 +233,7 @@ public sealed class SampleService : IDisposable
             }
         }
 
-        // Review M10: a slot is taken before the start and given back when it fails, so two starts at once cannot pass the limit.
+        // A slot is taken before the start and given back when it fails, so two starts at once cannot pass the limit.
         lock (_gate)
         {
             if (_running.Count + _pending >= MaxRunning)
@@ -290,7 +291,7 @@ public sealed class SampleService : IDisposable
         }
 
         _logger.LogInformation("Sample {Pid} stopped ({Reason}): {Scenarios}, after {Seconds:N0} s", processId, reason, string.Join(", ", entry.Sample.Scenarios), (DateTimeOffset.UtcNow - entry.Sample.StartedUtc).TotalSeconds);
-        Changed?.Invoke(this, EventArgs.Empty);
+        SafeEvents.Raise(Changed, this, _logger, nameof(Changed));
         return true;
     }
 
@@ -380,8 +381,8 @@ public sealed class SampleService : IDisposable
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(_readyTimeout);
 
-            // Review M11: the timeout kills the sample, which ends the read whether or not the pipe honors cancellation.
-            await using var killOnTimeout = timeout.Token.Register(process.Kill).ConfigureAwait(false);
+            // The timeout kills the sample, which ends the read whether or not the pipe honors cancellation.
+            await using var killOnTimeout = timeout.Token.Register(() => KillQuietly(process)).ConfigureAwait(false);
             while (await process.ReadLineAsync(timeout.Token).ConfigureAwait(false) is { } line)
             {
                 if (line.StartsWith("READY pid=", StringComparison.Ordinal))
@@ -405,20 +406,20 @@ public sealed class SampleService : IDisposable
         }
         catch (IOException ex)
         {
-            process.Kill();
+            KillQuietly(process);
             process.Dispose();
             throw Refused($"The sample's output could not be read ({ex.Message}). Try again; if it fails again, HeapScope's log has the details.", LogLevel.Warning);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            process.Kill();
+            KillQuietly(process);
             process.Dispose();
             _logger.LogWarning("Sample for {Scenarios} was not ready within {Seconds:N0} s and was stopped", string.Join(", ", names), _readyTimeout.TotalSeconds);
             throw new SampleRefusedException($"The sample did not get ready within {_readyTimeout.TotalSeconds:N0} seconds and was stopped. The computer may be busy; try again.");
         }
         catch
         {
-            process.Kill();
+            KillQuietly(process);
             process.Dispose();
             throw;
         }
@@ -449,11 +450,24 @@ public sealed class SampleService : IDisposable
             toReady.TotalSeconds,
             launch.FileName,
             string.Join(' ', arguments));
-        Changed?.Invoke(this, EventArgs.Empty);
+        SafeEvents.Raise(Changed, this, _logger, nameof(Changed));
         return sample;
     }
 
-    // Review H3 and L17: an exit is reported when it happens, the process released, and the reason told apart.
+    // A kill a timer fires: a process exiting meanwhile must not end HeapScope, so its failure is logged, not thrown.
+    private void KillQuietly(ISampleProcess process)
+    {
+        try
+        {
+            process.Kill();
+        }
+        catch (Win32Exception ex)
+        {
+            _logger.LogWarning("The sample could not be stopped at its timeout: {Error}", ex.Message);
+        }
+    }
+
+    // An exit is reported when it happens, the process released, and the reason told apart.
     private void OnExited(Entry entry)
     {
         if (!entry.TryReport())
@@ -473,14 +487,14 @@ public sealed class SampleService : IDisposable
         DeleteRecord(entry.Sample.ProcessId);
         if (wasRunning)
         {
-            Changed?.Invoke(this, EventArgs.Empty);
+            SafeEvents.Raise(Changed, this, _logger, nameof(Changed));
         }
 
         _ = ReportExitAsync(entry, reason);
     }
 
     // The exit event can come before the last lines of its standard error are read (a crash's message is those lines), so
-    // the report waits for them, briefly (review H5).
+    // the report waits for them, briefly.
     private async Task ReportExitAsync(Entry entry, SampleExitReason reason)
     {
         try
@@ -509,7 +523,7 @@ public sealed class SampleService : IDisposable
         entry.Exit.TrySetResult(exit);
     }
 
-    // Review H2: a sample that cannot be started (blocked, missing, not executable) is a refusal with a next step.
+    // A sample that cannot be started (blocked, missing, not executable) is a refusal with a next step.
     private ISampleProcess StartProcess(SampleLaunch launch, IReadOnlyList<string> arguments)
     {
         try
@@ -523,8 +537,8 @@ public sealed class SampleService : IDisposable
         }
     }
 
-    // Review M11: its standard error is read to the end before it is reported.
-    private static async Task<(int? Code, string Error)> ExitOfAsync(ISampleProcess process)
+    // Its standard error is read to the end before it is reported.
+    private async Task<(int? Code, string Error)> ExitOfAsync(ISampleProcess process)
     {
         try
         {
@@ -532,7 +546,7 @@ public sealed class SampleService : IDisposable
         }
         catch (TimeoutException)
         {
-            process.Kill();
+            KillQuietly(process);
         }
 
         return (process.ExitCode, process.Error);

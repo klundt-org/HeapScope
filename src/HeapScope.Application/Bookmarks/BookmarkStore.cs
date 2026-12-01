@@ -27,7 +27,7 @@ using System.Text.Json.Serialization;
 
 namespace HeapScope.Application.Bookmarks;
 
-/// <summary>The colors a bookmark can have (sprint 2.7); the UI maps each to a theme brush.</summary>
+/// <summary>The colors a bookmark can have; the UI maps each to a theme brush.</summary>
 public enum BookmarkColor
 {
     Red = 0,
@@ -66,7 +66,7 @@ public sealed record SnapshotKey(string Path, long Length, DateTime WriteTimeUtc
 /// <summary>One marked object: where, which, and how it is shown. No field values or string text (ADR-026).</summary>
 public sealed record Bookmark(SnapshotKey Snapshot, ulong Address, string TypeName, BookmarkColor Color, DateTimeOffset CreatedUtc);
 
-/// <summary>What reading the bookmarks file found (2.7 review: problems are told, not silent).</summary>
+/// <summary>What reading the bookmarks file found (problems are told, not silent).</summary>
 public enum BookmarkFileProblem
 {
     None = 0,
@@ -82,10 +82,9 @@ public enum BookmarkFileProblem
 }
 
 /// <summary>
-/// Object bookmarks kept across runs (sprint 2.7) in <c>bookmarks.json</c> in the app's data folder (beside the session
+/// Object bookmarks kept across runs in <c>bookmarks.json</c> in the app's data folder (beside the session
 /// library; tests pass their own folder). Every read reads the file; every change re-reads it, changes it and writes it
-/// whole through a temporary file under a lock file, so two HeapScope windows never overwrite each other's marks (review
-/// H3). Thread-safe; callers keep file access off the dispatcher.
+/// whole through a temporary file under a lock file, so two HeapScope windows never overwrite each other's marks. Thread-safe; callers keep file access off the dispatcher.
 /// </summary>
 public sealed class BookmarkStore
 {
@@ -93,9 +92,6 @@ public sealed class BookmarkStore
 
     /// <summary>The format written; a newer format is read as empty and never overwritten.</summary>
     public const int FormatVersion = 1;
-
-    /// <summary>How long a change waits for another window's change to finish.</summary>
-    public static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(5);
 
     private static readonly JsonSerializerOptions s_json = new()
     {
@@ -168,7 +164,7 @@ public sealed class BookmarkStore
         lock (_gate)
         {
             HeapScope.Core.PrivateFiles.CreateDirectory(Folder);
-            using var fileLock = AcquireLock();
+            using var fileLock = HeapScope.Core.PrivateJsonFile.Lock(Path);
             var all = Read();
             if (Problem is BookmarkFileProblem.NewerFormat or BookmarkFileProblem.Unreadable)
             {
@@ -187,95 +183,43 @@ public sealed class BookmarkStore
         }
     }
 
-    private FileStream AcquireLock()
-    {
-        var deadline = DateTime.UtcNow + LockTimeout;
-        while (true)
-        {
-            try
-            {
-                // The lock file stays: deleting it on close would let two processes lock two files of one name on
-                // Linux and macOS, where the lock is on the open file (review).
-                return HeapScope.Core.PrivateFiles.Open(Path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1);
-            }
-            catch (IOException) when (DateTime.UtcNow < deadline)
-            {
-                Thread.Sleep(50);
-            }
-            catch (IOException ex)
-            {
-                throw new IOException("Another HeapScope window is saving bookmarks; try again in a moment.", ex);
-            }
-        }
-    }
-
+    // Through the one helper: a file held for a moment is read again, one that cannot be read is never taken as empty.
     private List<Bookmark> Read()
     {
         Problem = BookmarkFileProblem.None;
-        var bookmarks = new List<Bookmark>();
-        try
+        var (document, outcome, _) = HeapScope.Core.PrivateJsonFile.Read<Document>(Path, s_json);
+        switch (outcome)
         {
-            if (!File.Exists(Path))
-            {
-                return bookmarks;
-            }
+            case HeapScope.Core.JsonFileRead.Damaged:
+                // A damaged file is set aside, each with its own time, rather than lost; the next save writes a new one.
+                Problem = BookmarkFileProblem.Damaged;
+                try
+                {
+                    File.Move(Path, string.Create(CultureInfo.InvariantCulture, $"{Path}.damaged-{DateTime.UtcNow:yyyyMMddHHmmss}"), overwrite: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Problem = BookmarkFileProblem.Unreadable;
+                }
 
-            var document = JsonSerializer.Deserialize<Document>(File.ReadAllText(Path), s_json);
-            if (document is { FormatVersion: > FormatVersion })
-            {
-                Problem = BookmarkFileProblem.NewerFormat;
-            }
-            else if (document?.Bookmarks is { } stored)
-            {
-                bookmarks.AddRange(stored.Where(b => b?.Snapshot?.Path is not null && b.TypeName is not null));
-            }
-        }
-        catch (JsonException)
-        {
-            // A damaged file is set aside, each with its own time, rather than lost; the next save writes a new one.
-            Problem = BookmarkFileProblem.Damaged;
-            try
-            {
-                File.Move(Path, string.Create(CultureInfo.InvariantCulture, $"{Path}.damaged-{DateTime.UtcNow:yyyyMMddHHmmss}"), overwrite: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
+                return [];
+            case HeapScope.Core.JsonFileRead.Unreadable:
                 Problem = BookmarkFileProblem.Unreadable;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Problem = BookmarkFileProblem.Unreadable;
+                return [];
         }
 
-        return bookmarks;
+        if (document is { FormatVersion: > FormatVersion })
+        {
+            Problem = BookmarkFileProblem.NewerFormat;
+            return [];
+        }
+
+        return [.. (document?.Bookmarks ?? []).Where(b => b?.Snapshot?.Path is not null && b.TypeName is not null)];
     }
 
-    private void Save(List<Bookmark> all)
-    {
-        // Owner-only off Windows, like HeapScope's other files (it names dump paths); flushed before the move, so a crash
-        // leaves the old file or the new one, never a short one.
-        var temporary = string.Create(CultureInfo.InvariantCulture, $"{Path}.{Environment.ProcessId}.tmp");
-        using (var stream = HeapScope.Core.PrivateFiles.Open(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            JsonSerializer.Serialize(stream, new Document(FormatVersion, all), s_json);
-            stream.Flush(flushToDisk: true);
-        }
-
-        // A reader in another window can hold the file for a moment (Windows refuses the replace then): try again briefly.
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                File.Move(temporary, Path, overwrite: true);
-                return;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 20)
-            {
-                Thread.Sleep(25);
-            }
-        }
-    }
+    // Owner-only off Windows, like HeapScope's other files (it names dump paths); the old file or the new one, never a short one, and no
+    // temporary file left behind.
+    private void Save(List<Bookmark> all) => HeapScope.Core.PrivateJsonFile.Write(Path, new Document(FormatVersion, all), s_json);
 
     private sealed record Document(int FormatVersion, List<Bookmark> Bookmarks);
 }

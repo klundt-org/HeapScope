@@ -22,6 +22,7 @@
 // Commercial licenses are available. See COMMERCIAL.md.
 
 using System.Diagnostics;
+using System.Globalization;
 using HeapScope.Analysis.Inspections;
 using HeapScope.Contracts;
 using HeapScope.Core;
@@ -37,7 +38,7 @@ namespace HeapScope.Worker.Rpc;
 internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess access, DerivedQueries derived, ILogger<InspectionRunner> logger)
 {
     /// <summary>
-    /// Runs an inspection and logs its answer; the caller owns the returned lease (a set's row resolution, sprint 3.1,
+    /// Runs an inspection and logs its answer; the caller owns the returned lease (a set's row resolution,
     /// disposes it at once; the RPC keeps it with the rows).
     /// </summary>
     public async Task<(InspectionResult Result, string Name, Guid? BaselineId, SnapshotLease Lease, double Seconds)> RunAsync(
@@ -53,6 +54,15 @@ internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess a
         SnapshotLease? baselineLease = null;
         try
         {
+            // Nothing to look for: answered with why, no rows and no baseline, and logged as the list logs it.
+            if (inspection.NotApplicable(snapshot.Graph) is { } notApplicable)
+            {
+                logger.LogInformation(
+                    "Inspection {Inspection} v{Version} on snapshot {Id} does not apply: {Reason}",
+                    inspection.Name, inspection.Version, request.SnapshotId, notApplicable);
+                return (InspectionResult.DoesNotApply(notApplicable), inspection.Name, null, lease, stopwatch.Elapsed.TotalSeconds);
+            }
+
             if (InspectionAvailability.Explain(inspection, snapshot) is { } why)
             {
                 throw new CapabilityNotSupportedException(why);
@@ -61,7 +71,7 @@ internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess a
             snapshot.TryGetService<IObjectReader>(out var reader);
             var throttled = new ThrottledProgress<JobProgress>(progress);
 
-            // A baseline only for the inspections that use one (sprint 2.6), held for the run only.
+            // A baseline only for the inspections that use one, held for the run only.
             InspectionBaseline? baseline = null;
             string? baselineName = null;
             var baselineId = inspection.UsesBaseline ? request.BaselineSnapshotId : null;
@@ -75,17 +85,17 @@ internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess a
                 var (earlier, held) = access.Lease(id);
                 baselineLease = held;
 
-                // A baseline the detector cannot read (a gcdump) is refused, never silently ignored (review H8).
+                // A baseline the detector cannot read (a gcdump) is refused, never silently ignored.
                 if (InspectionAvailability.Explain(inspection, earlier) is { } unusable)
                 {
                     throw new RequestRefusedException($"The baseline {System.IO.Path.GetFileName(earlier.Info.SourcePath)} cannot be used: {unusable} Choose a full dump of the same process, captured earlier.");
                 }
 
-                // What a dump lacks depends on its heap count at that moment, so two that lack some differ too (peer review 4.5).
-                if (inspection.UsesReachable && !(HandlesChecked(earlier) && HandlesChecked(snapshot)))
+                // What a dump lacks depends on its heap count at that moment, so two that lack some differ too.
+                if (inspection.UsesReachable && (Unchecked(snapshot) ?? Unchecked(earlier)) is { } roots)
                 {
-                    var (side, step) = HandlesChecked(snapshot) ? ($"the baseline {System.IO.Path.GetFileName(earlier.Info.SourcePath)}", "Choose another baseline, or none.") : ("this snapshot", "Choose no baseline.");
-                    throw new RequestRefusedException($"Growth cannot be measured: not all GC handles could be checked for {side} (see its notes), so objects held only by a handle could be counted on one side only. {step}");
+                    var (side, step) = Unchecked(snapshot) is null ? ($"the baseline {System.IO.Path.GetFileName(earlier.Info.SourcePath)}", "Choose another baseline, or none.") : ("this snapshot", "Choose no baseline.");
+                    throw new RequestRefusedException($"Growth cannot be measured: {roots.Reason.Replace("this snapshot", side, StringComparison.Ordinal).Replace("this dump", side, StringComparison.Ordinal)} (see its notes), so objects held only by {roots.HeldBy} could be counted on one side only. {step}");
                 }
 
                 earlier.TryGetService<IObjectReader>(out var baselineReader);
@@ -94,7 +104,7 @@ internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess a
                 baselineName = $"{id} ({System.IO.Path.GetFileName(earlier.Info.SourcePath)}, captured {earlier.Info.CapturedAtUtc?.ToString("u", System.Globalization.CultureInfo.InvariantCulture) ?? "at an unknown time"})";
             }
 
-            // The incoming references for the inspections that follow references back (sprint 2.6).
+            // The incoming references for the inspections that follow references back.
             HeapScope.Core.Graph.ReverseReferences? referrers = null;
             if (inspection.UsesReferrers)
             {
@@ -116,6 +126,24 @@ internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess a
             InspectionResult result;
             try
             {
+                // Inside a reservation of what it may hold: refused with a next step rather than run
+                // into the worker's memory limit.
+                var working = inspection.WorkingBytes(snapshot.Graph);
+                IDisposable? reservation;
+                try
+                {
+                    reservation = snapshots.Reserve(request.SnapshotId, working, $"Running {inspection.Title}") ?? throw SnapshotAccess.NotLoaded(request.SnapshotId);
+                }
+                catch (InsufficientMemoryException)
+                {
+                    var memory = HeapScope.Core.SystemMemory.Current();
+                    logger.LogWarning(
+                        "Inspection {Inspection} v{Version} on snapshot {Id} refused for memory: it may hold {Working:N0} bytes ({Objects:N0} objects); the machine has {Available:N0} of {Total:N0} bytes available ({Source}), the worker holds {Held:N0}",
+                        inspection.Name, inspection.Version, request.SnapshotId, working, snapshot.Graph.ObjectCount, memory.AvailableBytes, memory.TotalBytes, memory.Source, HeapScope.Core.ProcessMemory.PrivateBytes());
+                    throw;
+                }
+
+                using var held = reservation;
                 result = await Task.Run(() => inspection.Run(context), cancellationToken).ConfigureAwait(false);
             }
             finally
@@ -125,13 +153,31 @@ internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess a
             }
 
             throttled.Flush();
-            if (inspection.UsesReachable && !HandlesChecked(snapshot))
+
+            // What could not be read was not checked: a clean answer means checked.
+            if (result.Unread is { Count: > 0 } unread)
             {
-                const string Unchecked = "Not all GC handles could be checked for this snapshot (see its notes), so objects held only by a handle may not all be counted.";
-                result = result with { Note = result.Note is null ? Unchecked : result.Note + " " + Unchecked };
+                // With the rule and its basis, which names what was probed: a refusal below is backed up by this line.
+                logger.LogInformation(
+                    "Inspection {Inspection} v{Version} ({Parameters}) on snapshot {Id} could not read {Count} of {Of} {What}; basis: {Basis}",
+                    inspection.Name,
+                    inspection.Version,
+                    inspection.Parameters.Length == 0 ? "no thresholds" : inspection.Parameters,
+                    request.SnapshotId,
+                    unread.Count,
+                    unread.Of,
+                    unread.What,
+                    (result.Counts is { } counted ? counted + "; " : string.Empty) + (result.Basis ?? "not recorded"));
+                result = Checked(inspection.Title, snapshot.Info.RuntimeVersion, result);
             }
 
-            // The rule and what the answer rests on (sprint 2.3.7 review H3, M5); the guard logs the totals too.
+            if (inspection.UsesReachable && Unchecked(snapshot) is { } missing)
+            {
+                var note = $"{missing.Sentence} (see its notes), so objects held only by {missing.HeldBy} may not all be counted.";
+                result = result with { Note = result.Note is null ? note : result.Note + " " + note };
+            }
+
+            // The rule and what the answer rests on; the guard logs the totals too.
             logger.LogInformation(
                 "Inspection {Inspection} v{Version} ({Parameters}) on snapshot {Id} with baseline {Baseline}: {Count} findings, {Bytes} bytes, {Wasted} wasted, {Rows} rows in {Seconds:F2} s; basis: {Basis}; note: {Note}",
                 inspection.Name,
@@ -146,7 +192,7 @@ internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess a
                 stopwatch.Elapsed.TotalSeconds,
                 (result.Counts is { } counts ? counts + "; " : string.Empty) + (result.Basis ?? "not recorded"),
                 result.Note ?? "none");
-            // Kept so a detector's row opens as a set (sprint 3.1) without running the inspection again.
+            // Kept so a detector's row opens as a set without running the inspection again.
             if (result.Rows.HasMembers)
             {
                 snapshots.Sets.AddTable(request.SnapshotId, inspection.Name, baselineId, result.Rows);
@@ -162,5 +208,23 @@ internal sealed class InspectionRunner(SnapshotStore snapshots, SnapshotAccess a
         }
     }
 
-    private static bool HandlesChecked(ISnapshot snapshot) => Snapshots.SnapshotKinds.Describe(snapshot.Info.Kind).HandlesChecked(snapshot.Info);
+    /// <summary>The answer with what it could not read in its note; refused when it could read none of it.</summary>
+    /// <exception cref="RequestRefusedException">Nothing of what the inspection needs could be read.</exception>
+    internal static InspectionResult Checked(string title, string? runtimeVersion, InspectionResult result)
+    {
+        if (result.Unread is not { Count: > 0 } unread)
+        {
+            return result;
+        }
+
+        if (unread.Count >= unread.Of)
+        {
+            throw new RequestRefusedException(string.Create(CultureInfo.InvariantCulture, $"{title} checked nothing: none of the {unread.Of:N0} {unread.What} in this snapshot could be read. The .NET {runtimeVersion ?? "version"} of this dump may lay them out differently from the versions HeapScope knows; HeapScope's log has what was probed, for an issue on HeapScope's site."));
+        }
+
+        var notChecked = string.Create(CultureInfo.InvariantCulture, $"{unread.Count:N0} of {unread.Of:N0} {unread.What} could not be read, so they were not checked.");
+        return result with { Note = result.Note is null ? notChecked : result.Note + " " + notChecked };
+    }
+
+    private static Snapshots.UncheckedRoots? Unchecked(ISnapshot snapshot) => Snapshots.SnapshotKinds.Describe(snapshot.Info.Kind).Unchecked(snapshot.Info);
 }

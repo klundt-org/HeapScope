@@ -32,7 +32,7 @@ using HeapScope.Storage;
 namespace HeapScope.Worker.Snapshots;
 
 /// <summary>
-/// What the worker does differently per snapshot kind (sprint 1.9): the loader and its version, how an opened graph
+/// What the worker does differently per snapshot kind: the loader and its version, how an opened graph
 /// becomes an <see cref="ISnapshot"/> (with or without a reader of the original file), the kind's data quality notes,
 /// why a loader fact is missing, and how its type names are matched against another kind's. The worker asks these
 /// handlers instead of checking the kind itself. Contracts' <c>CapabilityDescriptions</c> also words explanations per
@@ -47,7 +47,7 @@ internal abstract class SnapshotKindHandler
 
     /// <summary>
     /// The oldest loader version whose index cache opens in place of a rebuild that cannot reach the native code it needs
-    /// (sprint 3.12, the 3.10 review M14 and M30); a cache older than this is rebuilt or the open fails. A kind that loads no
+    /// a cache older than this is rebuilt or the open fails. A kind that loads no
     /// native code never falls back, so by default only the current version qualifies.
     /// </summary>
     public virtual int OldestFallbackLoaderVersion => LoaderVersion;
@@ -56,7 +56,7 @@ internal abstract class SnapshotKindHandler
 
     /// <summary>
     /// The snapshot over an opened graph. <paramref name="ensureUnchanged"/> checks the file before a reader uses it. With
-    /// <paramref name="refused"/>, the snapshot reads no values from the file and says why (sprint 3.12).
+    /// <paramref name="refused"/>, the snapshot reads no values from the file and says why.
     /// </summary>
     public abstract ISnapshot Open(SnapshotInfo info, SnapshotCapabilities capabilities, HeapGraph graph, string path, Action ensureUnchanged, ValueReadsRefused? refused = null);
 
@@ -81,7 +81,13 @@ internal abstract class SnapshotKindHandler
     /// </summary>
     public virtual bool HandlesChecked(SnapshotInfo info) => true;
 
-    /// <summary>What "no root reaches it" means for an object of a snapshot of this kind (review M3).</summary>
+    /// <summary>
+    /// Why the roots of a snapshot of this kind are not all known (its GC handles, its static fields), or null when they are: an
+    /// object held only by one it lacks can look unreachable.
+    /// </summary>
+    public virtual UncheckedRoots? Unchecked(SnapshotInfo info) => null;
+
+    /// <summary>What "no root reaches it" means for an object of a snapshot of this kind.</summary>
     public abstract string UnreachableNote(SnapshotInfo info);
 
     /// <summary>
@@ -92,12 +98,12 @@ internal abstract class SnapshotKindHandler
 
     /// <summary>
     /// How this kind's type names are mapped before they are matched with a snapshot of <paramref name="other"/>, or null
-    /// when they are matched as they are (a diff across kinds, sprint 1.8).
+    /// when they are matched as they are (a diff across kinds).
     /// </summary>
     public abstract Func<string, string>? NamesWhenComparedWith(SnapshotKind other);
 
     /// <summary>
-    /// Why a snapshot opened from its index cache could not read field values later (sprint 3.6 review H1, sprint 3.12): the
+    /// Why a snapshot opened from its index cache could not read field values later: the
     /// full dump's DAC lies untrusted next to the dump (<see cref="UntrustedDacException"/>) or is missing
     /// (<see cref="RuntimeComponentMissingException"/>). Null when the reads can go ahead, and for kinds that load no native code.
     /// </summary>
@@ -105,28 +111,29 @@ internal abstract class SnapshotKindHandler
 
     /// <summary>
     /// The process name the current loader reads from <paramref name="path"/> and its rule, or null for a kind whose name never
-    /// changed between loader versions (sprint 3.12: an older full dump cache opened in place of a rebuild).
+    /// changed between loader versions (an older full dump cache opened in place of a rebuild).
     /// </summary>
     /// <exception cref="SnapshotFormatException">The file cannot be read for it.</exception>
     public virtual (string? Name, string Source)? ReadProcessName(string path) => null;
 }
 
 /// <summary>The handlers of every kind, chosen by kind or by a file's first bytes.</summary>
-/// <param name="dacChosen">Told which DAC each full dump's runtime was created with (sprint 2.3.7).</param>
+/// <param name="dacChosen">Told which DAC each full dump's runtime was created with.</param>
+/// <param name="edgesKeptInMemory">Told a dump's path and why when its load keeps the references in memory.</param>
+/// <param name="symbolsChanged">Told the DAC lookup the first time a load uses it and whenever it changes.</param>
 internal sealed class SnapshotKinds
 {
     // For what does not depend on the worker's options (texts, name forms, versions): explanations and diffs.
     private static readonly SnapshotKinds s_descriptions = new(new WorkerOptions(string.Empty, null));
 
-    // DACs the user trusts to load from next to a dump, by SHA-256, as open requests named them (sprint 3.6, peer review
-    // P2). Kept for the worker's lifetime: the field reader opens the dump again later with the same trust.
+    // DACs the user trusts to load from next to a dump, by SHA-256, as open requests named them. Kept for the worker's lifetime: the field reader opens the dump again later with the same trust.
     private readonly ConcurrentDictionary<string, byte> _trustedDacs = new(StringComparer.Ordinal);
 
     private readonly SnapshotKindHandler[] _handlers;
 
-    public SnapshotKinds(WorkerOptions options, Action<DacChoice>? dacChosen = null)
+    public SnapshotKinds(WorkerOptions options, Action<DacChoice>? dacChosen = null, Action<string, string>? edgesKeptInMemory = null, Action<WorkerSymbols>? symbolsChanged = null)
     {
-        _handlers = [new FullDumpKind(options, dacChosen, _trustedDacs), new GcDumpKind()];
+        _handlers = [new FullDumpKind(options, dacChosen, edgesKeptInMemory, symbolsChanged, _trustedDacs), new GcDumpKind()];
     }
 
     /// <summary>Adds the DACs an open request trusts.</summary>
@@ -147,13 +154,15 @@ internal sealed class SnapshotKinds
     public SnapshotKindHandler For(SnapshotKind kind) =>
         _handlers.FirstOrDefault(h => h.Kind == kind) ?? throw new ArgumentOutOfRangeException(nameof(kind), $"No handler for snapshot kind {kind}.");
 
-    /// <summary>The handler for the file at <paramref name="path"/>, by its content, never its extension (sprint 1.8).</summary>
+    /// <summary>The handler for the file at <paramref name="path"/>, by its content, never its extension.</summary>
     /// <exception cref="SnapshotFormatException">The file is neither kind.</exception>
     public SnapshotKindHandler ForFile(string path) =>
         SnapshotFileSignature.Detect(path) is { } kind ? For(kind) : throw new SnapshotFormatException(SnapshotFileSignature.DescribeUnknown(path));
 
-    private sealed class FullDumpKind(WorkerOptions options, Action<DacChoice>? dacChosen, ConcurrentDictionary<string, byte> trustedDacs) : SnapshotKindHandler
+    private sealed class FullDumpKind(WorkerOptions options, Action<DacChoice>? dacChosen, Action<string, string>? edgesKeptInMemory, Action<WorkerSymbols>? symbolsChanged, ConcurrentDictionary<string, byte> trustedDacs) : SnapshotKindHandler
     {
+        private readonly Lock _symbolsGate = new();
+        private WorkerSymbols? _symbols;
         public override SnapshotKind Kind => SnapshotKind.FullDump;
 
         public override int LoaderVersion => ClrMdDumpLoader.CurrentVersion;
@@ -168,7 +177,7 @@ internal sealed class SnapshotKinds
 
         public override (string? Name, string Source)? ReadProcessName(string path) => ClrMdDumpLoader.ReadProcessName(path, LoaderOptions());
 
-        // Field values and strings are read from the dump on demand (sprint 1.5); the reader opens the dump only when
+        // Field values and strings are read from the dump on demand; the reader opens the dump only when
         // something is inspected, after checking it is still the file the graph was built from.
         public override ISnapshot Open(SnapshotInfo info, SnapshotCapabilities capabilities, HeapGraph graph, string path, Action ensureUnchanged, ValueReadsRefused? refused = null) =>
             refused is null
@@ -188,9 +197,21 @@ internal sealed class SnapshotKinds
                 notes.Add("HeapScope could not check all GC handles of this Server GC process. Objects held only by a handle, and what they hold, can look unreachable, and leak detectors can miss them. To see what is alive, capture a gcdump while the process runs. To check again, run heapscope-cli open with --rebuild on this dump.");
             }
 
+            // A cache from before loader version 7 recorded no check: its older cache note says it (SnapshotOpener.OlderCacheNote).
+            if (metadata.LoaderVersion >= StaticsCheckedSince && !metadata.Info.Facts.HasFlag(SnapshotFacts.StaticsChecked))
+            {
+                notes.Add("HeapScope could not read the runtime's own static fields in this dump, so it could not read the others either. A heap dump of .NET 8 taken on Windows (dotnet-dump collect --type Heap) leaves them out. Objects held only by a static field, and what they hold, can look unreachable, and leak detectors can miss them. If this is such a dump, capture a full dump instead (heapscope-cli capture, or dotnet-dump collect --type Full); HeapScope's log says what it found.");
+            }
+
             if (metadata.Info.Facts.HasFlag(SnapshotFacts.CaptureTimeFromFile))
             {
                 notes.Add("This core dump does not record when it was taken; its capture time is the file's time, which a copy of the file can change.");
+            }
+
+            // The DAC is native code that reads untrusted data, with the worker's rights.
+            if (options.RunsElevated)
+            {
+                notes.Add(ElevationTexts.ElevatedDumpNote);
             }
         }
 
@@ -201,9 +222,21 @@ internal sealed class SnapshotKinds
 
         public override bool HandlesChecked(SnapshotInfo info) => info.Facts.HasFlag(SnapshotFacts.HandlesChecked);
 
-        public override string UnreachableNote(SnapshotInfo info) => HandlesChecked(info)
-            ? "No root reaches it: it is garbage not yet collected, or held only weakly (weak handles, weak references)."
-            : "No root HeapScope could read reaches it. Not all GC handles could be checked for this snapshot (see its notes), so it may still be alive.";
+        /// <summary>The loader version that checks the statics (<see cref="SnapshotFacts.StaticsChecked"/>).</summary>
+        public const int StaticsCheckedSince = 8;
+
+        public override UncheckedRoots? Unchecked(SnapshotInfo info) =>
+            (info.Facts.HasFlag(SnapshotFacts.StaticsChecked), HandlesChecked(info)) switch
+            {
+                (true, true) => null,
+                (true, false) => UncheckedRoots.Handles,
+                (false, true) => UncheckedRoots.Statics,
+                (false, false) => UncheckedRoots.Both,
+            };
+
+        public override string UnreachableNote(SnapshotInfo info) => Unchecked(info) is { } roots
+            ? $"No root HeapScope could read reaches it. {roots.Sentence} (see its notes), so it may still be alive."
+            : "No root HeapScope found reaches it: it is most likely garbage not yet collected, or held only weakly (weak handles, weak references). A thread that was running when the dump was taken can hold short-lived objects no root shows.";
 
         public override string? WhyNoObjectIdentity => null;
 
@@ -211,14 +244,38 @@ internal sealed class SnapshotKinds
         public override Func<string, string>? NamesWhenComparedWith(SnapshotKind other) =>
             other == SnapshotKind.GcDump ? TypeNameForms.AsGcDumpName : null;
 
-        private ClrMdLoaderOptions LoaderOptions() => new()
+        // The lookup as the command line and the Settings page say now, logged when it is new.
+        private WorkerSymbols SymbolsNow()
         {
-            DacFolder = options.DacFolder,
-            AllowMicrosoftSymbolServer = options.AllowMicrosoftSymbolServer,
+            var now = options.Symbols();
+            lock (_symbolsGate)
+            {
+                if (now == _symbols)
+                {
+                    return now;
+                }
+
+                _symbols = now;
+            }
+
+            symbolsChanged?.Invoke(now);
+            return now;
+        }
+
+        private ClrMdLoaderOptions LoaderOptions() => LoaderOptions(SymbolsNow());
+
+        private ClrMdLoaderOptions LoaderOptions(WorkerSymbols symbols) => new()
+        {
+            DacFolder = symbols.DacFolder,
+            AllowMicrosoftSymbolServer = symbols.AllowMicrosoftSymbolServer,
+            // Read again when the field reader opens the dump later: a withdrawn opt-in holds for open snapshots too.
+            AllowMicrosoftSymbolServerNow = () => options.Symbols().AllowMicrosoftSymbolServer,
             SecondHandleWalk = options.SecondHandleWalk,
             DacChosen = dacChosen,
             IsTrustedDac = trustedDacs.ContainsKey,
             TrustedDacCopyFolder = options.Folders.DacCopies,
+            EdgeFolder = options.Folders.Edges,
+            EdgesKeptInMemory = edgesKeptInMemory,
 
             // A machine without the dump's runtime, for tests (WorkerOptions.HideInstalledDacsSwitch).
             InstalledRuntimeRoots = options.HideInstalledDacs ? [] : null,

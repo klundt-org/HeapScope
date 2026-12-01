@@ -29,7 +29,7 @@ using HeapScope.Core.Graph;
 namespace HeapScope.Analysis.Inspections;
 
 /// <summary>
-/// Disposed but referenced (sprint 2.6): at least <see cref="MinObjects"/> reachable objects of one type whose disposed
+/// Disposed but referenced: at least <see cref="MinObjects"/> reachable objects of one type whose disposed
 /// flag is set (the field names the .NET dispose pattern, its templates and auto-properties use; a bool, or an integer
 /// set with Interlocked). Something still holds objects that are done: a list never cleared, a cache, an event.
 /// </summary>
@@ -67,7 +67,7 @@ internal sealed class DisposedButReferencedDetector : IInspection
         var ct = context.CancellationToken;
         var reachable = DetectorGraph.Reachable(context);
 
-        // Reachable objects per type, and each type's first one: only types with enough of them are probed (review H7).
+        // Reachable objects per type, and each type's first one: only types with enough of them are probed.
         var perType = new long[graph.Types.Count];
         var first = new int[graph.Types.Count];
         Array.Fill(first, -1);
@@ -117,18 +117,19 @@ internal sealed class DisposedButReferencedDetector : IInspection
         }
 
         var disposed = new TypeTally();
-        long unreadableFlags = 0;
+        long unreadableFlags = 0, flagged = 0;
         var mask = DetectorGraph.TypeMask(graph, candidates.ContainsKey);
         foreach (var obj in DetectorGraph.ReachableOf(graph, reachable, mask, context, "Reading disposed flags"))
         {
             var type = graph.TypeIndices[obj];
+            flagged++;
             switch (Fields.Flag(reader, graph.Addresses[obj], candidates[type]))
             {
                 case true:
                     disposed.Add(type, obj, graph.GetSize(obj));
                     break;
                 case null:
-                    // Not known to be disposed or not (the review's M15): left out, never counted as not disposed.
+                    // Not known to be disposed or not: left out, never counted as not disposed.
                     unreadableFlags++;
                     break;
             }
@@ -144,6 +145,6 @@ internal sealed class DisposedButReferencedDetector : IInspection
         var basis = string.Create(
             CultureInfo.InvariantCulture,
             $"{reachable.Count} reachable objects; {probed} types with {MinObjects}+ probed, {candidates.Count} with a disposed flag (most objects without one: {DetectorGraph.Top(noFlag, 5)}); flag unreadable on {unreadableFlags}; disposed in types under {MinObjects}: {underMinimum}; disposed: {DetectorGraph.Listed(disposed.Types.OrderByDescending(d => d.Objects).Select(d => $"{graph.Types.GetName(d.Type)} {d.Objects} by {candidates[d.Type]}"))}");
-        return new InspectionResult(rows.Length, rows.Sum(r => r.Bytes), null, null, DetectorTables.Types(rows, "Flag"), basis, Counts: new(reachable.Count, unreadableFlags + underMinimum, ListsRows: true));
+        return new InspectionResult(rows.Length, rows.Sum(r => r.Bytes), null, null, DetectorTables.Types(rows, "Flag"), basis, Counts: new(reachable.Count, unreadableFlags + underMinimum, ListsRows: true), Unread: new(unreadableFlags, flagged, "reachable objects with a disposed flag"));
     }
 }

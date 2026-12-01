@@ -21,10 +21,12 @@
 //
 // Commercial licenses are available. See COMMERCIAL.md.
 
+using HeapScope.Core;
+
 namespace HeapScope.Capture;
 
 /// <summary>
-/// A snapshot file being written (sprint 1.9, shared by full dump and gcdump capture): written under a temporary name
+/// A snapshot file being written (shared by full dump and gcdump capture): written under a temporary name
 /// (<see cref="DumpCapturer.PartialSuffix"/>), renamed to its final name only when complete, never overwriting an existing
 /// file, and removed when the capture fails or is canceled, retrying while a writer still holds it.
 /// </summary>
@@ -63,7 +65,7 @@ public sealed class PartialSnapshotFile
         ArgumentException.ThrowIfNullOrEmpty(path);
         var fullPath = Path.GetFullPath(path);
         var file = new PartialSnapshotFile(fullPath, DirectoryOf(fullPath, noun), noun);
-        System.IO.Directory.CreateDirectory(file.Directory);
+        PrivateFiles.CreateUserDirectory(file.Directory);
         if (File.Exists(file.FullPath) || File.Exists(file.PartialPath))
         {
             throw new DumpFileExistsException($"{file.FullPath} already exists; HeapScope never overwrites a {noun}. Choose another file name.");

@@ -31,7 +31,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace HeapScope.Capture;
 
 /// <summary>
-/// One interval of a process's runtime counters (sprint 1.7). <see cref="GcHeapBytes"/> is the heap now, including
+/// One interval of a process's runtime counters. <see cref="GcHeapBytes"/> is the heap now, including
 /// everything allocated since the last GC; the generation sizes are as of the last GC (they change only when one runs).
 /// Collections and allocations are counted during the interval; <see cref="TimeInGcPercent"/> is the share the last GC
 /// took of the time since the one before (it does not change while no GC runs).
@@ -55,7 +55,7 @@ public sealed record CounterSample(
 /// Turns the runtime's counter values, which arrive one event per counter per interval, into samples: a counter seen
 /// again starts the next interval, so each sample is complete when the next one begins (testable without a process).
 /// A sample whose GC heap size is negative is dropped and logged: the target's runtime reported one (-0.77 MB, the 3.11
-/// wrap), and a heap below zero would chart a dip that never happened and feed the size rules (sprint 3.12).
+/// wrap), and a heap below zero would chart a dip that never happened and feed the size rules.
 /// </summary>
 public sealed class CounterSampleBuilder(ILogger? logger = null)
 {
@@ -88,7 +88,7 @@ public sealed class CounterSampleBuilder(ILogger? logger = null)
 
     /// <summary>
     /// The sample being collected, if any. One without the GC heap size (the last, cut-short interval when the session
-    /// ends) is dropped: its missing counters would read as zeros (review of 1.7).
+    /// ends) is dropped: its missing counters would read as zeros.
     /// </summary>
     public CounterSample? Flush()
     {
@@ -136,8 +136,7 @@ public sealed class CounterSampleBuilder(ILogger? logger = null)
 }
 
 /// <summary>
-/// Reads a process's runtime counters (<c>System.Runtime</c> EventCounters) over an EventPipe session (sprint 1.7,
-/// ADR-021): the diagnostics client HeapScope already uses for capture and traces, so nothing is installed and the
+/// Reads a process's runtime counters (<c>System.Runtime</c> EventCounters) over an EventPipe session (ADR-021): the diagnostics client HeapScope already uses for capture and traces, so nothing is installed and the
 /// target needs no changes.
 /// </summary>
 public static class CounterMonitor
@@ -148,6 +147,9 @@ public static class CounterMonitor
     /// Reads samples every <paramref name="interval"/> until canceled or the process exits, handing each to
     /// <paramref name="onSample"/> (on a background thread).
     /// </summary>
+    /// <summary>How long the counters' start waits for the target.</summary>
+    internal static readonly TimeSpan StartWait = TimeSpan.FromSeconds(30);
+
     /// <exception cref="TargetUnavailableException">The process is gone or does not answer on its diagnostics port.</exception>
     /// <exception cref="ElevationRequiredException">The process belongs to another user or is elevated.</exception>
     public static async Task RunAsync(int processId, TimeSpan interval, Action<CounterSample> onSample, CancellationToken cancellationToken, ILogger? logger = null)
@@ -164,16 +166,23 @@ public static class CounterMonitor
         };
 
         EventPipeSession session;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(StartWait);
         try
         {
-            session = await new DiagnosticsClient(processId).StartEventPipeSessionAsync(providers, requestRundown: false, circularBufferMB: 16, cancellationToken).ConfigureAwait(false);
+            // Bounded: a process that does not answer (frozen) ends the run with a reason, not a wait.
+            session = await new DiagnosticsClient(processId).StartEventPipeSessionAsync(providers, requestRundown: false, circularBufferMB: 16, limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TargetUnavailableException(string.Create(CultureInfo.InvariantCulture, $"Process {processId} did not answer the start of its counters within {StartWait.TotalSeconds:N0} s. If it is stopped in a debugger, let it run, then start again."));
         }
         catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnauthorizedAccessException)
         {
             var failure = Translate(processId, ex);
             if (failure is TargetUnavailableException { Evidence: { } evidence })
             {
-                // Sprint 4.1 review H6: what the reason given rests on.
+                // What the reason given rests on.
                 logger?.LogInformation("Pid {Pid} could not be monitored: {Evidence}", processId, evidence);
             }
             else if (failure is ElevationRequiredException && CapturePlatform.UserIdsOf(processId) is { } ids)
@@ -188,13 +197,26 @@ public static class CounterMonitor
         {
             var builder = new CounterSampleBuilder(logger);
             var stopping = 0;
+            var intervalSaid = 0;
             var reading = Task.Run(
                 () =>
                 {
                     using var source = new EventPipeEventSource(session.EventStream);
                     source.Dynamic.All += data =>
                     {
-                        if (TryRead(data, out var name, out var value) && builder.Add(name, value, DateTimeOffset.UtcNow) is { } sample)
+                        if (!TryRead(data, out var name, out var value))
+                        {
+                            return;
+                        }
+
+                        // The interval the target says it used, not trusted to be the one asked: a rate
+                        // is per its interval, so one that differs is logged, once.
+                        if (IntervalDiffers(data, interval) is { } reported && Interlocked.Exchange(ref intervalSaid, 1) == 0)
+                        {
+                            logger?.LogWarning("Pid {Pid} reports its counters every {Reported:F2} s, not the {Asked:F2} s asked; rates such as the allocation rate are per its interval", processId, reported, interval.TotalSeconds);
+                        }
+
+                        if (builder.Add(name, value, DateTimeOffset.UtcNow) is { } sample)
                         {
                             onSample(sample);
                         }
@@ -205,7 +227,7 @@ public static class CounterMonitor
                     }
                     catch (Exception ex) when (ex is FormatException or EndOfStreamException or IOException or ObjectDisposedException && Volatile.Read(ref stopping) == 1)
                     {
-                        // Stopping the session can cut the stream inside a block (CI, sprint 3.6: "Read past end of
+                        // Stopping the session can cut the stream inside a block (CI: "Read past end of
                         // stream"), or read from its pipe once closed (CI, 2026-11-25: "Cannot access a closed pipe"): the samples read so far are the
                         // run's; the stop was asked for.
                     }
@@ -220,7 +242,7 @@ public static class CounterMonitor
             using (cancellationToken.Register(() =>
             {
                 Volatile.Write(ref stopping, 1);
-                _ = StopQuietlyAsync(session);
+                _ = SessionStop.StopAsync(session);
             }))
             {
                 await reading.ConfigureAwait(false);
@@ -241,6 +263,28 @@ public static class CounterMonitor
         }
 
         return TryRead(fields, out name, out value);
+    }
+
+    /// <summary>The interval an EventCounters event reports (IntervalSec), when it differs from <paramref name="asked"/> by more than half; else null.</summary>
+    public static double? IntervalDiffers(TraceEvent data, TimeSpan asked)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return data.PayloadValue(0) is IDictionary<string, object> outer && outer.TryGetValue("Payload", out var inner) && inner is IDictionary<string, object> fields
+            ? IntervalDiffers(fields, asked)
+            : null;
+    }
+
+    /// <inheritdoc cref="IntervalDiffers(TraceEvent, TimeSpan)"/>
+    public static double? IntervalDiffers(IDictionary<string, object> fields, TimeSpan asked)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        if (!fields.TryGetValue("IntervalSec", out var raw) || raw is null)
+        {
+            return null;
+        }
+
+        var reported = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+        return reported > 0 && Math.Abs(reported - asked.TotalSeconds) > asked.TotalSeconds / 2 ? reported : null;
     }
 
     /// <summary>The counter name and value of an EventCounters payload.</summary>
@@ -264,27 +308,6 @@ public static class CounterMonitor
         return true;
     }
 
-    /// <summary>
-    /// Stops the session; a target that does not answer within 5 seconds (frozen in a debugger) has its session disposed,
-    /// which ends the stream, so stopping never hangs (review of 1.7).
-    /// </summary>
-    private static async Task StopQuietlyAsync(EventPipeSession session)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        try
-        {
-            await session.StopAsync(timeout.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            session.Dispose();
-        }
-        catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or EndOfStreamException or IOException or ObjectDisposedException)
-        {
-            // The process exited, or the session already ended: the stream is over either way.
-        }
-    }
-
     internal static Exception Translate(int processId, Exception ex)
     {
         string processName;
@@ -298,7 +321,7 @@ public static class CounterMonitor
             return new TargetUnavailableException($"No running process has id {processId}.", ex);
         }
 
-        // Sprint 4.1 review M2: the same reasons as a capture's (another user's, diagnostics off, another /tmp).
+        // The same reasons as a capture's (another user's, diagnostics off, another /tmp).
         return ex is UnauthorizedAccessException
             ? ElevationRequiredException.ForMonitoring(processId, processName, ex)
             : CapturePlatform.Rules().NotAnswering(processId, $"{processName} ({processId}) did not answer on its diagnostics port: {ex.Message} Is it a .NET 6 or later process?", ex);
