@@ -794,9 +794,9 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     every package build downloads and checks by SHA-256. Deleting it breaks the builds until it is rebuilt
     (`skia-native.yml`); immutable releases (below) protect it once on.
   - CI runs on GitHub's hosted runners only: no machine of the owner's is in HeapScope's CI.
-- Repository settings for releases (the owner's to apply; drafted in sprint 4.8, M1): a tag ruleset on `v*` that blocks
-  updates and deletion and allows creation by the owner only (Settings, Rules, Rulesets, New tag ruleset: target `v*`, restrict
-  updates and deletions); immutable releases (Settings, General, Releases: "Enable release immutability"), so a published
+- Repository settings for releases (drafted in sprint 4.8, M1; applied on the owner's word on 2026-12-01): tag rulesets on `v*`
+  that block updates and deletion with no bypass ("Release tags: no updates or deletion") and allow creation by repository admins
+  only ("Release tags: created by admins only"), in Settings, Rules, Rulesets; immutable releases (Settings, General, Releases: "Enable release immutability"), so a published
   release's files and tag cannot change; and the required check "CI passed" on `main` and `develop`, as now. `release.yml`
   refuses to replace files either way; the settings stop a person, or a token, from doing it by hand.
 - **The release checklist** (sprint 4.8; the first full release follows the trial by people outside, `docs/trial.md`, when the owner

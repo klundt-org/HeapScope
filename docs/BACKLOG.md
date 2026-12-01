@@ -85,11 +85,9 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
 - The WPF detectors' follow-ups (sprint 4.12): an x:Name detector (deferred: the name scope's map holds the element for certain, but
   an element taken out of the tree to be shown again looks the same as a leaked one; it needs both `_parent` fields, logical and
   visual, and a rule for the scope's owner); the binding rows naming the bound property (the descriptor's name, a string read from
-  the dump); retained bytes on the WPF rows (they count the kept objects' own bytes, like the 2.6 detectors); the holders checked on
-  .NET 8 and 9's WPF (verified on .NET 10's; the first two holders' roots are thread statics, which .NET 8 does not report as roots:
-  LeakyWpf multi-targeted and the acceptance run per runtime; review of 4.12, M); what WPF keeps for an IBindingList (a DataView, a
-  BindingList), now left out unverified, with its own cause and fix if it is kept; handlers piling up on one long-lived element
-  (the main window watched by closed views' view models), which the value-changed detector leaves as live (review of 4.12, L29).
+  the dump); retained bytes on the WPF rows (they count the kept objects' own bytes, like the 2.6 detectors); what WPF keeps for an
+  IBindingList (a DataView, a BindingList), now left out unverified, with its own cause and fix if it is kept. Planned in sprint
+  4.13 (owner, 2026-12-01): the holders checked on .NET 8 and 9's WPF, and handlers piling up on one long-lived element.
 - Capabilities beyond snapshots (peer review 4.5 M12, its other half; sprint 4.12 built "applies" for inspections only): platform and
   environment requirements for features and lessons (a WPF lesson on Windows only, capture or live sessions per system), said as
   the inspections say "does not apply".
