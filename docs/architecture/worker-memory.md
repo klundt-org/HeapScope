@@ -34,7 +34,8 @@ and `build/check-tool.sh`) and `ToolWorkerTests` on the dotnet host start.
 - Sprint 4.7 (peer review 4.5 H5 to H8, M11): a first load of a full dump reserves `FirstLoadEstimate.PeakBytes` (0.45 bytes per dump
   byte and 704 MB, refitted in 4.7) less the worker's idle 256 MB while it loads, and logs it against the peak; one that does not fit is logged, not
   refused (the front ends warn and `--no-overcommit` refuses before asking). Every inspection reserves `IInspection.WorkingBytes` (a
-  byte per object by default; Duplicate strings 49 bytes per string and its 10,000 rows) around its run, refused with the reservations'
+  byte per object by default; Duplicate strings 49 bytes per string and its 10,000 rows; since 4.12 the WPF detectors 5.25 bytes per object, with
+  their walk that avoids WPF's holders) around its run, refused with the reservations'
   next step. The incoming references index built without a cache reserves its 4 bytes per object and per edge. The budget's figures
   come from `SystemMemory` (Windows, Linux's meminfo and cgroup, macOS's sysctl) and the worker's own from `ProcessMemory` (its
   footprint on macOS), never the last collection's reading unless the system cannot be read.

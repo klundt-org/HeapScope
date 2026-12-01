@@ -829,3 +829,66 @@ the sunburst squeezing the tree, missing tests, the back traces' grouping alloca
 left out and the cap, failures and empty charts that vanished, the wrong note in a cut tree, the drafts' missing limits, and a tally
 that grew with the whole trace. 24 Lows listed. Measured: none beyond the tests (the large-trace measurement is in the Backlog). Gate at close: pass, 0 warnings, 2,417 tests
 (the known answers run in CI).
+
+---
+
+## Sprint 4.12: WPF leak detectors (optional)
+
+**Goal:** the inspections find the WPF leaks dotMemory finds (a binding to a source without change notification, a collection
+binding, a dependency property descriptor's value-changed handler, an x:Name kept after its element left the tree) in a dump of a WPF
+app, and say "does not apply" for a process without WPF instead of "0 found". Inputs: the 2.6 sprint's deferral (a WPF fixture app is
+needed) and peer review 4.5 M12 (the capability model does not know "applies").
+
+1. [x] The WPF fixture (`fixtures/LeakyWpf`): a WPF app in code only (no XAML, no window shown, its own STA dispatcher thread) whose
+   switches make each leak N times (`--leak all|none|binding,collection,dp,xname`, `--count N`) and `--clean` the same done
+   right (a notifying source, an ObservableCollection, RemoveValueChanged, UnregisterName); it builds on every system and runs on
+   Windows only. A dump of each switch is read by hand first (paths to the leaked objects) and the holders found are recorded, field by
+   field, before a detector is written. Tests: the fixture starts and is ready with each switch (Windows only, skipped elsewhere with why).
+   Done: `WpfDetectorTests` (the fixture starts with each leak, refuses an unknown one, and holds 300 of each leak and its holder, raw
+   ClrMD; the clean run holds none). The holders are recorded in `fixtures/KnownAnswers/Wpf.json`.
+2. [x] "Applies" in the capability model (peer review 4.5 M12, ADR-020 amended): an inspection says whether it applies to a snapshot
+   (a WPF detector applies when the process loaded WPF); the worker lists one that does not apply with why, apart from one that cannot
+   run, and running it answers no rows with that reason, never "0 found" (protocol 28). The Inspections tiles and `inspect` say it.
+   Tests: the list and the run on a graph with and without WPF, over the pipe; the tile; the CLI.
+   Done: `IInspection.NotApplicable`, `InspectionInfo.NotApplicable` and `InspectionResultDto.NotApplicable` (protocol 28); tested by
+   `WpfLeakDetectorTests`, `InspectionsTests`, `DetectorTests` (the CLI) and `InspectionsViewModelTests`.
+3. [x] The WPF binding leak detector: sources bound through a property descriptor (a source without INotifyPropertyChanged) that the
+   descriptor's value-changed handlers keep alive. Tests: a synthetic graph; the fixture's dump; `--clean` reports none.
+   Done: `wpf-binding-leaks`, sources of `ValueChangedEventManager+ValueChangedRecord` (`_source`) by type, at least 10.
+4. [x] The dependency property descriptor leak detector: components whose AddValueChanged was never undone, kept by the descriptor's
+   trackers. Tests: as for task 3.
+   Done: `wpf-value-changed-handlers`, the handlers' objects of each `PropertyChangeTracker` (`Changed`, or the element `_object` for a
+   static handler) by type, at least 10.
+5. [x] The collection binding and x:Name leak detectors, each where task 1 found a holder that is certain (precision over recall,
+   ADR-020); a pattern without one is deferred with why. Tests: as for task 3.
+   Done: `wpf-collection-binding-leaks`, collections without INotifyCollectionChanged held by a `ViewRecord` (`_view`, then
+   `_sourceCollection`) by type, at least 10. x:Name is deferred (Backlog): its holder is certain (the name scope's map), but an
+   element taken out of the tree on purpose, to be shown again, looks the same as a leaked one, and the two `_parent` fields
+   (logical and visual) would both have to be read.
+6. [x] Known answers and CI: `fixtures/KnownAnswers/Wpf.json`, checked by an integration test on Windows (skipped elsewhere), in CI's
+   Windows job; a clean LeakyApi and LeakyConsole run still report nothing, and the WPF detectors say they do not apply there.
+   Done: `WpfDetectorTests` (300 of each, one row per leak, the clean run none, a row opens its objects, the CLI), in the light
+   integration tier on Windows and Linux (skipped there with why); `DetectorTests` and `InspectionsTests` check "does not apply".
+7. [x] Docs: ADR-020 amended (applies), process-model.md (protocol 28), code-map.md, logging.md, the fixtures README, the user guide
+   (a draft), info-text.md (drafts).
+
+**Decisions**
+- Decided autonomously: the fixture comes first, and each detector follows a holder seen in a real dump (field names verified on
+  .NET 10's WPF); a pattern whose holder is not certain is deferred with why, the sprint being optional.
+- Decided autonomously: "applies" is decided per inspection from the snapshot itself (the types it loaded), not by a setting; a
+  detector that does not apply is listed and answered with why, not refused as unavailable.
+- Decided autonomously: the fixture is code only and shows no window, so it runs on CI's Windows runner; it builds on Linux and
+  macOS (Windows targeting) so the solution still builds there, and its tests skip off Windows with why.
+- Decided autonomously: thresholds are constants logged as each detector's parameters, set from the fixture, as for the 2.6 detectors.
+- Decided autonomously: no tutorial scenario or lesson; a WPF scenario needs a per-lesson platform requirement (Backlog).
+- Decided autonomously (review H1): a detector counts an object only when WPF's holders alone keep it (a walk that avoids them,
+  `Reachability.ComputeAvoiding`), and the fixture's `--live` look-alikes stand beside the leaks in both runs.
+- Decided autonomously (review M10): the integration project builds LeakyWpf on Windows only; the solution keeps it (Windows targeting).
+- Decided autonomously (review M14, M16): binding lists are left out of the collection detector, and the holders on .NET 8 and 9's WPF
+  are checked later (Backlog).
+
+**Review summary** ([reviews/sprint-4.12.md](../reviews/sprint-4.12.md)): 3 High, 19 Moderate, 34 Low. Fixed: the three Highs (only what
+WPF alone keeps is counted, with live look-alikes in the fixture; "applies" by WPF's own type names as well as its base module; the
+handler cap, unread targets and cached lambdas said and counted), each confirmed after a second round, and 16 Moderates; fixed in part: M10 (Linux) and M14 (binding lists);
+deferred: M16 (.NET 8 and 9's WPF). Measured: 300 leaked and 300 live of each pattern, each detector one row of exactly 300; the clean
+run none. Gate at close: pass, 0 warnings, 2,438 tests (the known answers run in CI).

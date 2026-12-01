@@ -527,6 +527,22 @@ icicle's; the sunburst has its own.
 | Allocations | Status when the chart alone fails | The worker's own message, with its next step; an unexpected failure: "The chart failed. Details are in the log." | draft |
 | USER-GUIDE | Charts | The bullet as written in sprint 4.11 | draft |
 
+## Sprint 4.12 additions
+
+Drafts for the owner (sprint 4.12, the WPF leak detectors and "does not apply", ADR-020 amended).
+
+| Page | Where | Text | Status |
+|---|---|---|---|
+| Inspections | WPF binding leaks: title, cause, fix | "WPF binding leaks". Bindings to a property of a source without change notification (no INotifyPropertyChanged): WPF watches the property through its property descriptor, which keeps the source, and often its view, alive after the view is gone. Fix: Implement INotifyPropertyChanged on the source class (or bind OneTime), and clear the binding when its view is done. | draft |
+| Inspections | WPF collection binding leaks: title, cause, fix | "WPF collection binding leaks". Items controls bound to a collection without change notification (no INotifyCollectionChanged): WPF's binding engine keeps a view of the collection, and the collection, after the control is gone. Fix: Bind to an ObservableCollection<T> (or another INotifyCollectionChanged collection), or set ItemsSource to null when the control is done. | draft |
+| Inspections | WPF value-changed handlers: title, cause, fix | "WPF value-changed handlers never removed". Handlers added with DependencyPropertyDescriptor.AddValueChanged and never removed: WPF keeps each element and each handler's object alive for the life of the process. Fix: Call RemoveValueChanged with the same element and handler when the subscriber is done, typically in its Dispose or Unloaded. | draft |
+| Inspections | The rows' detail columns | Bindings: "{n} watched properties"; Views: "in {view type} ({n})"; Elements: "on {element type} ({n})" | draft |
+| Inspections | A tile that does not apply | "Does not apply. No object in this snapshot is of a WPF type ({n} types checked: none from WindowsBase.dll, WPF's base library, and none named as one of WPF's own[; {m} of them have no module name]), so this detector has nothing to look at. If the app uses WPF, capture a full dump after its first window has opened; if it still says this, report it with HeapScope's log." | draft |
+| Inspections | Note when a handler list was cut | "{n} elements have more than 1,024 handlers; only the first 1,024 of each were read." | draft |
+| CLI | `inspect` | Summary: "does not apply: {why}"; one inspection: "{Title}: does not apply. {why}" (JSON: Count and Bytes null; CSV: a NotApplicable column with the reason) | draft |
+| CLI, set | An inspection row of one that does not apply | "{Title} does not apply to this snapshot, so it has no rows: {why}" | draft |
+| USER-GUIDE | WPF leaks | The bullet as written in sprint 4.12 | draft |
+
 ## Evidence: the per-setting drafts
 
 Tables 2 and 3 were merged from these 117 rows, which keep the citations. This table is not itself for approval, and its drafts

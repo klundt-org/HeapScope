@@ -93,7 +93,7 @@ public sealed class KnownAnswerTests(AllLeaksDump shared) : IClassFixture<AllLea
     [Fact]
     public void Every_fixture_has_a_known_answer_and_no_answer_is_orphaned()
     {
-        var expected = LeakCatalog.All.Concat(LeakCatalog.Detected).Select(l => l.Name).Concat(s_semanticNames).Append("Clean").Order(StringComparer.Ordinal);
+        var expected = LeakCatalog.All.Concat(LeakCatalog.Detected).Select(l => l.Name).Concat(s_semanticNames).Append("Clean").Append("Wpf").Order(StringComparer.Ordinal);
 
         KnownAnswer.AllNames().Order(StringComparer.Ordinal).ShouldBe(expected);
         foreach (var name in KnownAnswer.AllNames())
@@ -101,13 +101,13 @@ public sealed class KnownAnswerTests(AllLeaksDump shared) : IClassFixture<AllLea
             var answer = KnownAnswer.Load(name);
             answer.FormatVersion.ShouldBe(KnownAnswer.CurrentFormatVersion, name);
             answer.Name.ShouldBe(name);
-            answer.Kind.ShouldBeOneOf("leak", "semantics", "inspection", "detected", "clean");
+            answer.Kind.ShouldBeOneOf("leak", "semantics", "inspection", "detected", "clean", "wpf");
             if (answer.Kind != "clean")
             {
                 answer.Types.ShouldNotBeEmpty(name);
             }
 
-            if (answer.Kind is "leak" or "detected")
+            if (answer.Kind is "leak" or "detected" or "wpf")
             {
                 answer.Detections.ShouldNotBeNull(name).ShouldNotBeEmpty(name);
                 answer.Roots.ShouldNotBeNull(name);

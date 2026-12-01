@@ -245,6 +245,10 @@ references such as "ARCHITECTURE.md 4" still name the right section.
   or back traces of an interval and type as chart segments (`AllocationChartResult`, the icicle's `IcicleSegmentDto`), keyed like
   the tree's rows, by default six levels and segments under 0.1 percent left out (Levels 1 to 20, MinShare 0.0001 to 0.5), with
   the rows left out under the share and their bytes and whether the 20,000-segment cap cut it. A live trace is refused, as for the tree.
+  Version 28 (sprint 4.12, ADR-020 amended): `InspectionInfo.NotApplicable` and `InspectionResultDto.NotApplicable`, why an inspection
+  does not apply to the snapshot (a WPF detector on a process without WPF), apart from `Unavailable`; a run of one answers no rows
+  with that reason. The WPF detectors `wpf-binding-leaks`, `wpf-collection-binding-leaks` and `wpf-value-changed-handlers` are in the
+  catalog (catalog values alone bump nothing).
 - When to bump `WorkerProtocol.Version`: for a method added, removed or renamed, or a changed DTO shape (a field added, removed,
   renamed or retyped, a changed enum value). Not for new catalog values (an inspection, a detector) or new feature ids:
   front ends read those from the worker's own lists (`ListInspectionsAsync`, the availability list), and a feature id

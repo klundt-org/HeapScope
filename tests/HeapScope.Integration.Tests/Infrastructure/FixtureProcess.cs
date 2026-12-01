@@ -81,6 +81,17 @@ public sealed partial class FixtureProcess : IDisposable
         return new FixtureProcess(child, null);
     }
 
+    /// <summary>
+    /// Starts LeakyWpf (Windows only) with <paramref name="arguments"/>: <c>--leak</c>, <c>--count</c>, <c>--clean</c>. It is ready once
+    /// its leaks are made and collected.
+    /// </summary>
+    public static async Task<FixtureProcess> StartWpfAsync(params string[] arguments)
+    {
+        var child = ChildProcess.Start(TestPaths.LeakyWpfExe, [.. arguments, "--parent-pid", Environment.ProcessId.ToString(CultureInfo.InvariantCulture)]);
+        await WaitReadyAsync(child).ConfigureAwait(false);
+        return new FixtureProcess(child, null);
+    }
+
     /// <summary>True once the fixture process has exited.</summary>
     public bool HasExited => _process.Process.HasExited;
 

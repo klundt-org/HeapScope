@@ -31,7 +31,11 @@ namespace HeapScope.Contracts;
 /// <param name="Unavailable">Why it cannot run on this snapshot (a missing capability), or null.</param>
 /// <param name="Kind">One of <see cref="InspectionKinds"/>: memory waste or a leak detector.</param>
 /// <param name="UsesBaseline">Whether a baseline snapshot changes its answer (growth since it).</param>
-public sealed record InspectionInfo(string Name, string Title, string Cause, string Fix, string? Unavailable, string Kind = InspectionKinds.Waste, bool UsesBaseline = false);
+/// <param name="NotApplicable">
+/// Why it does not apply to this snapshot (a WPF detector on a process without WPF), or null. Apart from <paramref name="Unavailable"/>:
+/// it could run, but there is nothing for it to find; running it answers no rows with this reason.
+/// </param>
+public sealed record InspectionInfo(string Name, string Title, string Cause, string Fix, string? Unavailable, string Kind = InspectionKinds.Waste, bool UsesBaseline = false, string? NotApplicable = null);
 
 /// <summary>
 /// Runs one inspection on a snapshot. <paramref name="BaselineSnapshotId"/> is an earlier open snapshot of
@@ -54,7 +58,8 @@ public static class InspectionKinds
 /// unknown), a note on what could not be measured, and the rows (columns in <see cref="InspectionColumns"/>).
 /// </summary>
 /// <param name="BaselineSnapshotId">The baseline the answer used, or null.</param>
-public sealed record InspectionResultDto(string Name, long Count, long Bytes, long? WastedBytes, string? Note, ResultSetInfo Rows, double ElapsedSeconds, Guid? BaselineSnapshotId = null);
+/// <param name="NotApplicable">Why the inspection did not apply (then it has no rows and its count means nothing), or null.</param>
+public sealed record InspectionResultDto(string Name, long Count, long Bytes, long? WastedBytes, string? Note, ResultSetInfo Rows, double ElapsedSeconds, Guid? BaselineSnapshotId = null, string? NotApplicable = null);
 
 /// <summary>
 /// Column names of inspection rows. <see cref="TypeName"/>, <see cref="Module"/> and <see cref="Scope"/> are hidden: a

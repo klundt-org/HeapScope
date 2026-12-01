@@ -75,6 +75,11 @@ notes who can capture whom.
   in the tree below. The allocation chart is estimated from samples, like the tree; it shows six levels and leaves out frames
   under 0.1 percent of the sampled bytes with what lies below them (the tree lists every frame), and a trace still being recorded
   has none. The tab or page keeps the shape you chose while it is open.
+- **WPF leaks.** In a dump of a WPF app, three leak detectors find what only WPF itself keeps alive: binding sources without change
+  notification (WPF binding leaks), collections without change notification bound to an items control (WPF collection binding
+  leaks), and handlers added with DependencyPropertyDescriptor.AddValueChanged and never removed. What your app still reaches, such
+  as the bindings of an open window, is not counted. Each reports a type once it has 10 such objects. In a process without WPF
+  they say they do not apply, rather than finding nothing.
 - **Bookmarks.** Ctrl+D (Cmd+D on macOS) marks the shown object, or the selected row's object, with a color. Bookmarks
   of every open snapshot are listed together and come back when the same dump is opened again.
 - **Object sets.** Select several types (Ctrl or Shift and click, or Shift+Down) and press Ctrl+Shift+O (Cmd+Shift+O), or

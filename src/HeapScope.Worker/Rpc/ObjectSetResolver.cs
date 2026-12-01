@@ -410,6 +410,12 @@ internal sealed class ObjectSetResolver(
             rerun = "inspection run again; ";
         }
 
+        // An inspection that does not apply has no rows: say why rather than "no row 0".
+        if (InspectionCatalog.Find(name) is { } inspection && inspection.NotApplicable(snapshot.Graph) is { } notApplicable)
+        {
+            throw new RequestRefusedException($"{inspection.Title} does not apply to this snapshot, so it has no rows: {notApplicable}");
+        }
+
         if (spec.Row < 0 || spec.Row >= table.Count)
         {
             throw new RequestRefusedException(string.Create(CultureInfo.InvariantCulture, $"The inspection has {table.Count:N0} rows; there is no row {spec.Row}."));
