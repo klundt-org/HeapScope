@@ -54,7 +54,18 @@
   alone keep it: reachable from the roots, but not by a walk that avoids the holders (`Reachability.ComputeAvoiding`). A live
   binding, an items control on screen or a handler on a shown element keeps the same holders, so the fixture's `--live` look-alikes
   stand beside every leak and must not be counted (review of 4.12, H1). A value-changed handler counts only when its element is
-  gone from the app, whatever keeps its subscriber, and a row holds objects of one type. A holder's table that could not be read (a
+  gone from the app, whatever keeps its subscriber, and a row holds objects of one type.
+- Amended in 4.13 (review of 4.12 L29 and M16). On an element the app still reaches, the value-changed detector (rule version 2)
+  counts a pile-up: 10 or more subscribers of one type that only WPF keeps, on one element (closed views' view models still watching
+  the main window). The ambiguity x:Name was deferred for is narrowed here rather than accepted: a subscriber is judged by what it
+  stands for (a closure by the object it was made in, a delegate by its target), and one whose object the app reaches, one holding
+  another WPF element the app reaches (an input element by its interfaces, or a grid's or list view's column: a helper per column
+  or item; a shared brush, image, style or command is no element), a closure made without an object and groups under 10 stay live,
+  each reason with its groups named in the basis; a closure or delegate that could not be traced to its object is unread. Fan-out of 10 or more helpers that hold no live element can still be reported:
+  a lead to check, as the guide says. The WPF detectors need the statics checked (`SnapshotFacts.StaticsChecked`): every holder
+  hangs off a static, so a heap dump of .NET 8 taken on Windows is refused with what to capture, never "0 found". The holders are
+  the same in the WPF of .NET 8, 9 and 10 (LeakyWpf built for each and checked in CI); .NET 8 needed no change, since the loader
+  roots thread statics by their field (since 4.7). A holder's table that could not be read (a
   descriptor's, or none found) makes its holders unread, since the walk would take what it keeps for live. The walk reserves about
   5.25 bytes per object (`WorkingBytes`). A pattern whose leaked case cannot be told from a wanted one is deferred (x:Name),
   precision over recall as before.

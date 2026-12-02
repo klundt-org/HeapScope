@@ -471,9 +471,11 @@ of debuggable code) and exit when the process given as parent exits.
   `TestFolders` since 4.7). The fixtures (Leaks, LeakyConsole, LeakyApi) build for net8.0, net9.0 and net10.0 since 4.7, and
   `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests run (net10.0 when unset); the tests take full dumps of .NET 8, whose heap
   dumps on Windows leave out the statics.
-- `fixtures/LeakyWpf` (sprint 4.12): `LeakyWpf --leak all|none|binding,collection,dp,xname --count N [--clean] [--live]`, a WPF app
+- `fixtures/LeakyWpf` (sprint 4.12): `LeakyWpf --leak all|none|binding,collection,dp,xname,pileup --count N [--clean] [--live]`, a WPF app
   in code only (no window shown) on its own dispatcher thread: each WPF leak N times, `--clean` the same work done right, `--live` the
-  same patterns N times still in use, and N helpers per shown element that only their handler keeps (look-alikes no detector may count). net10.0-windows only, built with Windows targeting; the
+  same patterns N times still in use, and N helpers per shown element that only their handler keeps, and a shell in use watched by N open views' view models, 5
+  behaviors and 12 lambdas of a live toolbar, and a grid with 12 column helpers (look-alikes no detector may count); `pileup` (4.13) is N closed views' view models still watching one shell in use.
+  Built for net8.0-windows, net9.0-windows and net10.0-windows (4.13) with Windows targeting, run on `HEAPSCOPE_FIXTURE_RUNTIME`; the
   integration project builds it on Windows only (`FixtureProcess.StartWpfAsync`, `WpfDetectorTests`, `Wpf.json`), and its tests skip
   elsewhere and say why.
 

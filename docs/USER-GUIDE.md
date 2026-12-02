@@ -78,7 +78,12 @@ notes who can capture whom.
 - **WPF leaks.** In a dump of a WPF app, three leak detectors find what only WPF itself keeps alive: binding sources without change
   notification (WPF binding leaks), collections without change notification bound to an items control (WPF collection binding
   leaks), and handlers added with DependencyPropertyDescriptor.AddValueChanged and never removed. What your app still reaches, such
-  as the bindings of an open window, is not counted. Each reports a type once it has 10 such objects. In a process without WPF
+  as the bindings of an open window, is not counted, except handlers piling up on an element still in use: 10 or more subscribers of
+  one type that only WPF keeps, such as the view models of closed views still watching the main window. On such an element a handler
+  made by a lambda counts as the object it was made in, and a helper that holds another element in use (one per column, say) is not
+  counted. Each
+  reports a type once it has 10 such objects; with fewer on one element, nothing is reported, and HeapScope's log lists those groups.
+  In a process without WPF
   they say they do not apply, rather than finding nothing.
 - **Bookmarks.** Ctrl+D (Cmd+D on macOS) marks the shown object, or the selected row's object, with a color. Bookmarks
   of every open snapshot are listed together and come back when the same dump is opened again.

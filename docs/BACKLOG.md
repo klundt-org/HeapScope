@@ -90,8 +90,11 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   an element taken out of the tree to be shown again looks the same as a leaked one; it needs both `_parent` fields, logical and
   visual, and a rule for the scope's owner); the binding rows naming the bound property (the descriptor's name, a string read from
   the dump); retained bytes on the WPF rows (they count the kept objects' own bytes, like the 2.6 detectors); what WPF keeps for an
-  IBindingList (a DataView, a BindingList), now left out unverified, with its own cause and fix if it is kept. Planned in sprint
-  4.13 (owner, 2026-12-01): the holders checked on .NET 8 and 9's WPF, and handlers piling up on one long-lived element.
+  IBindingList (a DataView, a BindingList), now left out unverified, with its own cause and fix if it is kept. Built in sprint
+  4.13: the holders checked on .NET 8 and 9's WPF, and handlers piling up on an element still in use. Left from its review: weak
+  handler wrappers (a subscriber holding the real one through a WeakReference) told apart from a pile-up; a pile cut at
+  `MaxHandlers` tested and counted in Unread; an integration run on a .NET 8 heap dump of LeakyWpf (the refusal, tested by its
+  rule only); a pile of several view model types on one element (review of 4.13, L13).
 - Capabilities beyond snapshots (peer review 4.5 M12, its other half; sprint 4.12 built "applies" for inspections only): platform and
   environment requirements for features and lessons (a WPF lesson on Windows only, capture or live sessions per system), said as
   the inspections say "does not apply".

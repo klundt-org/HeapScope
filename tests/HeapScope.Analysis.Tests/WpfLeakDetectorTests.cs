@@ -240,6 +240,262 @@ public sealed class WpfLeakDetectorTests
     }
 
     [Fact]
+    public void Handlers_piling_up_on_an_element_in_use_count_and_a_few_helpers_or_live_subscribers_do_not()
+    {
+        // Review of 4.12 L29: closed views' view models still watching the main window, which the app keeps.
+        var builder = new SyntheticGraphBuilder();
+        var reader = new FakeReader();
+        var descriptor = Holder(builder, "System.Collections.Generic.Dictionary<System.Windows.DependencyObject, MS.Internal.ComponentModel.PropertyChangeTracker>");
+        var window = Holder(builder, "App.MainWindow");
+        SyntheticObject Shown(string type)
+        {
+            var element = Element(builder, type, 400);
+            builder.Reference(window, element);
+            return element;
+        }
+
+        (SyntheticObject, string)[] Only(string type, int count) =>
+            [.. Enumerable.Range(0, count).Select(_ => (builder.Object(type, 48, module: "App.dll"), type))];
+
+        // The pile-up: 12 view models only WPF keeps on one shell in use.
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", Only("App.ClosedViewModel", 12));
+
+        // Under the threshold: 9 behaviors on one element in use, and 6 and 6 of two types on another.
+        Tracker(builder, reader, descriptor, Shown("System.Windows.Controls.TextBox"), "System.Windows.Controls.TextBox", Only("App.Behavior", WpfValueChangedHandlersDetector.MinPerElement - 1));
+        Tracker(builder, reader, descriptor, Shown("System.Windows.Controls.Grid"), "System.Windows.Controls.Grid", [.. Only("App.First", 6), .. Only("App.Second", 6)]);
+
+        // 15 open views' view models the app keeps, on another shell in use.
+        var open = Only("App.OpenViewModel", 15);
+        foreach (var (model, _) in open)
+        {
+            builder.Reference(window, model);
+        }
+
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", open);
+
+        var graph = builder.Build();
+        var result = Run("wpf-value-changed-handlers", graph, reader);
+
+        Rows(result).Select(r => string.Join(" | ", r.Take(4))).ShouldBe(["App.ClosedViewModel | 12 | 576 | on App.Shell, still in use (1)"], "the detail counts elements");
+        result.Counts.ShouldBe(new InspectionCounts(4, 3, ListsRows: true), "only the shell's tracker is reported");
+        result.Unread.ShouldBe(new InspectionUnread(0, 4, "WPF change trackers"));
+        var basis = result.Basis.ShouldNotBeNull();
+        basis.ShouldContain("12 subscribers (12 handlers) piled up in 1 groups on 1 elements (10+ of one type on one element): App.ClosedViewModel x12 (12 handlers) on App.Shell 0x");
+        basis.ShouldContain("21 handlers in 3 groups under 10 (live, left out), largest first: App.Behavior x9 (9 handlers) on System.Windows.Controls.TextBox 0x");
+        basis.ShouldContain("15 whose element the app still reaches with its subscriber or a static method (live, left out)");
+
+        // The rule's provenance, logged with every run.
+        var inspection = InspectionCatalog.Find("wpf-value-changed-handlers").ShouldNotBeNull();
+        (inspection.Version, inspection.Parameters).ShouldBe((2, "MinObjects=10;MinPerElement=10;MaxHandlers=1024;Holder=" + RuntimeLayouts.Wpf.PropertyChangeTracker + ";Counted=kept only by WPF"));
+    }
+
+    [Fact]
+    public void The_wpf_detectors_need_the_statics_since_every_holder_hangs_off_one()
+    {
+        // A heap dump of .NET 8 taken on Windows has no statics: every holder would look unreachable and the answer be "0 found".
+        InspectionCatalog.All.Where(i => i.Name.StartsWith("wpf-", StringComparison.Ordinal))
+            .ShouldAllBe(i => i.RequiresFacts == SnapshotFacts.StaticsChecked && i.ReadsThroughStatics == "finds what WPF keeps through its static fields");
+    }
+
+    [Fact]
+    public void Where_wpf_interfaces_cannot_be_read_helpers_holding_live_objects_are_unread_not_piled()
+    {
+        // A dump opened where PresentationCore's metadata is missing: the reader answers without WPF's interfaces, not with null.
+        var builder = new SyntheticGraphBuilder();
+        var reader = new FakeReader();
+        var descriptor = Holder(builder, "System.Collections.Generic.Dictionary<System.Windows.DependencyObject, MS.Internal.ComponentModel.PropertyChangeTracker>");
+        var window = Holder(builder, "App.MainWindow");
+        var shell = Element(builder, "App.Shell", 400);
+        builder.Reference(window, shell);
+        reader.TypeOf[shell.Address] = "App.Shell";
+        reader.Interfaces["App.Shell"] = [];
+        reader.Interfaces["App.ItemView"] = [];
+
+        // 12 helpers each holding a live item view, which cannot be told from an element; 12 holding a live column, known by name.
+        var grid = Element(builder, "System.Windows.Controls.DataGrid", 400);
+        builder.Reference(window, grid);
+        Tracker(builder, reader, descriptor, shell, "App.Shell", [.. Enumerable.Range(0, 12).Select(_ =>
+        {
+            var view = builder.Object("App.ItemView", 200, module: "App.dll");
+            builder.Reference(window, view);
+            reader.TypeOf[view.Address] = "App.ItemView";
+            var helper = builder.Object("App.ItemHelper", 32, module: "App.dll");
+            builder.Reference(helper, view);
+            return (helper, "App.ItemHelper");
+        })]);
+        Tracker(builder, reader, descriptor, grid, "System.Windows.Controls.DataGrid", [.. Enumerable.Range(0, 12).Select(_ =>
+        {
+            var column = builder.Object("System.Windows.Controls.DataGridTextColumn", 96, module: "PresentationFramework.dll");
+            builder.Reference(grid, column);
+            var helper = builder.Object("App.ColumnWidthHelper", 32, module: "App.dll");
+            builder.Reference(helper, column);
+            return (helper, "App.ColumnWidthHelper");
+        })]);
+
+        var result = Run("wpf-value-changed-handlers", builder.Build(), reader);
+
+        Rows(result).ShouldBeEmpty();
+        var basis = result.Basis.ShouldNotBeNull();
+        basis.ShouldContain("0 whose closure or delegate could not be traced to its object and 12 whose object holds a type whose interfaces could not be read (unread; WPF's interfaces not readable in this dump, 2 watched elements asked)");
+        basis.ShouldContain(", holding System.Windows.Controls.DataGridTextColumn x12");
+        result.Note.ShouldNotBeNull().ShouldContain("12 handlers on elements still in use could not be traced");
+        result.Note.ShouldContain("WPF's type information could not be read in this dump, so helpers could not be told from handlers piling up. Open the dump with HeapScope on Windows");
+    }
+
+    [Fact]
+    public void On_an_element_in_use_a_subscriber_is_judged_by_its_owner_and_one_serving_another_live_element_or_watching_twice_is_not_piled()
+    {
+        var builder = new SyntheticGraphBuilder();
+        var reader = new FakeReader();
+        var descriptor = Holder(builder, "System.Collections.Generic.Dictionary<System.Windows.DependencyObject, MS.Internal.ComponentModel.PropertyChangeTracker>");
+        var window = Holder(builder, "App.MainWindow");
+        SyntheticObject Shown(string type)
+        {
+            var element = Element(builder, type, 400);
+            builder.Reference(window, element);
+            return element;
+        }
+
+        SyntheticObject Closure(SyntheticObject? owner)
+        {
+            // A closure holds what it captures: a local, and the object it was made in unless made in a static method.
+            var closure = builder.Object("App.ToolbarView+<>c__DisplayClass4_0", 32, module: "App.dll");
+            reader.Fields[(closure.Address, "index")] = new ObjectValue(ObjectValueKind.Integer) { Integer = 1 };
+            if (owner is { } o)
+            {
+                builder.Reference(closure, o);
+                reader.Fields[(closure.Address, "<>4__this")] = Ref(o, "App.ToolbarView");
+            }
+
+            return closure;
+        }
+
+        // 12 closures made in a loop of a view the app still shows: live.
+        var toolbar = builder.Object("App.ToolbarView", 64, module: "App.dll");
+        builder.Reference(window, toolbar);
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. Enumerable.Range(0, 12).Select(_ => (Closure(toolbar), "App.ToolbarView+<>c__DisplayClass4_0"))]);
+
+        // 12 closures, each made in a view model of a view closed long ago: the view models piled up, counted under their type.
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. Enumerable.Range(0, 12).Select(_ => (Closure(builder.Object("App.ToolbarView", 64, module: "App.dll")), "App.ToolbarView+<>c__DisplayClass4_0"))]);
+
+        // 12 closures made in a static method: nothing to name, left out.
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. Enumerable.Range(0, 12).Select(_ => (Closure(null), "App.ToolbarView+<>c__DisplayClass4_0"))]);
+
+        // 12 helpers, one per column of a grid the app shows: each holds its live column, so each serves it.
+        var grid = Shown("System.Windows.Controls.DataGrid");
+        var helpers = Enumerable.Range(0, 12).Select(_ =>
+        {
+            var column = builder.Object("System.Windows.Controls.DataGridTextColumn", 96, module: "PresentationFramework.dll");
+            builder.Reference(grid, column);
+            var helper = builder.Object("App.ColumnWidthHelper", 32, module: "App.dll");
+            builder.Reference(helper, column);
+            return (helper, "App.ColumnWidthHelper");
+        });
+        Tracker(builder, reader, descriptor, grid, "System.Windows.Controls.DataGrid", [.. helpers]);
+
+        // 6 view models each watching twice (12 handlers): 6 subscribers, under the threshold.
+        var twice = Enumerable.Range(0, 6).Select(_ => builder.Object("App.TwiceViewModel", 48, module: "App.dll")).ToList();
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. twice.Concat(twice).Select(m => (m, "App.TwiceViewModel"))]);
+
+        // One type on both sides: 20 open view models the app keeps and 11 closed ones only WPF keeps, on one shell.
+        var mixed = Enumerable.Range(0, 31).Select(_ => builder.Object("App.OrderViewModel", 40, module: "App.dll")).ToList();
+        foreach (var open in mixed.Take(20))
+        {
+            builder.Reference(window, open);
+        }
+
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. mixed.Select(m => (m, "App.OrderViewModel"))]);
+
+        // 12 closures whose object could not be read: unread, never taken for "made without an object".
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. Enumerable.Range(0, 12).Select(_ =>
+        {
+            var closure = builder.Object("App.ToolbarView+<>c__DisplayClass4_0", 32, module: "App.dll");
+            reader.Fields[(closure.Address, "<>4__this")] = new ObjectValue(ObjectValueKind.Unknown);
+            return (closure, "App.ToolbarView+<>c__DisplayClass4_0");
+        })]);
+
+        // 12 closures whose fields could not be read at all (a type the reader cannot resolve): unread too.
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. Enumerable.Range(0, 12).Select(_ => (builder.Object("App.ToolbarView+<>c__DisplayClass4_0", 32, module: "App.dll"), "App.ToolbarView+<>c__DisplayClass4_0"))]);
+
+        // 12 helpers each holding a live object whose interfaces could not be read, and 12 whose reader fails: not checked, not piled.
+        foreach (var (type, fails) in new[] { ("App.Mystery", false), ("App.Broken", true) })
+        {
+            Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. Enumerable.Range(0, 12).Select(_ =>
+            {
+                var held = builder.Object(type, 40, module: "App.dll");
+                builder.Reference(window, held);
+                reader.TypeOf[held.Address] = type;
+                var helper = builder.Object(type + "Helper", 32, module: "App.dll");
+                builder.Reference(helper, held);
+                return (helper, type + "Helper");
+            })]);
+            if (fails)
+            {
+                reader.Failing.Add(type);
+            }
+        }
+
+        // 12 closed view models each holding a shared brush the app keeps, and the shell they watch (an input element itself):
+        // neither is another element, so they still pile up.
+        var brush = builder.Object("System.Windows.Media.SolidColorBrush", 64, module: "PresentationCore.dll");
+        builder.Reference(window, brush);
+        reader.TypeOf[brush.Address] = "System.Windows.Media.SolidColorBrush";
+        reader.Interfaces["System.Windows.Media.SolidColorBrush"] = ["System.ComponentModel.ISupportInitialize", "System.Windows.Media.Animation.IAnimatable"];
+        var watchedShell = Shown("App.Shell");
+        reader.TypeOf[watchedShell.Address] = "App.Shell";
+        reader.Interfaces["App.Shell"] = ["System.Windows.IInputElement"];
+        Tracker(builder, reader, descriptor, watchedShell, "App.Shell", [.. Enumerable.Range(0, 12).Select(_ =>
+        {
+            var model = builder.Object("App.StatusViewModel", 48, module: "App.dll");
+            builder.Reference(model, brush).Reference(model, watchedShell);
+            return (model, "App.StatusViewModel");
+        })]);
+
+        // 12 helpers each holding an item view of the app's own (an input element by its interfaces, not by its library): serving.
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. Enumerable.Range(0, 12).Select(_ =>
+        {
+            var view = builder.Object("App.ItemView", 200, module: "App.dll");
+            builder.Reference(window, view);
+            reader.TypeOf[view.Address] = "App.ItemView";
+            var helper = builder.Object("App.ItemHelper", 32, module: "App.dll");
+            builder.Reference(helper, view);
+            return (helper, "App.ItemHelper");
+        })]);
+        reader.Interfaces["App.ItemView"] = ["System.Windows.IInputElement"];
+
+        // 12 delegates wrapped as targets, each calling a closed view model: judged by the view model.
+        Tracker(builder, reader, descriptor, Shown("App.Shell"), "App.Shell", [.. Enumerable.Range(0, 12).Select(_ =>
+        {
+            var model = builder.Object("App.EditorViewModel", 48, module: "App.dll");
+            var inner = builder.Object("System.Action", 64, typeKind: TypeKind.Delegate);
+            builder.Reference(inner, model);
+            reader.Fields[(inner.Address, "_target")] = Ref(model, "App.EditorViewModel");
+            return (inner, "System.Action");
+        })]);
+
+        var result = Run("wpf-value-changed-handlers", builder.Build(), reader);
+
+        Rows(result).Select(r => string.Join(" | ", r.Take(4))).ShouldBe(
+        [
+            "App.EditorViewModel | 12 | 576 | on App.Shell, still in use (1)",
+            "App.StatusViewModel | 12 | 576 | on App.Shell, still in use (1)",
+            "App.ToolbarView | 12 | 768 | on App.Shell, still in use (1)",
+            "App.OrderViewModel | 11 | 440 | on App.Shell, still in use (1)",
+        ]);
+        var basis = result.Basis.ShouldNotBeNull();
+        basis.ShouldContain("24 whose closure or delegate could not be traced to its object and 24 whose object holds a type whose interfaces could not be read (unread; WPF's interfaces read, ");
+        basis.ShouldContain("closures or delegates whose object the app reaches 12 (App.ToolbarView on App.Shell 0x");
+        basis.ShouldContain("holding another WPF element the app reaches 24 (");
+        basis.ShouldContain(", holding System.Windows.Controls.DataGridTextColumn x12");
+        basis.ShouldContain(", holding App.ItemView x12");
+        basis.ShouldContain("closures made without an object or delegates to a static method 12 (App.ToolbarView+<>c__DisplayClass4_0 on App.Shell 0x");
+        basis.ShouldContain("47 subscribers (47 handlers) piled up in 4 groups on 4 elements");
+        basis.ShouldContain("12 handlers in 1 groups under 10 (live, left out), largest first: App.TwiceViewModel x6 (12 handlers)");
+        basis.ShouldContain("20 whose element the app still reaches with its subscriber or a static method");
+        result.Note.ShouldNotBeNull().ShouldContain("48 handlers on elements still in use could not be traced to the object they were made in, or what it holds could not be read, so they were not checked.");
+    }
+
+    [Fact]
     public void A_handler_list_longer_than_the_cap_is_read_in_part_and_said_and_a_target_not_in_the_snapshot_is_unread()
     {
         var builder = new SyntheticGraphBuilder();
@@ -434,13 +690,20 @@ public sealed class WpfLeakDetectorTests
         /// <summary>The interfaces of a type; a type missing here cannot be read.</summary>
         public Dictionary<string, string[]> Interfaces { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>An array's elements, or an object's fields from <see cref="Fields"/> (a closure's, as the detector lists them).</summary>
         public IReadOnlyList<ObjectField> ReadFields(ulong address, int maxElements, int maxText, CancellationToken cancellationToken) =>
-            [.. (Arrays.GetValueOrDefault(address) ?? []).Take(maxElements).Select((v, i) => new ObjectField($"[{i}]", "System.Object", v, []))];
+            Arrays.TryGetValue(address, out var items)
+                ? [.. items.Take(maxElements).Select((v, i) => new ObjectField($"[{i}]", "System.Object", v, []))]
+                : [.. Fields.Where(f => f.Key.Address == address).Select(f => new ObjectField(f.Key.Path, "System.Object", f.Value, []))];
 
         public ObjectValue? ReadField(ulong address, string path, int maxText = 1000) => Fields.GetValueOrDefault((address, path));
 
+        /// <summary>Types whose interfaces the reader fails to read, as ClrMD can on odd metadata.</summary>
+        public HashSet<string> Failing { get; } = new(StringComparer.Ordinal);
+
         public IReadOnlyList<string>? ReadInterfaces(ulong address) =>
-            TypeOf.TryGetValue(address, out var type) && Interfaces.TryGetValue(type, out var interfaces) ? interfaces : null;
+            TypeOf.TryGetValue(address, out var type) && Failing.Contains(type) ? throw new InvalidOperationException("metadata")
+            : TypeOf.TryGetValue(address, out type) && Interfaces.TryGetValue(type, out var interfaces) ? interfaces : null;
 
         public string? ReadString(ulong address, int maxLength) => null;
 
