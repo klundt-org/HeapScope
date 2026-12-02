@@ -545,15 +545,15 @@ Approved by the owner on 2026-12-01 (sprint 4.12, the WPF leak detectors and "do
 
 ## Sprint 4.13 additions
 
-Drafts for the owner (sprint 4.13, handlers piling up on an element still in use, review of 4.12 L29).
+Approved by the owner on 2026-12-01 (sprint 4.13, handlers piling up on an element still in use, review of 4.12 L29).
 
 | Page | Where | Text | Status |
 |---|---|---|---|
-| Inspections | WPF value-changed handlers, a pile-up row's Elements column | "on {element type}, still in use ({n})", n the elements they piled up on, for subscribers that only WPF keeps, 10 or more of one type on one element the app still reaches | draft |
-| USER-GUIDE | WPF leaks | The bullet's added sentences: "...is not counted, except handlers piling up on an element still in use: 10 or more subscribers of one type that only WPF keeps, such as the view models of closed views still watching the main window. On such an element a handler made by a lambda counts as the object it was made in, and a helper that holds another element in use (one per column, say) is not counted. Each reports a type once it has 10 such objects; with fewer on one element, nothing is reported, and HeapScope's log lists those groups." | draft |
-| Inspections, CLI | A WPF detector on a dump whose statics were not checked (a heap dump of .NET 8 taken on Windows) | {Title} finds what WPF keeps through its static fields, and the static fields of this dump could not be checked (see its notes, which say what to capture instead). | draft |
-| Inspections, CLI | WPF value-changed handlers, a note when subscribers could not be traced | {n} handlers on elements still in use could not be traced to the object they were made in, or what it holds could not be read, so they were not checked. | draft |
-| Inspections, CLI | WPF value-changed handlers, a note when WPF's type information is missing from the dump | WPF's type information could not be read in this dump, so helpers could not be told from handlers piling up. Open the dump with HeapScope on Windows, where the app's .NET desktop runtime is installed, or capture a full dump. | draft |
+| Inspections | WPF value-changed handlers, a pile-up row's Elements column | "on {element type}, still in use ({n})", n the elements they piled up on, for subscribers that only WPF keeps, 10 or more of one type on one element the app still reaches | approved 2026-12-01 |
+| USER-GUIDE | WPF leaks | The bullet's added sentences: "...is not counted, except handlers piling up on an element still in use: 10 or more subscribers of one type that only WPF keeps, such as the view models of closed views still watching the main window. On such an element a handler made by a lambda counts as the object it was made in, and a helper that holds another element in use (one per column, say) is not counted. Each reports a type once it has 10 such objects; with fewer on one element, nothing is reported, and HeapScope's log lists those groups." | approved 2026-12-01 |
+| Inspections, CLI | A WPF detector on a dump whose statics were not checked (a heap dump of .NET 8 taken on Windows) | {Title} finds what WPF keeps through its static fields, and the static fields of this dump could not be checked (see its notes, which say what to capture instead). | approved 2026-12-01 |
+| Inspections, CLI | WPF value-changed handlers, a note when subscribers could not be traced | {n} handlers on elements still in use could not be traced to the object they were made in, or what it holds could not be read, so they were not checked. | approved 2026-12-01 |
+| Inspections, CLI | WPF value-changed handlers, a note when WPF's type information is missing from the dump | WPF's type information could not be read in this dump, so helpers could not be told from handlers piling up. Open the dump with HeapScope on Windows, where the app's .NET desktop runtime is installed, or capture a full dump. | approved 2026-12-01 |
 
 ## Evidence: the per-setting drafts
 
