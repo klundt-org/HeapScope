@@ -124,9 +124,10 @@ jobs:
           HEAPSCOPE_FIXTURE_DUMP="$RUNNER_TEMP/leaky.dmp" HEAPSCOPE_REQUIRE_FIXTURE=1 dotnet test --project tests/HeapScope.Loaders.ClrMd.Tests -c Release --no-build --filter-class "*MissingDacTests" --filter-class "*WalkComparisonTests"
       - name: The known answers on .NET 8 and 9
         # Sprint 4.7 (peer review 4.5 H1): the fixtures on each older runtime HeapScope says it was tested on, through the CLI and
-        # through the known answer classes (HeapScope itself runs on .NET 10).
+        # through the known answer classes (HeapScope itself runs on .NET 10). The WPF detectors' too since 4.13 (review of 4.12 M16),
+        # on this Windows runner only: setup-dotnet's SDKs bring each runtime's WPF.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 20
+        timeout-minutes: 25
         shell: bash
         run: |
           cli=src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli.exe
@@ -134,7 +135,7 @@ jobs:
             echo "::group::$runtime"
             HEAPSCOPE_FIXTURE_RUNTIME=$runtime bash build/fixture-dump.sh "$RUNNER_TEMP/$runtime/leaky.dmp" "cli=$cli"
             bash build/check-known-answers.sh "$cli" "$RUNNER_TEMP/$runtime/leaky.dmp"
-            HEAPSCOPE_FIXTURE_RUNTIME=$runtime dotnet test --project tests/HeapScope.Integration.Tests -c Release --no-build --results-directory "$RUNNER_TEMP/test-results/$runtime" --filter-class "*.KnownAnswerTests" --filter-class "*.LoaderKnownAnswerTests" --filter-class "*.DetectorTests"
+            HEAPSCOPE_FIXTURE_RUNTIME=$runtime dotnet test --project tests/HeapScope.Integration.Tests -c Release --no-build --results-directory "$RUNNER_TEMP/test-results/$runtime" --filter-class "*.KnownAnswerTests" --filter-class "*.LoaderKnownAnswerTests" --filter-class "*.DetectorTests" --filter-class "*.WpfDetectorTests"
             echo "::endgroup::"
           done
       - name: Keep the test results and HeapScope's logs

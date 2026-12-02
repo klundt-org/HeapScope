@@ -23,6 +23,17 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 4.13.0: WPF detectors on .NET 8 and 9, and handlers from closed views (sprint 4.13)
+
+- **WPF on .NET 8 and 9**: the three WPF leak detectors are checked against the WPF of .NET 8, 9 and 10, with the same answers.
+- **Handlers piling up**: the value-changed detector also finds handlers piling up on an element still in use, such as the view
+  models of closed views still watching the main window: 10 or more of one type that only WPF keeps. A handler made by a lambda
+  counts as the object it was made in, and helpers that hold another element in use (one per column, say) are not counted.
+- **Said, not guessed**: what the detector could not read or trace is said as not checked, never taken for live; a dump without its
+  static fields (a heap dump of .NET 8 taken on Windows) is refused by the WPF detectors with what to capture, instead of "0 found".
+- Limited: weak event wrappers and piles of several view model types on one element are not told apart yet; where WPF's type
+  information is missing from a dump, helpers cannot be told from a pile, and the answer says so.
+
 ## 4.12.0: WPF leak detectors (sprint 4.12)
 
 - **WPF leak detectors**: in a dump of a WPF app, three new leak detectors find what only WPF itself keeps alive: binding sources

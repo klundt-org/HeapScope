@@ -208,7 +208,7 @@ fixtures/
   DenseHeap                    Grows a dense heap of real Roslyn compiler objects (about 3 references per object)
                                to a target size and waits to be dumped (sprint 1.2).
   LeakyWpf                     A WPF app in code only (no window shown) that makes the WPF leaks and their live look-alikes
-                               (sprint 4.12); net10.0-windows with Windows targeting, run on Windows only.
+                               (sprint 4.12); net8.0, net9.0 and net10.0-windows (4.13) with Windows targeting, run on Windows only.
   KnownAnswers                 One JSON file per leak: what the analysis must find.
   scripts/                     Scripts producing Small and Medium sample dumps.
 ```
