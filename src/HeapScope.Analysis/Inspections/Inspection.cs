@@ -51,6 +51,9 @@ public interface IInspection
     /// <summary>Facts the loader must have recorded; none for most inspections.</summary>
     SnapshotFacts RequiresFacts => SnapshotFacts.None;
 
+    /// <summary>What it reads through static fields, for the refusal on a dump whose statics could not be checked ("{Title} {this}, and ...").</summary>
+    string ReadsThroughStatics => "finds collections by the static fields that hold them";
+
     /// <summary>
     /// Why the inspection does not apply to this snapshot (a WPF detector on a process that did not load WPF), or null when it
     /// applies (ADR-020). Decided from the snapshot itself, before its capabilities: one that does not apply is listed with

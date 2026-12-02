@@ -79,8 +79,8 @@ internal static class TestPaths
 
     public static string DenseHeapExe => Fixture("DenseHeap", "net10.0");
 
-    /// <summary>The WPF fixture: built on every system, run on Windows only.</summary>
-    public static string LeakyWpfExe => Fixture("LeakyWpf", "net10.0-windows");
+    /// <summary>The WPF fixture on <see cref="FixtureRuntime"/>: built on every system, run on Windows only.</summary>
+    public static string LeakyWpfExe => Fixture("LeakyWpf", FixtureRuntime + "-windows");
 
     public static string KnownAnswers => Path.Combine(RepoRoot, "fixtures", "KnownAnswers");
 

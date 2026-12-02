@@ -892,3 +892,56 @@ WPF alone keeps is counted, with live look-alikes in the fixture; "applies" by W
 handler cap, unread targets and cached lambdas said and counted), each confirmed after a second round, and 16 Moderates; fixed in part: M10 (Linux) and M14 (binding lists);
 deferred: M16 (.NET 8 and 9's WPF). Measured: 300 leaked and 300 live of each pattern, each detector one row of exactly 300; the clean
 run none. Gate at close: pass, 0 warnings, 2,438 tests (the known answers run in CI).
+
+---
+
+## Sprint 4.13: WPF detectors on .NET 8 and 9, and handlers from closed views
+
+Closed 2026-12-01, tag sprint-4.13. Added by the owner on 2026-12-01 from the review of 4.12; the x:Name detector and what WPF keeps for an IBindingList stay
+in BACKLOG.md.
+
+Goal:
+1. The three WPF detectors checked on .NET 8 and 9's WPF, not only .NET 10's: LeakyWpf multi-targeted, and the acceptance run
+   (leaky and clean, with live look-alikes) per runtime. The first two holders' roots are thread statics, which .NET 8 does not
+   report as roots, so .NET 8 may need a fix, not only a check (review of 4.12, M16).
+2. Handlers piling up on one long-lived element (the main window watched by closed views' view models): the value-changed
+   detector counts the subscribers only WPF keeps, even while their element is live (review of 4.12, L29).
+
+Owner decisions, 2026-12-01:
+- The .NET 8 and 9 SDKs may be downloaded for this sprint. Or run it on claude-dev-2, whose own .NET 8 SDK is in
+  `C:\HeapScopeLarge`, with `dotnet.exe <dll>`, since Smart App Control blocks newly built programs there.
+
+Goal in one sentence: the WPF detectors give the same right answers on .NET 8 and 9's WPF as on .NET 10's, and the value-changed
+detector also finds handlers piling up on an element still in use.
+
+Tasks:
+1. [x] LeakyWpf multi-targeted to net8.0-windows, net9.0-windows and net10.0-windows; `TestPaths.LeakyWpfExe` follows
+   `HEAPSCOPE_FIXTURE_RUNTIME`, and the ClrMD test checks the dump is of that runtime. Tests: `WpfDetectorTests` with the
+   variable at net8.0, net9.0 and net10.0 (each holder, root and count as on .NET 10).
+2. [x] CI's "known answers on .NET 8 and 9" step runs `WpfDetectorTests` too (Windows). Test: the PR's CI.
+3. [x] The pile-up rule: on an element the app still reaches, at least `MinPerElement` (10) subscribers of one type that only WPF
+   keeps are counted under their type ("on {element type}, still in use"); fewer, a live subscriber or a static method's are not.
+   The rule's version is 2, its parameters name the threshold, and its basis counts both. Test:
+   `Handlers_piling_up_on_an_element_in_use_count_and_a_few_helpers_or_live_subscribers_do_not`; the 4.12 tests unchanged.
+4. [x] LeakyWpf `--leak pileup` (N closed views' view models watching one shell) with live look-alikes (a shell in use watched by N
+   open views' view models the app keeps and by 5 behaviors only their handlers keep); the Wpf known answer's detection, type and
+   root. Tests: the start test per leak, the ClrMD holders test, the acceptance (exactly N, one row per detection) and the clean run,
+   on each runtime.
+5. [x] Docs: ADR-020's 4.12 amendment, USER-GUIDE's "WPF leaks", info-text.md drafts, KnownAnswers README, DEVELOPER (LeakyWpf),
+   BACKLOG (what stays), CLI package notes (with the description's macOS wording, changed after 4.12.0).
+
+**Decisions**
+- Owner, 2026-12-01: the .NET 8 and 9 SDKs may be downloaded, or claude-dev-2 used. Not needed: this machine has the WPF runtimes of
+  .NET 8 (8.0.34) and 9 (9.0.23), and CI's setup-dotnet brings them.
+- Decided autonomously: the pile-up threshold is 10 subscribers of one type on one element, like the detector's row threshold; a
+  few helpers per element (as behaviors make) stay live.
+- Decided autonomously: the pile-up is a row of the same detector (wpf-value-changed-handlers), not a new detector: the same holder,
+  cause and fix.
+- Found: .NET 8 and 9's WPF needed no change. The holders are the same, and the loader roots thread statics by their field (since
+  4.7), so the .NET 8 risk of review 4.12 M16 does not occur in full dumps; a heap dump without statics is refused (M6).
+
+**Review summary:** [reviews/sprint-4.13.md](../reviews/sprint-4.13.md). Six High (H1 to H6) and eleven Moderate (M1 to M11) over five
+rounds of confirmation, all fixed and confirmed; 35 Low listed. The pile-up rule judges a subscriber by its owner (a closure's
+object, a delegate's target), leaves out helpers holding another live element (an input element or a column) and closures made
+without an object, says what it could not read, names every group in its log, and the WPF detectors need the statics. Deferred to
+the Backlog: weak handler wrappers, a pile cut at `MaxHandlers`, a .NET 8 heap dump run, piles of several types.

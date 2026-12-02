@@ -141,8 +141,19 @@ unchanged):
 | `load-dump` peak, whole run (with the reopens) | 1,706 MB | 1,208 MB, the first load's |
 | The worker after the drop (`heapscope-cli open --rebuild --mode mapped`) | 743 MB private, GC heap 698 MB | 50 MB private, GC heap 8 MB |
 
-The first load's own peak is unchanged (1,196 and 1,208 MB, within the run to run spread). The 8 GB dump was not measured again
-(it needs claude-dev-2's free memory); by the same cause its 1,866 MB after the drop should fall the same way. The memory mode's
+The first load's own peak is unchanged (1,196 and 1,208 MB, within the run to run spread). The 8 GB dump, measured again on
+2026-12-01 with v4.12.0 on claude-dev-2 (WSL stopped for the run, `load-dump` with the worker's 6 GC heaps; the worker through
+`heapscope-cli open --rebuild --mode mapped`, run through `dotnet`):
+
+| | 4.7 | v4.12.0 |
+|---|---|---|
+| `load-dump` after the drop | 1,866 MB private | 51 MB private |
+| `load-dump` first load peak | 3,569 MB | 3,783 MB (under 4 GB, met) |
+| First load, graph hash | 37.1 s, 76113b829ffe3268 | 37.4 s, 76113b829ffe3268 |
+| The worker after the drop | not measured | 44 MB private, GC heap 9 MB |
+| The worker's first load | not measured | 49.6 s (objects 23.6 s: the dump read cold from disk after WSL stopped), peak commit 4,099 MB against an estimate of 5,011 MB |
+
+The peak is 214 MB above 4.7's, reached while the objects were read (before the references' file), and stays under the budget. The memory mode's
 line now gives the graph's private and file-backed parts (`HeapGraph.PrivateColumnBytes`, `FileBackedColumnBytes`): on the 2 GB
 dump 1,078 MB, of which 384 MB are the references' file.
 `FirstLoadEstimate` refitted to 0.45 bytes per dump byte plus 704 MB, above every peak measured (the highest per dump byte, 3.10's

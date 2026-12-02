@@ -394,7 +394,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   and `BaselineChoice`. Cli: `inspect --baseline`. Fixtures: `DetectorLeaks.cs` (`TimerLeak`, `DisposedReferencedLeak`,
   `CleanWorkload`), LeakyApi's `Leaks:Detected` and `Clean:Enabled`, LeakyConsole's `--detected`.
   The WPF leak detectors [4.12]: `WpfLeakDetector` (their base: "applies" when a type of the snapshot is from WindowsBase.dll or is
-  named as one of WPF's own, such as its dispatcher, for a snapshot without module names; the rows by type), `WpfBindingLeaksDetector`, `WpfCollectionBindingLeaksDetector`, `WpfValueChangedHandlersDetector`, the holders' field names in
+  named as one of WPF's own, such as its dispatcher, for a snapshot without module names; the rows by type), `WpfBindingLeaksDetector`, `WpfCollectionBindingLeaksDetector`, `WpfValueChangedHandlersDetector` (since 4.13 also a pile-up on an element in use, judged by each subscriber's owner, and the statics required), the holders' field names in
   `RuntimeLayouts.Wpf`; "applies" is `IInspection.NotApplicable` and `InspectionResult.DoesNotApply`, listed and answered by
   `InspectionHandler` and `InspectionRunner`, shown by `InspectionTileViewModel.Reason` and by `inspect`; what only the holders keep,
   by `Reachability.ComputeAvoiding`; an inspection row of one that does not apply is refused with why (`ObjectSetResolver`).
@@ -425,7 +425,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   interval). Cli: `trace --profile allocations` and `AllocationsCommand` (`allocations`). Benchmarks: `allocations`.
 - **Fixtures.** The leak fixtures and known answers (ADR-013), `WasteFixtures` (LeakyConsole `--waste`) and `Waste.json`
   [1.6]. `LeakyWpf` (a WPF app in code only, Windows targeting, run on Windows only: `--leak`, `--count`, `--clean`, `--live`) and `Wpf.json`,
-  checked by `WpfDetectorTests` [4.12].
+  checked by `WpfDetectorTests` [4.12; on .NET 8, 9 and 10 and the pile-up since 4.13].
 - **build/.** The worker deployment targets [0.1]; since 3.6 the scripts CI and the local gate share: `gate.sh` (the
   full gate, bash, replacing 1.9's `gate.ps1`), `test.sh` (a test tier: `fast` or `integration`, projects found rather
   than listed, TRX results), `fixture-dump.sh` (start LeakyConsole, dump it), `publish.sh` (self-contained builds, 2.3.6),

@@ -62,7 +62,7 @@ in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-
 | 4.10 | Analysis tabs | Closed | 2026-11-27 | sprint-4.10 |
 | 4.11 | Sunburst | Closed | 2026-11-27 | sprint-4.11 |
 | 4.12 | WPF leak detectors (optional) | Closed | 2026-11-30 | sprint-4.12 |
-| 4.13 | WPF detectors on .NET 8 and 9, and handlers from closed views | Planned | | |
+| 4.13 | WPF detectors on .NET 8 and 9, and handlers from closed views | Closed | 2026-12-01 | sprint-4.13 |
 
 ---
 
@@ -126,21 +126,8 @@ Owner decisions, 2026-11-18:
 
 ## Sprint 4.13: WPF detectors on .NET 8 and 9, and handlers from closed views
 
-Planned. Added by the owner on 2026-12-01 from the review of 4.12; the x:Name detector and what WPF keeps for an IBindingList stay
-in BACKLOG.md.
-
-Goal:
-1. The three WPF detectors checked on .NET 8 and 9's WPF, not only .NET 10's: LeakyWpf multi-targeted, and the acceptance run
-   (leaky and clean, with live look-alikes) per runtime. The first two holders' roots are thread statics, which .NET 8 does not
-   report as roots, so .NET 8 may need a fix, not only a check (review of 4.12, M16).
-2. Handlers piling up on one long-lived element (the main window watched by closed views' view models): the value-changed
-   detector counts the subscribers only WPF keeps, even while their element is live (review of 4.12, L29).
-
-Owner decisions, 2026-12-01:
-- The .NET 8 and 9 SDKs may be downloaded for this sprint. Or run it on claude-dev-2, whose own .NET 8 SDK is in
-  `C:\HeapScopeLarge`, with `dotnet.exe <dll>`, since Smart App Control blocks newly built programs there.
-
-Tasks: to be filled by /start-sprint.
+Closed 2026-12-01; its section is in [sprints/phase-4.md](sprints/phase-4.md) and its review in
+[reviews/sprint-4.13.md](reviews/sprint-4.13.md). ADR-020 is amended for it.
 
 ---
 

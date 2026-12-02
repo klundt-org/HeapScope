@@ -26,9 +26,9 @@ under the MIT License, whose text is below.
 
 | Package | Version | Copyright |
 |---|---|---|
-| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless and their platform packages (Avalonia.Skia, Avalonia.HarfBuzz, Avalonia.Win32, Avalonia.X11, Avalonia.FreeDesktop, Avalonia.FreeDesktop.AtSpi, Avalonia.Native, Avalonia.Remote.Protocol) | 12.1.6 | The AvaloniaUI Project |
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless and their platform packages (Avalonia.Skia, Avalonia.HarfBuzz, Avalonia.Win32, Avalonia.X11, Avalonia.FreeDesktop, Avalonia.FreeDesktop.AtSpi, Avalonia.Native, Avalonia.Remote.Protocol) | 12.2.0 | The AvaloniaUI Project |
 | Avalonia.Controls.DataGrid | 12.1.2 | The AvaloniaUI Project |
-| Avalonia.Fonts.Inter (the package; the Inter fonts in it are under the SIL Open Font License, below) | 12.1.6 | The AvaloniaUI Project |
+| Avalonia.Fonts.Inter (the package; the Inter fonts in it are under the SIL Open Font License, below) | 12.2.0 | The AvaloniaUI Project |
 | Azure.Core (via ClrMD) | 1.53.0 | Microsoft Corporation |
 | Azure.Identity (via ClrMD) | 1.21.0 | Microsoft Corporation |
 | CommunityToolkit.Mvvm | 8.4.2 | .NET Foundation and Contributors |
@@ -42,7 +42,7 @@ under the MIT License, whose text is below.
 | Microsoft.IdentityModel.Abstractions (via ClrMD) | 8.14.0 | Microsoft Corporation |
 | Microsoft.NET.StringTools | 17.6.3 | Microsoft Corporation |
 | Microsoft.Security.AntiSSRF (via ClrMD) | 1.0.0 | Microsoft Corporation |
-| MicroCom.Runtime (via Avalonia) | 0.11.6 | Nikita Tsukanov |
+| MicroCom.Runtime (via Avalonia) | 0.11.7 | Nikita Tsukanov |
 | Microsoft.VisualStudio.Threading.Only, Microsoft.VisualStudio.Validation (via StreamJsonRpc) | 18.7.23, 17.13.22 | Microsoft Corporation |
 | Nerdbank.MessagePack, Nerdbank.Streams (via StreamJsonRpc) | 1.3.88, 2.13.16 | Andrew Arnott |
 | Newtonsoft.Json (via StreamJsonRpc) | 13.0.4 | James Newton-King |
@@ -107,10 +107,10 @@ HeapScope ships no code under the GPL or the LGPL. This is checked again wheneve
 
 ### The Inter typeface inside Avalonia.Fonts.Inter
 
-The package Avalonia.Fonts.Inter 12.1.6 is MIT (The AvaloniaUI Project). The fonts it holds, Inter 3.019, are licensed
+The package Avalonia.Fonts.Inter 12.2.0 is MIT (The AvaloniaUI Project). The fonts it holds, Inter 3.019, are licensed
 under the SIL Open Font License, Version 1.1: Copyright 2016-2020 The Inter Project Authors,
 https://github.com/rsms/inter. "Inter" is a trademark of Rasmus Andersson. The fonts ship unmodified inside
-`Avalonia.Fonts.Inter.dll`; the full license text is in `licenses/Avalonia.Fonts.Inter.12.1.6/OFL.txt` in a published build
+`Avalonia.Fonts.Inter.dll`; the full license text is in `licenses/Avalonia.Fonts.Inter.12.2.0/OFL.txt` in a published build
 and in `build/licenses/Avalonia.Fonts.Inter/OFL.txt` in the source. The Open Font License covers the fonts only, not
 HeapScope or anything else in the build.
 
@@ -130,7 +130,7 @@ tracing and symbol lookup. Nothing in HeapScope calls them, and since sprint 3.6
 | xunit.v3 | 4.0.3 | Apache-2.0 | .NET Foundation |
 | Shouldly | 4.3.0 | BSD-3-Clause | Jake Ginnivan, Joseph Woodward, Simon Cropp and contributors |
 | Microsoft.CodeAnalysis.CSharp (DenseHeap fixture) | 5.12.0 | MIT | Microsoft Corporation |
-| Avalonia.BuildServices (build time, via Avalonia; its telemetry task is disabled by `Directory.Build.targets`) | 11.3.2 | MIT | The AvaloniaUI Project |
+| Avalonia.BuildServices (build time, via Avalonia; its telemetry task is disabled by `Directory.Build.targets`) | 12.0.0 | MIT | The AvaloniaUI Project |
 
 ## MIT License
 

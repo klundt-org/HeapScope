@@ -77,11 +77,22 @@ internal abstract class WpfLeakDetector : IInspection
 
     public SnapshotCapabilities Requires => SnapshotCapabilities.FieldValues;
 
+    /// <summary>
+    /// The statics read: every holder hangs off a static (WPF's thread statics, the descriptors' map), so a dump without them (a heap
+    /// dump of .NET 8 taken on Windows) would make every holder look unreachable and answer "0 found"; it is refused with what to capture.
+    /// </summary>
+    public SnapshotFacts RequiresFacts => SnapshotFacts.StaticsChecked;
+
+    public string ReadsThroughStatics => "finds what WPF keeps through its static fields";
+
     public InspectionKind Kind => InspectionKind.Leak;
 
     public bool UsesReachable => true;
 
     public abstract string Parameters { get; }
+
+    /// <summary>The rule's version, logged with each run: raised when what a detector counts changes.</summary>
+    public virtual int Version => 1;
 
     /// <summary>A byte per object by default, and the walk that avoids the holders: its bits, its stack and the holders' mask.</summary>
     public long WorkingBytes(HeapGraph graph) =>
@@ -190,12 +201,18 @@ internal abstract class WpfLeakDetector : IInspection
             }
         }
 
-        /// <summary>Records that <paramref name="holder"/> keeps objects counted under <paramref name="key"/>, with a detail word.</summary>
-        public void Held(int holder, int key, string detail)
+        /// <summary>
+        /// Records that <paramref name="holder"/> keeps objects counted under <paramref name="key"/>, with a detail word counted once
+        /// per call; a null detail records the holder only.
+        /// </summary>
+        public void Held(int holder, int key, string? detail)
         {
             _holders.Add((holder, key));
             var details = _details.GetValueOrDefault(key) ?? (_details[key] = new Dictionary<string, long>(StringComparer.Ordinal));
-            details[detail] = details.GetValueOrDefault(detail) + 1;
+            if (detail is not null)
+            {
+                details[detail] = details.GetValueOrDefault(detail) + 1;
+            }
         }
 
         /// <summary>The rows: keys with at least <paramref name="min"/> objects, most first.</summary>

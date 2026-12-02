@@ -91,16 +91,22 @@ public sealed class WpfDetectorTests : IClassFixture<WpfRuns>, IAsyncDisposable
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
-    // The holders the leaks are kept by, read in .NET 10's WPF.
+    // The holders the leaks are kept by, the same in the WPF of .NET 8, 9 and 10.
     private const string BindingRecord = "MS.Internal.Data.ValueChangedEventManager+ValueChangedRecord";
     private const string ViewRecord = "MS.Internal.Data.ViewRecord";
     private const string ChangeTracker = "MS.Internal.ComponentModel.PropertyChangeTracker";
+
+    // The behaviors on the live shell (under the pile-up threshold), and the closures and column helpers on one live element (over
+    // it, and still not a leak), as the fixture's WpfLeaks.ShellBehaviors and FanOut make them.
+    private const int ShellBehaviors = 5;
+    private const int FanOut = 12;
 
     [Theory]
     [InlineData("binding")]
     [InlineData("collection")]
     [InlineData("dp")]
     [InlineData("xname")]
+    [InlineData("pileup")]
     [InlineData("none")]
     public async Task The_fixture_starts_and_is_ready_with_each_leak(string leak)
     {
@@ -127,15 +133,21 @@ public sealed class WpfDetectorTests : IClassFixture<WpfRuns>, IAsyncDisposable
         var live = WpfRuns.Count;
         using (var dump = DumpAnalysis.Open(_runs.Leaky))
         {
+            // The WPF of the runtime under test (HEAPSCOPE_FIXTURE_RUNTIME, as CI runs each), not always .NET 10's.
+            dump.Runtime.ClrInfo.Version.Major.ShouldBe(TestPaths.FixtureRuntimeMajor);
             var reachable = dump.ReachableFromRoots();
             int Reachable(string type) => dump.Instances(type).Count(o => reachable.Contains(o.Address));
             Reachable("Fixtures.LeakyWpf.PlainCustomer").ShouldBe(WpfRuns.Count + live);
             Reachable("Fixtures.LeakyWpf.OrderLines").ShouldBe(WpfRuns.Count + live);
             Reachable("Fixtures.LeakyWpf.TextWatcher").ShouldBe(WpfRuns.Count + (2 * live), "the live watchers and helpers too");
             Reachable("Fixtures.LeakyWpf.NamedOrderButton").ShouldBe(WpfRuns.Count);
+            Reachable("Fixtures.LeakyWpf.ClosedViewModel").ShouldBe(WpfRuns.Count);
+            Reachable("Fixtures.LeakyWpf.OpenViewModel").ShouldBe(live);
+            Reachable("Fixtures.LeakyWpf.ShellBehavior").ShouldBe(ShellBehaviors);
             Reachable(BindingRecord).ShouldBe(WpfRuns.Count + live);
             Reachable(ViewRecord).ShouldBe(WpfRuns.Count + live);
-            Reachable(ChangeTracker).ShouldBe(WpfRuns.Count + (2 * live));
+            Reachable("Fixtures.LeakyWpf.ColumnHelper").ShouldBe(FanOut);
+            Reachable(ChangeTracker).ShouldBe(WpfRuns.Count + (2 * live) + 3, "a tracker per watched element, the two shells and the grid included");
 
             // The known answer's roots: each reaches its item type, thread statics read on the dispatcher's thread.
             foreach (var root in KnownAnswer.Load("Wpf").Roots!)
@@ -154,9 +166,11 @@ public sealed class WpfDetectorTests : IClassFixture<WpfRuns>, IAsyncDisposable
             Reachable("Fixtures.LeakyWpf.NotifyingCustomer").ShouldBe(0);
             Reachable("Fixtures.LeakyWpf.TextWatcher").ShouldBe(2 * live);
             Reachable("Fixtures.LeakyWpf.NamedOrderButton").ShouldBe(0);
+            Reachable("Fixtures.LeakyWpf.ClosedViewModel").ShouldBe(0);
+            Reachable("Fixtures.LeakyWpf.OpenViewModel").ShouldBe(live);
             Reachable(BindingRecord).ShouldBe(live);
             Reachable(ViewRecord).ShouldBe(live);
-            Reachable(ChangeTracker).ShouldBe(2 * live);
+            Reachable(ChangeTracker).ShouldBe((2 * live) + 2, "the live shell's and the grid's trackers too");
         }
     }
 
@@ -169,7 +183,8 @@ public sealed class WpfDetectorTests : IClassFixture<WpfRuns>, IAsyncDisposable
         listed.Where(i => i.Name.StartsWith("wpf-", StringComparison.Ordinal)).ShouldAllBe(i => i.NotApplicable == null && i.Unavailable == null);
 
         var misses = new List<string>();
-        foreach (var detection in KnownAnswer.Load("Wpf").Detections!)
+        var detections = KnownAnswer.Load("Wpf").Detections!;
+        foreach (var detection in detections)
         {
             var rows = await RowsAsync(leaky, detection.Detector);
             var row = rows.FirstOrDefault(r => r["Type"] == detection.Key);
@@ -184,7 +199,7 @@ public sealed class WpfDetectorTests : IClassFixture<WpfRuns>, IAsyncDisposable
             }
 
             // One row per leak: nothing else of the process is reported, the live look-alikes included.
-            if (rows.Count != 1)
+            if (rows.Count != detections.Count(d => d.Detector == detection.Detector))
             {
                 misses.Add($"{detection.Detector} has {rows.Count} rows: {string.Join(", ", rows.Select(r => r["Type"] + " " + r["Objects"]))}");
             }

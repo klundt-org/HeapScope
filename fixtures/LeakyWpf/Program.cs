@@ -28,7 +28,7 @@ using Fixtures.Leaks;
 namespace Fixtures.LeakyWpf;
 
 /// <summary>
-/// Usage: LeakyWpf [--leak all|none|binding,collection,dp,xname] [--count N] [--clean] [--live] [--parent-pid PID]. Makes each WPF leak
+/// Usage: LeakyWpf [--leak all|none|binding,collection,dp,xname,pileup] [--count N] [--clean] [--live] [--parent-pid PID]. Makes each WPF leak
 /// N times on its own dispatcher (an STA thread, no window shown), or with --clean the same work done right, and with --live the
 /// same patterns N times still in use (look-alikes no detector may count), then prints
 /// "READY pid=&lt;pid&gt;" and keeps its dispatcher running until killed or its parent exits, so a test can capture a dump.

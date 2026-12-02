@@ -9,7 +9,7 @@ then tested against the same files.
 
 Since sprint 4.7 the fixtures build for net8.0, net9.0 and net10.0, and `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests
 and `build/fixture-dump.sh` run (net10.0 when unset). CI checks the answers on .NET 8 and 9 as well as 10, on Windows and
-Linux (the known answer classes and `check-known-answers.sh`). No answer differs by runtime; one that does is stated in its file. LeakyWpf (sprint 4.12) builds for net10.0-windows only, so `Wpf.json` is checked on Windows with .NET 10 alone.
+Linux (the known answer classes and `check-known-answers.sh`). No answer differs by runtime; one that does is stated in its file. LeakyWpf (sprint 4.12) builds for the same three runtimes since 4.13, so `Wpf.json` is checked on Windows with each.
 A heap dump of .NET 8 taken on Windows leaves out the statics, so the tests take full dumps of .NET 8.
 
 ## Format version 1
@@ -55,6 +55,6 @@ requests and a current one after 50 more, for every leak and for the clean workl
 items per leak with a 32 byte payload and 64 event publishers (so invocation lists are multicast), 500 semantic items,
 20 runtime kind items, 300 late garbage items, 200 retention pattern items, and the inspection and waste fixtures.
 
-The WPF runs (sprint 4.12, `WpfDetectorTests`, Windows only) start LeakyWpf with `--leak all --count 300 --live`, and again with
+The WPF runs (sprint 4.12, `WpfDetectorTests`, Windows only, on each runtime since 4.13) start LeakyWpf with `--leak all --count 300 --live`, and again with
 `--clean --live`, and dump each once it is ready: the live look-alikes (WPF holds them as it holds the leaks, but the app reaches them)
 must not be counted. LeakyWpf builds on every system (Windows targeting); its tests skip elsewhere and say why.

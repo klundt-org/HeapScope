@@ -13,7 +13,7 @@ Outside a sprint:
 Built in sprint 4.8:
 - The memory the drop before the mapped switch did not return (from 4.7): a local of the frame that loaded the graph kept it alive
   through the collection, in the worker and in `load-dump` (budgets.md); the switch runs after that frame returns now. The 8 GB
-  dump's figure is still to be measured again on claude-dev-2.
+  dump, measured again on 2026-12-01 (v4.12.0, claude-dev-2): 51 MB after the drop (1,866 MB in 4.7), the worker 44 MB (budgets.md).
 - A snapshot note when a load kept its references in memory (F12), and the graph's columns split into private and file-backed
   bytes for the memory mode's log (F13; the choice still counts all the columns, review M4).
 - A session document read during a save on Windows (the readers test, one run in five): read again briefly before "missing".
@@ -24,6 +24,14 @@ Built in sprint 4.8:
   Sprint 4.9's last full run (2026-11-27) failed three that pass alone: the load cancel (2.7 s against 2 s), the sample's
   CLI start (no "Stop it:" within 60 s), and `StartFailureTests`, whose message left out the log folder: find what that one
   shares with tests running beside it.
+- A live recording that does not start in 30 s (the `RecordedRun` fixture of `AllocatedBetweenTests`): seen three times, in
+  the 4.6 gate, on PR #103 (2026-11-27) and on PR #101 (2026-12-01, Windows CI); each rerun passed. Its cause is the Medium item
+  from sprint 4.7 below. The owner chose (2026-12-01) a short fix sprint after the marketing work, with the churn test made steady
+  under load (on PR #112 it failed under load in Windows CI and passed on the rerun).
+- A worker crash on Linux CI (2026-12-01, PR #106, once; its rerun passed): the CI step that captures the fixture on .NET 9 with
+  the CLI and opens it saw the worker exit with SIGSEGV (exit code 139) at "Reading objects 100.0%", 1.2 s into the open. The
+  change was help text only, so the crash is native (likely the DAC) and intermittent. If it recurs, keep the worker's log and
+  the dump from the CI artifacts and find where it fails.
 
 Swept in sprint 3.12:
 - The intermittent dispatcher lag under load (from 0.3) and the worker's Server GC threads (from 0.3): traced (tasks 3 and
@@ -86,8 +94,11 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   an element taken out of the tree to be shown again looks the same as a leaked one; it needs both `_parent` fields, logical and
   visual, and a rule for the scope's owner); the binding rows naming the bound property (the descriptor's name, a string read from
   the dump); retained bytes on the WPF rows (they count the kept objects' own bytes, like the 2.6 detectors); what WPF keeps for an
-  IBindingList (a DataView, a BindingList), now left out unverified, with its own cause and fix if it is kept. Planned in sprint
-  4.13 (owner, 2026-12-01): the holders checked on .NET 8 and 9's WPF, and handlers piling up on one long-lived element.
+  IBindingList (a DataView, a BindingList), now left out unverified, with its own cause and fix if it is kept. Built in sprint
+  4.13: the holders checked on .NET 8 and 9's WPF, and handlers piling up on an element still in use. Left from its review: weak
+  handler wrappers (a subscriber holding the real one through a WeakReference) told apart from a pile-up; a pile cut at
+  `MaxHandlers` tested and counted in Unread; an integration run on a .NET 8 heap dump of LeakyWpf (the refusal, tested by its
+  rule only); a pile of several view model types on one element (review of 4.13, L13).
 - Capabilities beyond snapshots (peer review 4.5 M12, its other half; sprint 4.12 built "applies" for inspections only): platform and
   environment requirements for features and lessons (a WPF lesson on Windows only, capture or live sessions per system), said as
   the inspections say "does not apply".

@@ -386,6 +386,14 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   unread is unread), the descriptor tables avoided (none found: every tracker unread, so the run is refused with the layout message)
   and the records whose table could not be read (unread), the handler lists cut at the cap; then the first 50 kept types with their counts and what fell
   under the threshold. "Scanned" and "left out" count holders. Their parameters name the threshold, the holder type and the rule.
+  Since 4.13 the value-changed detector (version 2, `MinPerElement` in its parameters) also gives, for the elements the app still
+  reaches, the handlers whose subscriber only WPF keeps that could not be traced to their object, and those whose object holds a
+  type whose interfaces could not be read (both unread, also said in the note), with whether WPF's interfaces could be read in the
+  dump at all and how many watched elements were asked, those left out as live by reason (closures or
+  delegates whose object the app reaches, those holding another live WPF element with its type, closures made without an object or
+  delegates to a static method), each reason by type and element, and each group by subscriber type and element: those piled up
+  (subscribers and handlers, the element's type and address) and those under the threshold, largest first, both capped at 50. A
+  contested row or a missed pile-up is traced to its element from the log alone.
 - Right answers (sprint 4.6): an inspection that could not read some of what it checks logs "could not read N of M {what}" with its rule,
   version and basis (which names what it probed), and says it in the answer's note; one that read none is refused with the same line before
   it. The growing static collections detector's basis names the collections in static storage no field names, by type, and the counts it
