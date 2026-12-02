@@ -24,6 +24,10 @@ Built in sprint 4.8:
   Sprint 4.9's last full run (2026-11-27) failed three that pass alone: the load cancel (2.7 s against 2 s), the sample's
   CLI start (no "Stop it:" within 60 s), and `StartFailureTests`, whose message left out the log folder: find what that one
   shares with tests running beside it.
+- A live recording that does not start in 30 s (the `RecordedRun` fixture of `AllocatedBetweenTests`): seen three times, in
+  the 4.6 gate, on PR #103 (2026-11-27) and on PR #101 (2026-12-01, Windows CI); each rerun passed. Its cause is the Medium item
+  from sprint 4.7 below. The owner chose (2026-12-01) a short fix sprint after the marketing work, with the churn test made steady
+  under load (on PR #112 it failed under load in Windows CI and passed on the rerun).
 - A worker crash on Linux CI (2026-12-01, PR #106, once; its rerun passed): the CI step that captures the fixture on .NET 9 with
   the CLI and opens it saw the worker exit with SIGSEGV (exit code 139) at "Reading objects 100.0%", 1.2 s into the open. The
   change was help text only, so the crash is native (likely the DAC) and intermittent. If it recurs, keep the worker's log and
