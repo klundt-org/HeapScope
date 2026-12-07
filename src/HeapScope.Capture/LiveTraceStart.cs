@@ -28,4 +28,5 @@ namespace HeapScope.Capture;
 /// <param name="NamesPath">A short trace that names the methods compiled before, deleted when the recording ends; null without one.</param>
 /// <param name="NamesProblem">Why there is none, in words for the log.</param>
 /// <param name="NamesTime">How long recording the names took.</param>
-public sealed record LiveTraceStart(string Path, string? NamesPath, string? NamesProblem, TimeSpan NamesTime);
+/// <param name="Steps">Each step of the start with its time, for the log: the names session's start and stop, the recording's start.</param>
+public sealed record LiveTraceStart(string Path, string? NamesPath, string? NamesProblem, TimeSpan NamesTime, string? Steps = null);

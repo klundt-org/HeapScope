@@ -75,6 +75,9 @@ public sealed class TraceTests(RunningApi shared) : IClassFixture<RunningApi>, I
         var start = await started.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
         start.Path.ShouldBe(path);
         start.NamesProblem.ShouldBeNull();
+        StepNames(start.Steps).ShouldBe(
+            ["names session asked", "names session started", "names stop answered (its rundown written)", "names written", "recording session asked", "recording session started"],
+            "each step of the start is timed for the log (sprint 5.1)");
         var names = Read(start.NamesPath.ShouldNotBeNull());
         names.GetValueOrDefault(s_rundown).ShouldBeGreaterThan(0, "the methods compiled before the recording");
         names.Keys.ShouldNotContain(s_systemRuntime);
@@ -205,6 +208,10 @@ public sealed class TraceTests(RunningApi shared) : IClassFixture<RunningApi>, I
         source.Process();
         return counts;
     }
+
+    /// <summary>The steps of a live start's log text ("names session asked at 0 ms, ..."), without their times.</summary>
+    internal static string[] StepNames(string? steps) =>
+        [.. System.Text.RegularExpressions.Regex.Matches(steps ?? string.Empty, @"(?:^|, )(.+?) at [\d,]+ ms").Select(m => m.Groups[1].Value)];
 
     [System.Diagnostics.Tracing.EventSource(Name = "System.Runtime")]
     private sealed class SystemRuntimeName : System.Diagnostics.Tracing.EventSource;

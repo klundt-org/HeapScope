@@ -81,6 +81,45 @@ public sealed class AllocationRecordingTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
+    // Sprint 5.1: a start that gives up logs where it spent its time, through the trace service's wrapping, and the run hears why.
+    [Fact]
+    public async Task A_start_that_gives_up_logs_the_steps_it_took()
+    {
+        const string Steps = "names session asked at 0 ms, names session started at 40 ms, recording session asked at 900 ms, recording session given up at 30,900 ms";
+        var logger = new RecordingLogger();
+        var problems = new List<string>();
+        var told = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recording = AllocationRecording.Start(
+            _folder,
+            Guid.NewGuid(),
+            42,
+            limitBytes: 1L << 40,
+            static (_, _) => Task.FromException<TraceResult>(new CaptureFailedException(
+                CaptureFailure.TargetExited,
+                "Process 42 did not answer the start of a recording within 30 s.",
+                new TargetUnavailableException("Process 42 did not answer the start of a recording within 30 s.") { Evidence = Steps })),
+            TimeProvider.System,
+            logger,
+            () => [],
+            (message, _) =>
+            {
+                lock (problems)
+                {
+                    problems.Add(message);
+                }
+
+                told.TrySetResult();
+            },
+            TimeSpan.FromSeconds(1));
+
+        await told.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        await recording.DisposeAsync();
+
+        logger.Lines.ShouldContain(l => l.Contains("start took these steps: " + Steps, StringComparison.Ordinal));
+        problems.ShouldHaveSingleItem().ShouldContain("did not answer the start of a recording");
+        AllocationRecording.StartEvidence(new InvalidOperationException("other")).ShouldBeNull();
+    }
+
     // Peer review 4.5 H11: the disk of the trace's own folder, on every system; a check that fails is tried again, five in a row stop it.
     [Theory]
     [InlineData(4, false)]

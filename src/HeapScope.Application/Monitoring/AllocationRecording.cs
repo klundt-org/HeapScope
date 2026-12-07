@@ -164,12 +164,13 @@ internal sealed class AllocationRecording : IAsyncDisposable
     {
         Volatile.Write(ref _recording, true);
         _logger.LogInformation(
-            "Monitoring run {RunId} (pid {Pid}): the allocation trace {Path} is being written; names of the methods compiled so far {Names} in {NamesMs:N0} ms",
+            "Monitoring run {RunId} (pid {Pid}): the allocation trace {Path} is being written; names of the methods compiled so far {Names} in {NamesMs:N0} ms; its start: {Steps}",
             _runId,
             _processId,
             start.Path,
             start.NamesProblem ?? "recorded",
-            start.NamesTime.TotalMilliseconds);
+            start.NamesTime.TotalMilliseconds,
+            start.Steps ?? "not timed");
         _started?.Invoke(start);
     }
 
@@ -200,8 +201,28 @@ internal sealed class AllocationRecording : IAsyncDisposable
         if (trace.IsFaulted && !_stop.IsCancellationRequested)
         {
             var error = trace.Exception!.InnerException ?? trace.Exception;
+            if (StartEvidence(error) is { } steps)
+            {
+                // Where a start that gave up spent its time (sprint 5.1): the names session, its rundown, the recording's start.
+                _logger.LogInformation("Monitoring run {RunId} (pid {Pid}): the allocation trace's start took these steps: {Steps}", _runId, _processId, steps);
+            }
+
             _problem($"The allocation trace stopped: {error.Message} The run goes on without it.", error);
         }
+    }
+
+    /// <summary>The timed steps a recording's start took before it gave up, from the failure or one it wraps; null without them.</summary>
+    internal static string? StartEvidence(Exception? error)
+    {
+        for (var e = error; e is not null; e = e.InnerException)
+        {
+            if (e is TargetUnavailableException { Evidence: { Length: > 0 } evidence })
+            {
+                return evidence;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

@@ -63,7 +63,7 @@ in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-
 | 4.11 | Sunburst | Closed | 2026-11-27 | sprint-4.11 |
 | 4.12 | WPF leak detectors (optional) | Closed | 2026-11-30 | sprint-4.12 |
 | 4.13 | WPF detectors on .NET 8 and 9, and handlers from closed views | Closed | 2026-12-01 | sprint-4.13 |
-| 5.1 | Steady CI: the recording start and the churn test | Planned | | |
+| 5.1 | Steady CI: the recording start and the churn test | In Progress | | |
 
 ---
 
@@ -105,6 +105,47 @@ Owner decisions, 2026-12-03:
 | Sprint | Title | Size | What |
 |---|---|---|---|
 | 5.1 | Steady CI: the recording start and the churn test | S | Two flaky tests that cost CI reruns (BACKLOG.md): a live recording that does not start in 30 s (the `RecordedRun` fixture of `AllocatedBetweenTests`, seen three times), whose cause is still open, and the churn sample test under load. |
+
+## Sprint 5.1: Steady CI: the recording start and the churn test
+
+In Progress (started 2026-12-06, on the owner's word).
+
+Goal in one sentence: a live run's allocation recording starts on a busy machine as it does on an idle one, so the tests that
+wait for it stop failing now and then.
+
+Found at the start: the two flaky tests are one bug, and it reaches users. The churn test failed on PR #112 with the same reason as
+the `RecordedRun` fixture on #101 and `LiveWorkflowTests` on #114: "did not answer the start of a recording within 30 s".
+`TraceRecorder.RecordLiveAsync` first records a short names session and stops it, which makes the runtime write the names of
+every method compiled so far (the rundown), and only then starts the recording. The runtime's diagnostics server answers one
+request at a time, so a rundown slowed by load can hold the recording's start past its 30 s; the run then goes on without its
+allocations. The time of the names session is logged only when the recording starts, so a failed start has no evidence.
+
+Tasks:
+1. [ ] Each step of a live recording's start is logged with its time, whether the start succeeds or fails: the names session's
+   start, its stop (answered, or let go after its wait), and the recording session's start. Tests: a live start on a fixture
+   process logs the steps in order; a start that gives up logs the steps it took.
+2. [ ] A load reproduction: an integration test that runs only on request (an environment variable) starts N live recordings of
+   the churn sample beside a CPU load of two busy threads per processor, and reports each step's time and the failed starts.
+   Measured before the fix. Test: the reproduction itself; how to run it in DEVELOPER.md.
+3. [ ] The fix (owner's option A): the recording session starts first, and the names session runs once it records. Started is
+   still raised once the names file is written or given up, so the reader reads a whole names file before the recording, as
+   now. Tests: the live trace tests as they are; the logged order (recording, then names); the reproduction with no failed
+   start, measured after the fix.
+4. [ ] What else waits behind a rundown under load: the reproduction also records the run's first counter sample and a gcdump
+   capture made while the names session runs. Fixed only if they fail there (decision 4).
+5. [ ] The churn test's `diff --allocated` (past its 2 min once, 2026-11-27): timed in the reproduction; if it runs long, find why,
+   and the bound follows the measurement (decision 5).
+6. [ ] The tests that wait for a recording (`RecordedRun`, the churn test, `LiveWorkflowTests`) say on a timeout what the run
+   logged about its start. Test: their messages, read in a run that gives up.
+7. [ ] Docs: ADR-037 amended (the order of the two sessions), logging.md (the start's steps), DEVELOPER.md (the reproduction),
+   the measurements, BACKLOG.md (the flaky items it closes), the release notes and the CLI package's notes.
+
+**Decisions**
+- Owner, 2026-12-06 (the recommended defaults): option A, the recording first and the names after; ADR-037 is amended for it;
+  evidence first (task 1 and the load reproduction before the fix); the counters and captures are fixed only if the reproduction
+  shows them failing; the churn test's diff is measured there and its bound set from the measurement; the user-facing text stays
+  as it is (any new wording is a draft for the owner); the owner grants this sprint phase 4's autonomy: a green sprint PR is
+  merged and tagged without asking, and releases wait for the owner's word.
 
 ---
 

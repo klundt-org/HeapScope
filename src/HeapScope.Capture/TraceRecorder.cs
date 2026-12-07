@@ -114,7 +114,7 @@ public static class TraceRecorder
         {
             await using (file.ConfigureAwait(false))
             {
-                using var session = await StartAsync(processId, Providers(profile), cancellationToken).ConfigureAwait(false);
+                using var session = await StartAsync(processId, Providers(profile), null, cancellationToken).ConfigureAwait(false);
                 stoppedEarly = await CopyAsync(session, file, duration, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -158,16 +158,17 @@ public static class TraceRecorder
         string? failed = null;
         try
         {
-            var problem = noNames ?? await RecordNamesAsync(processId, names, cancellationToken).ConfigureAwait(false);
-            var start = new LiveTraceStart(fullPath, problem is null ? names : null, problem, stopwatch.Elapsed);
+            var steps = new StartSteps();
+            var problem = noNames ?? await RecordNamesAsync(processId, names, steps, cancellationToken).ConfigureAwait(false);
+            var namesTime = stopwatch.Elapsed;
             stopwatch.Restart();
             var file = PrivateFiles.Open(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete, 1, FileOptions.Asynchronous);
             created = true;
             await using (file.ConfigureAwait(false))
             {
-                using var session = await StartAsync(processId, [.. Providers(TraceProfile.Allocations), Counter(counterInterval)], cancellationToken).ConfigureAwait(false);
+                using var session = await StartAsync(processId, [.. Providers(TraceProfile.Allocations), Counter(counterInterval)], steps, cancellationToken).ConfigureAwait(false);
                 recording = true;
-                started?.Invoke(start);
+                started?.Invoke(new LiveTraceStart(fullPath, problem is null ? names : null, problem, namesTime, steps.ToString()));
                 stoppedEarly = await CopyAsync(session, file, duration, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -203,7 +204,7 @@ public static class TraceRecorder
     private static readonly TimeSpan s_namesTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>A session that is stopped at once, for its rundown: why it wrote none, or null.</summary>
-    private static async Task<string?> RecordNamesAsync(int processId, string path, CancellationToken cancellationToken)
+    private static async Task<string?> RecordNamesAsync(int processId, string path, StartSteps steps, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(s_namesTimeout);
@@ -212,45 +213,57 @@ public static class TraceRecorder
             var file = PrivateFiles.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous);
             await using (file.ConfigureAwait(false))
             {
+                steps.Mark("names session asked");
                 using var session = await new DiagnosticsClient(processId)
                     .StartEventPipeSessionAsync([new EventPipeProvider("Microsoft-Windows-DotNETRuntime", EventLevel.Informational, LoaderKeyword)], requestRundown: true, circularBufferMB: 256, limit.Token)
                     .ConfigureAwait(false);
+                steps.Mark("names session started");
                 var copy = session.EventStream.CopyToAsync(file, CancellationToken.None);
 
                 // One that is not waited for (the limit passed) ends with the session: its error is nobody's.
                 _ = copy.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-                await SessionStop.StopAsync(session, s_namesTimeout).ConfigureAwait(false);
+                steps.Mark(await SessionStop.StopAsync(session, s_namesTimeout).ConfigureAwait(false) ? "names stop answered (its rundown written)" : "names stop let go, unanswered");
                 await copy.WaitAsync(limit.Token).ConfigureAwait(false);
+                steps.Mark("names written");
             }
 
             return null;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
+            steps.Mark("names given up");
             return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"not done in {s_namesTimeout.TotalSeconds:N0} s");
         }
         catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnauthorizedAccessException or IOException or ObjectDisposedException)
         {
             // The recording itself says what is wrong, if it fails too; a names session let go ends its copy this way.
+            steps.Mark("names failed: " + ex.GetType().Name);
             return $"{ex.GetType().Name}: {ex.Message}";
         }
     }
 
-    private static async Task<EventPipeSession> StartAsync(int processId, IReadOnlyList<EventPipeProvider> providers, CancellationToken cancellationToken)
+    private static async Task<EventPipeSession> StartAsync(int processId, IReadOnlyList<EventPipeProvider> providers, StartSteps? steps, CancellationToken cancellationToken)
     {
         // Bounded: a process that does not answer the start (frozen) ends the recording with a reason, not a wait.
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(s_startWait);
         try
         {
-            return await new DiagnosticsClient(processId)
+            steps?.Mark("recording session asked");
+            var session = await new DiagnosticsClient(processId)
                 .StartEventPipeSessionAsync(providers, requestRundown: true, circularBufferMB: 256, limit.Token)
                 .WaitAsync(limit.Token)
                 .ConfigureAwait(false);
+            steps?.Mark("recording session started");
+            return session;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TargetUnavailableException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Process {processId} did not answer the start of a recording within {s_startWait.TotalSeconds:N0} s. If it is stopped in a debugger, let it run, then record again."));
+            steps?.Mark("recording session given up");
+            throw new TargetUnavailableException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Process {processId} did not answer the start of a recording within {s_startWait.TotalSeconds:N0} s. If it is stopped in a debugger, let it run, then record again."))
+            {
+                Evidence = steps?.ToString(),
+            };
         }
         catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnauthorizedAccessException)
         {
@@ -313,6 +326,34 @@ public static class TraceRecorder
 
     /// <summary>How long a stopped session may take to end its stream (the rundown) before the recording stops waiting.</summary>
     private static readonly TimeSpan s_streamEndTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// The steps of a live recording's start, each with its time since the first: the log's evidence of where a slow start spent
+    /// its time, whether it started or gave up.
+    /// </summary>
+    private sealed class StartSteps
+    {
+        private readonly Stopwatch _since = Stopwatch.StartNew();
+        private readonly System.Text.StringBuilder _text = new();
+        private readonly Lock _gate = new();
+
+        public void Mark(string step)
+        {
+            lock (_gate)
+            {
+                _text.Append(_text.Length == 0 ? string.Empty : ", ")
+                    .Append(System.Globalization.CultureInfo.InvariantCulture, $"{step} at {_since.Elapsed.TotalMilliseconds:N0} ms");
+            }
+        }
+
+        public override string ToString()
+        {
+            lock (_gate)
+            {
+                return _text.ToString();
+            }
+        }
+    }
 
     /// <summary>How long a recording's start waits for the target.</summary>
     private static readonly TimeSpan s_startWait = TimeSpan.FromSeconds(30);
