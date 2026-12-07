@@ -419,6 +419,15 @@ dotnet test --solution HeapScope.sln
 - Tests that need gigabyte heaps or dumps (DenseHeap, the CLI Ctrl+C capture, `SnapshotTests`) run alone in
   `HeavyTestsCollection`, so they cannot slow other tests into timeouts. The CLI Ctrl+C capture also carries
   `Category=Slow`.
+- Tests that wait for a live recording to start (`SampleTests`, `LiveWorkflowTests`, `AllocatedBetweenTests`) run alone, after
+  the others, in `LiveRecordingCollection` (sprint 5.1), in the light tier so Linux runs them too: a recording's start is a request
+  the target answers within 30 s, and in CI the test process, busy with the tests beside it, sent its own requests too late. On a
+  timeout they say what the run logged about its start (`MonitorLogs`).
+- The start under load (sprint 5.1, `LoadedStartTests`): runs only with `HEAPSCOPE_LOAD_REPRO=<runs>[,<busy processes per
+  processor>[,<processors>]]`, for example `10,4,2`. Each run repeats the churn test's steps beside that many busy processes, on
+  that many processors (Windows: the test process's mask, which the processes it starts keep), and the report (each start's
+  steps, the first counter sample, an early gcdump, the diff) goes to the test's output and `artifacts/load-repro/`. It fails when
+  a recording did not start. It loads the machine for 10 to 20 minutes; stop other work first.
 - Benchmarks: `dotnet run -c Release --project perf/HeapScope.Benchmarks -- <benchmark> [options]`. See
   section 6.
 

@@ -110,35 +110,43 @@ Owner decisions, 2026-12-03:
 
 In Progress (started 2026-12-06, on the owner's word).
 
-Goal in one sentence: a live run's allocation recording starts on a busy machine as it does on an idle one, so the tests that
-wait for it stop failing now and then.
+Goal in one sentence: the tests that wait for a live recording stop failing now and then, and a recording's start says in
+the log where its time went, whether it starts or gives up.
 
-Found at the start: the two flaky tests are one bug, and it reaches users. The churn test failed on PR #112 with the same reason as
-the `RecordedRun` fixture on #101 and `LiveWorkflowTests` on #114: "did not answer the start of a recording within 30 s".
-`TraceRecorder.RecordLiveAsync` first records a short names session and stops it, which makes the runtime write the names of
-every method compiled so far (the rundown), and only then starts the recording. The runtime's diagnostics server answers one
-request at a time, so a rundown slowed by load can hold the recording's start past its 30 s; the run then goes on without its
-allocations. The time of the names session is logged only when the recording starts, so a failed start has no evidence.
+Found at the start: the two flaky tests are one failure. The churn test failed on PR #112 with the same reason as the
+`RecordedRun` fixture on #101 and `LiveWorkflowTests` on #114: "did not answer the start of a recording within 30 s". A live
+recording first records a short names session, then starts the recording; the first guess was that the names session's rundown
+held the recording's start up in the target.
+
+Found by the load reproduction (task 2; 10 runs each, the churn test's steps, before any fix):
+- 24 processors, two busy threads per processor inside the test process: no recording failed to start; each start took under 2 s,
+  the names session's rundown under 1 s.
+- 2 processors, four busy threads per processor inside the test process: 2 of 10 did not start. In one, the names session's start
+  was not answered in 15 s and then the recording's not in 30 s: nothing was answered, and no rundown was involved. In the other the
+  run's counters were not answered either and the run ended at 30 s.
+- 2 processors, four busy processes per processor outside the test process: none failed; starts took 1 to 3 s.
+So the process that asks was too busy to send its requests in time, not the target: in CI that is the test process, running many
+integration tests side by side (all the failures were in Windows CI). The app asks from its UI process, which does no analysis.
+Option A (the recording first) would not have helped, and was dropped with the owner.
 
 Tasks:
-1. [ ] Each step of a live recording's start is logged with its time, whether the start succeeds or fails: the names session's
-   start, its stop (answered, or let go after its wait), and the recording session's start. Tests: a live start on a fixture
-   process logs the steps in order; a start that gives up logs the steps it took.
-2. [ ] A load reproduction: an integration test that runs only on request (an environment variable) starts N live recordings of
-   the churn sample beside a CPU load of two busy threads per processor, and reports each step's time and the failed starts.
-   Measured before the fix. Test: the reproduction itself; how to run it in DEVELOPER.md.
-3. [ ] The fix (owner's option A): the recording session starts first, and the names session runs once it records. Started is
-   still raised once the names file is written or given up, so the reader reads a whole names file before the recording, as
-   now. Tests: the live trace tests as they are; the logged order (recording, then names); the reproduction with no failed
-   start, measured after the fix.
-4. [ ] What else waits behind a rundown under load: the reproduction also records the run's first counter sample and a gcdump
-   capture made while the names session runs. Fixed only if they fail there (decision 4).
-5. [ ] The churn test's `diff --allocated` (past its 2 min once, 2026-11-27): timed in the reproduction; if it runs long, find why,
-   and the bound follows the measurement (decision 5).
-6. [ ] The tests that wait for a recording (`RecordedRun`, the churn test, `LiveWorkflowTests`) say on a timeout what the run
-   logged about its start. Test: their messages, read in a run that gives up.
-7. [ ] Docs: ADR-037 amended (the order of the two sessions), logging.md (the start's steps), DEVELOPER.md (the reproduction),
-   the measurements, BACKLOG.md (the flaky items it closes), the release notes and the CLI package's notes.
+1. [x] Each step of a live recording's start is logged with its time, whether the start succeeds or fails: the names session's
+   start, its stop (answered, or let go after its wait), and the recording session's start. Tests:
+   `A_live_trace_can_be_read_beside_its_recording_and_ends_whole` (the steps in order) and
+   `A_start_that_gives_up_logs_the_steps_it_took` (a start that gave up, through the trace service's wrapping).
+2. [x] A load reproduction, `LoadedStartTests`, that runs only on request (`HEAPSCOPE_LOAD_REPRO`): N runs of the churn test's
+   steps beside busy processes, on a number of processors; it reports each start's steps, the first counter sample, an early
+   gcdump and the diff, and fails when a recording did not start. Measured as above; how to run it is in DEVELOPER.md.
+3. [x] The tests that wait for a live recording (`SampleTests`, `LiveWorkflowTests`, `AllocatedBetweenTests`) run alone, after
+   the others, in `LiveRecordingCollection`, in the light tier so Linux runs them too (owner's option 1). Test: the gate and CI.
+4. [x] What else waits under load: the first counter sample came up to 29 s late with the load outside the test process, but
+   always came; an early gcdump took up to 19 s and never failed. No change (decision 4).
+5. [x] The churn test's `diff --allocated`: in the reproduction every diff failed because the analysis worker did not open its
+   pipe within 30 s, a load much harsher than CI's, where the worker starts. Running the churn test alone (task 3) keeps its 2 min
+   bound; no change (decision 5).
+6. [x] The tests that wait for a recording say on a timeout what the run logged about its start (`MonitorLogs`).
+7. [ ] Docs: logging.md (the start's steps), DEVELOPER.md (the collection and the reproduction), BACKLOG.md (the flaky item
+   explained; a more patient start as a reminder), the release notes and the CLI package's notes.
 
 **Decisions**
 - Owner, 2026-12-06 (the recommended defaults): option A, the recording first and the names after; ADR-037 is amended for it;
@@ -146,6 +154,11 @@ Tasks:
   shows them failing; the churn test's diff is measured there and its bound set from the measurement; the user-facing text stays
   as it is (any new wording is a draft for the owner); the owner grants this sprint phase 4's autonomy: a green sprint PR is
   merged and tagged without asking, and releases wait for the owner's word.
+- Owner, 2026-12-06, after the reproduction: option A is dropped (ADR-037 stays as it is). Option 1: the tests that wait for a
+  recording run alone; the product is unchanged but for the logged steps. Option 2, a start asked once more (60 s in all) before
+  "did not answer", is a reminder in BACKLOG.md, to do only if a user's log shows a start that gave up while the target was alive:
+  it would report a target stopped in a debugger after 60 s instead of 30, and nothing but an overloaded test process has shown
+  the problem.
 
 ---
 

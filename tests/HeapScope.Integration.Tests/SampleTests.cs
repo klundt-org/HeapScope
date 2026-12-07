@@ -38,6 +38,7 @@ namespace HeapScope.Integration.Tests;
 /// and the steady allocation scenario's call site is what an allocation trace names first.
 /// </summary>
 [Trait("Category", "Integration")]
+[Collection(nameof(LiveRecordingCollection))]
 public sealed class SampleTests : IDisposable
 {
     private readonly TempFolder _root = new();
@@ -139,7 +140,8 @@ public sealed class SampleTests : IDisposable
         var recording = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopped = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var dumps = new List<string>();
-        await using (var run = new MonitorService(capture).Start(
+        using var logs = new MonitorLogs();
+        await using (var run = new MonitorService(capture, logger: logs.Logger).Start(
             sample.ProcessId,
             new MonitorOptions(TimeSpan.FromSeconds(1), MonitorRules.None, RecordAllocations: true),
             r =>
@@ -151,7 +153,7 @@ public sealed class SampleTests : IDisposable
             // Sprint 4.8 (M14): it did not start within 60 s once under the gate's full load. Bounded at 120 s, and a recording
             // that stops or a run that ends first fails at once with its reason, instead of waiting out the bound.
             var first = await Task.WhenAny(recording.Task, stopped.Task, run.Completion).WaitAsync(TimeSpan.FromSeconds(120), Ct);
-            first.ShouldBe(recording.Task, stopped.Task.IsCompleted ? "the recording stopped: " + await stopped.Task : "the run ended before its recording started");
+            first.ShouldBe(recording.Task, (stopped.Task.IsCompleted ? "the recording stopped: " + await stopped.Task : "the run ended before its recording started") + "; " + logs.Trace());
             dumps.Add((await capture.StartCapture(sample.ProcessId, kind: HeapScope.Contracts.SnapshotKindDto.GcDump).Result).Path);
             await Task.Delay(TimeSpan.FromSeconds(5), Ct);
             dumps.Add((await capture.StartCapture(sample.ProcessId, kind: HeapScope.Contracts.SnapshotKindDto.GcDump).Result).Path);

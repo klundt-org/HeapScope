@@ -24,10 +24,11 @@ Built in sprint 4.8:
   Sprint 4.9's last full run (2026-11-27) failed three that pass alone: the load cancel (2.7 s against 2 s), the sample's
   CLI start (no "Stop it:" within 60 s), and `StartFailureTests`, whose message left out the log folder: find what that one
   shares with tests running beside it.
-- A live recording that does not start in 30 s (the `RecordedRun` fixture of `AllocatedBetweenTests`): seen three times, in
-  the 4.6 gate, on PR #103 (2026-11-27) and on PR #101 (2026-12-01, Windows CI); each rerun passed. Its cause is the Medium item
-  from sprint 4.7 below. The owner chose (2026-12-01) a short fix sprint after the marketing work, with the churn test made steady
-  under load (on PR #112 it failed under load in Windows CI and passed on the rerun).
+- Built in sprint 5.1: a live recording that did not start in 30 s (the `RecordedRun` fixture of `AllocatedBetweenTests`, the
+  churn test, `LiveWorkflowTests`; seen in the 4.6 gate and on PRs #101, #103, #112 and #114, all Windows) was the test process
+  itself too busy to send its requests in time, not the target: the load reproduction failed only with the load inside the
+  process that asks. Those tests now run alone (`LiveRecordingCollection`), and every start logs its steps. If one fails again
+  in CI, its message has the steps: read which wait ran out.
 - A worker crash on Linux CI (2026-12-01, PR #106, once; its rerun passed): the CI step that captures the fixture on .NET 9 with
   the CLI and opens it saw the worker exit with SIGSEGV (exit code 139) at "Reading objects 100.0%", 1.2 s into the open. The
   change was help text only, so the crash is native (likely the DAC) and intermittent. If it recurs, keep the worker's log and
@@ -218,7 +219,8 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   does, so the X11 run in CI can require exit 0; a lowered trace limit said in the stop's text; a parent cgroup's lower memory limit;
   the worker refusing a first load that does not fit when the open says it may not overcommit (a protocol field); the 1 GB trace
   reader replaced by one streaming reader (H8, L); a real Linux desktop run of the app (claude-dev-3); the cause of a live recording's
-  late start once in the 4.6 gate (`AllocatedBetweenTests`), which the file buffer of 4.7 does not explain.
+  late start once in the 4.6 gate (`AllocatedBetweenTests`), which the file buffer of 4.7 does not explain (explained in 5.1:
+  the test process was too busy; see "Built in sprint 5.1" above).
 - From sprint 4.6 (decided autonomously; [reviews/sprint-4.6.md](reviews/sprint-4.6.md) M15 to M19 and H5): the settings and lesson progress
   saves off the UI thread; the unread counts as data in the inspection DTO; the event handler detector, the disposed objects detector with no
   flag readable, and the collection inspections with an items field unread saying what they could not read, with a test per detector with
@@ -437,6 +439,12 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   group-only column; the tree's Retained column has the "Exactly this much" note, `ValueBoundTexts.Exact`, for every row; M6).
 
 **Low**
+- A more patient recording start (owner, 2026-12-06: a reminder, not planned): ask for the recording's start once more (60 s
+  in all) before "did not answer the start of a recording". Do it only if a user's log shows a start that gave up while the
+  target was alive and not stopped in a debugger: the line "the allocation trace's start took these steps" with the recording
+  session given up, from the app or the CLI, not from a test. Why not now (sprint 5.1): nothing but an overloaded test process
+  has shown it; a target that is really frozen would be reported after 60 s instead of 30; the message's wording changes and
+  needs the owner's approval.
 - From peer review 4.5 (2026-11-25; its High and Moderate findings are planned as sprints 4.6 to 4.12): its Low findings and what its fixes
   left: a time limit for the second walk of GC handles, and the handles it found kept when a limit stops it
   ([reviews/peer-review-4.5.md](reviews/peer-review-4.5.md)).

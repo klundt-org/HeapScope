@@ -85,7 +85,7 @@ public sealed class AllocationRecordingTests : IDisposable
     [Fact]
     public async Task A_start_that_gives_up_logs_the_steps_it_took()
     {
-        const string Steps = "names session asked at 0 ms, names session started at 40 ms, recording session asked at 900 ms, recording session given up at 30,900 ms";
+        const string Steps = "names session asked at 1 ms, names given up at 15,024 ms, recording session asked at 15,025 ms, recording session given up at 45,058 ms";
         var logger = new RecordingLogger();
         var problems = new List<string>();
         var told = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -283,6 +283,9 @@ references such as "ARCHITECTURE.md 11" still name the right section.
 - Live workflow (sprint 3.4): a forced collection logs the target, whether its end was seen and the time; a refused
   capture or collection logs what it was, why it was asked and what was running; a run logs its id at the start, the
   allocation trace's path, size and length, and each time it is recorded in its session (snapshots, forced collections);
+  the trace's start logs each of its steps with its time since the first (the names session asked, started, its stop answered
+  or let go, the names written or given up; the recording session asked, started or given up; sprint 5.1), in the line that
+  says it is being written, or, for a start that gave up, in "the allocation trace's start took these steps";
   reopening a past run logs its id, timeline, samples, events and snapshots; a rule deferred by a busy process logs once
   per busy stretch, and a re-armed rule says why; the trace's early stop logs its reason; every deletion logs the
   question (files and bytes), the answer, the paths and bytes removed, the files left (with the reason) and kept (paths
