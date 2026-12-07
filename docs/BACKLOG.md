@@ -25,10 +25,11 @@ Built in sprint 4.8:
   CLI start (no "Stop it:" within 60 s), and `StartFailureTests`, whose message left out the log folder: find what that one
   shares with tests running beside it.
 - Built in sprint 5.1: a live recording that did not start in 30 s (the `RecordedRun` fixture of `AllocatedBetweenTests`, the
-  churn test, `LiveWorkflowTests`; seen in the 4.6 gate and on PRs #101, #103, #112 and #114, all Windows) was the test process
-  itself too busy to send its requests in time, not the target: the load reproduction failed only with the load inside the
-  process that asks. Those tests now run alone (`LiveRecordingCollection`), and every start logs its steps. If one fails again
-  in CI, its message has the steps: read which wait ran out.
+  churn test, `LiveWorkflowTests`; seen in the 4.6 gate and on PRs #101, #103, #112 and #114, all Windows) was most likely the
+  test process too busy, not the target: the load reproduction failed only with the load inside the process that asks (2 of 10;
+  not proven, see SPRINTS.md 5.1). Those tests now run alone (`LiveRecordingCollection`), and every start logs its steps. If one
+  fails again in CI, its message has the steps: read which wait ran out, whether the target was alive, and how much of the
+  processors the test process used and its thread pool (hints, not proof).
 - A worker crash on Linux CI (2026-12-01, PR #106, once; its rerun passed): the CI step that captures the fixture on .NET 9 with
   the CLI and opens it saw the worker exit with SIGSEGV (exit code 139) at "Reading objects 100.0%", 1.2 s into the open. The
   change was help text only, so the crash is native (likely the DAC) and intermittent. If it recurs, keep the worker's log and
@@ -439,12 +440,21 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   group-only column; the tree's Retained column has the "Exactly this much" note, `ValueBoundTexts.Exact`, for every row; M6).
 
 **Low**
+- The analysis worker's start under a heavy CPU load (review 5.1 M9): with twice as many busy threads as processors, a CLI
+  `diff --allocated` failed every time with "The analysis worker did not open its pipe within 30 s" (3 of 3 on 24 processors,
+  10 of 10 on 2). Look into it only if a user reports that message: log the worker's start times (process start, runtime ready,
+  pipe open) and its GC heap count, then decide whether the 30 s or the worker's start should change.
 - A more patient recording start (owner, 2026-12-06: a reminder, not planned): ask for the recording's start once more (60 s
   in all) before "did not answer the start of a recording". Do it only if a user's log shows a start that gave up while the
-  target was alive and not stopped in a debugger: the line "the allocation trace's start took these steps" with the recording
-  session given up, from the app or the CLI, not from a test. Why not now (sprint 5.1): nothing but an overloaded test process
-  has shown it; a target that is really frozen would be reported after 60 s instead of 30; the message's wording changes and
-  needs the owner's approval.
+  target was alive and not stopped in a debugger: the line "the allocation trace's start took these steps" (a monitoring run)
+  or "the trace's start took these steps" (the CLI, the Allocations page) with "recording session given up (target alive; ...)",
+  from a user's log, not from a test. The share of the processors the asking process used and its thread pool (queued work
+  items) hint whether it was busy; the user's word says whether a debugger held the target. Why not now (sprint 5.1): nothing but an overloaded test process has
+  shown it; a target that is really frozen would be reported after 60 s instead of 30; the message's wording changes and needs
+  the owner's approval. The sprint's review left open whether the target or the asker held such a start up (gc-specialist M7);
+  native dumps of both at a give-up in the load reproduction would settle it. With it, the same trigger covers a start after a
+  names stop that was let go (the target still writing that rundown while the recording's 30 s run): give the recording's start
+  more time then, or skip it with a reason (review 5.1 M8).
 - From peer review 4.5 (2026-11-25; its High and Moderate findings are planned as sprints 4.6 to 4.12): its Low findings and what its fixes
   left: a time limit for the second walk of GC handles, and the handles it found kept when a limit stops it
   ([reviews/peer-review-4.5.md](reviews/peer-review-4.5.md)).

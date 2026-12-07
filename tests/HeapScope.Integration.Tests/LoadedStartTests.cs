@@ -34,15 +34,17 @@ namespace HeapScope.Integration.Tests;
 
 /// <summary>
 /// Sprint 5.1: the live recording's start on a busy machine, the churn test's steps repeated beside a CPU load. It runs only when
-/// <c>HEAPSCOPE_LOAD_REPRO</c> is set: "iterations[,busy processes per processor[,processors]]", for example "10,4,2": with processors
-/// given, the test process, and so the processes it starts, runs on that many processors only (Windows), as on a small CI runner.
-/// Each run starts the
-/// churn sample, a monitoring run that records allocations (every other one also asks for a gcdump while the start is under way),
+/// <c>HEAPSCOPE_LOAD_REPRO</c> is set: "runs[,busy units per processor[,processors[,threads|processes]]]", for example "10,4,2,threads".
+/// With processors given, the test process, and so the processes it starts, runs on that many processors only (Windows), as on a
+/// small CI runner; its own runtime still sees every processor unless <c>DOTNET_PROCESSOR_COUNT</c> was set before it started (the
+/// report says what it saw). The load is busy threads inside the test process (<c>threads</c>, as CI's tests beside each other) or
+/// busy processes outside it (<c>processes</c>, the default, as other jobs on the machine). Each run starts the churn sample, a monitoring run that records allocations (every other one also asks for a gcdump while the start is under way),
 /// then two gcdumps 5 s apart and the CLI's <c>diff --allocated</c> between them, as the churn test does. It reports, per run, how
 /// long the recording took to start and each step of its start, the first counter sample, the early gcdump and the diff; it fails
 /// when any recording did not start. The report goes to the test's output and to <c>artifacts/load-repro/</c>.
 /// </summary>
 [Trait("Category", "Integration")]
+[Collection(nameof(LiveRecordingCollection))]
 public sealed class LoadedStartTests : IDisposable
 {
     private readonly TempFolder _root = new();
@@ -53,11 +55,17 @@ public sealed class LoadedStartTests : IDisposable
     public async Task A_live_recording_starts_beside_a_cpu_load()
     {
         var setting = Environment.GetEnvironmentVariable("HEAPSCOPE_LOAD_REPRO");
-        Assert.SkipWhen(string.IsNullOrEmpty(setting), "Runs on request: set HEAPSCOPE_LOAD_REPRO to \"iterations[,busy processes per processor[,processors]]\".");
+        Assert.SkipWhen(string.IsNullOrEmpty(setting), "Runs on request: set HEAPSCOPE_LOAD_REPRO to \"runs[,busy units per processor[,processors[,threads|processes]]]\".");
         var parts = setting!.Split(',');
         var iterations = int.Parse(parts[0], CultureInfo.InvariantCulture);
         var perProcessor = parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 2;
         var processors = parts.Length > 2 ? int.Parse(parts[2], CultureInfo.InvariantCulture) : Environment.ProcessorCount;
+        var inside = parts.Length > 3 && parts[3].Trim() switch
+        {
+            "threads" => true,
+            "processes" => false,
+            var other => throw new ArgumentException($"HEAPSCOPE_LOAD_REPRO: the load is \"threads\" or \"processes\", not \"{other}\"."),
+        };
         using var self = Process.GetCurrentProcess();
         var affinity = OperatingSystem.IsWindows() ? self.ProcessorAffinity : 0;
         if (OperatingSystem.IsWindows() && processors < Environment.ProcessorCount)
@@ -68,12 +76,12 @@ public sealed class LoadedStartTests : IDisposable
 
         var report = new List<string>
         {
-            string.Create(CultureInfo.InvariantCulture, $"Load reproduction {DateTime.Now:yyyy-MM-dd HH:mm}: {iterations} runs, {perProcessor} busy processes per processor on {processors} of {Environment.ProcessorCount} processors"),
+            string.Create(CultureInfo.InvariantCulture, $"Load reproduction {DateTime.Now:yyyy-MM-dd HH:mm}: {iterations} runs, {perProcessor} busy {(inside ? "threads in the test process" : "processes")} per processor on {(OperatingSystem.IsWindows() ? processors.ToString(CultureInfo.InvariantCulture) : "all (not pinned: Windows only)")} of the machine's processors; the test process's runtime sees {Environment.ProcessorCount}"),
         };
         var failed = 0;
         try
         {
-            using var load = new CpuLoad(perProcessor * processors);
+            using var load = new CpuLoad(perProcessor * processors, inside);
             for (var i = 1; i <= iterations; i++)
             {
                 var line = await RunOnceAsync(i, early: i % 2 == 0);
@@ -175,29 +183,50 @@ public sealed class LoadedStartTests : IDisposable
             : "no steps logged";
 
     /// <summary>
-    /// Processes of their own that keep the processors busy until disposed, as other test processes do in CI: apart from the test
-    /// process, so that HeapScope's side of a start is not slowed by the load, only the machine. Started after the test process's
-    /// processor mask is set, they keep it.
+    /// Keeps the processors busy until disposed: threads inside the test process, so HeapScope's side of a start competes with
+    /// them as with CI's tests beside it, or processes of their own outside it, so only the machine is busy. Processes started after
+    /// the test process's processor mask is set keep it, and each ends by itself once the test process is gone (a run that was
+    /// stopped or crashed leaves none behind).
     /// </summary>
     private sealed class CpuLoad : IDisposable
     {
         private readonly List<Process> _processes = [];
+        private readonly List<Thread> _threads = [];
+        private volatile bool _stop;
 
-        public CpuLoad(int processes)
+        public CpuLoad(int units, bool inside)
         {
-            for (var i = 0; i < processes; i++)
+            try
             {
-                var start = OperatingSystem.IsWindows()
-                    ? new ProcessStartInfo("powershell", ["-NoProfile", "-NonInteractive", "-Command", "while ($true) { }"])
-                    : new ProcessStartInfo("sh", ["-c", "while :; do :; done"]);
-                start.UseShellExecute = false;
-                start.CreateNoWindow = true;
-                _processes.Add(Process.Start(start)!);
+                for (var i = 0; i < units; i++)
+                {
+                    if (inside)
+                    {
+                        var thread = new Thread(Spin) { IsBackground = true, Name = "Load reproduction spin" };
+                        thread.Start();
+                        _threads.Add(thread);
+                    }
+                    else
+                    {
+                        _processes.Add(Process.Start(SpinOutside(Environment.ProcessId))!);
+                    }
+                }
+            }
+            catch
+            {
+                Dispose();
+                throw;
             }
         }
 
         public void Dispose()
         {
+            _stop = true;
+            foreach (var thread in _threads)
+            {
+                thread.Join(TimeSpan.FromSeconds(10));
+            }
+
             foreach (var process in _processes)
             {
                 try
@@ -205,12 +234,31 @@ public sealed class LoadedStartTests : IDisposable
                     process.Kill();
                     process.WaitForExit(10_000);
                 }
-                catch (InvalidOperationException)
+                catch (Exception ex)
                 {
-                    // It had exited.
+                    // Cleanup only: one that cannot be killed (it is exiting, or exited) must not keep the others running.
+                    TestContext.Current.TestOutputHelper?.WriteLine($"A load process was not killed: {ex.Message}");
                 }
 
                 process.Dispose();
+            }
+        }
+
+        private static ProcessStartInfo SpinOutside(int parent)
+        {
+            // Busy, and checking now and then that the test process is still there.
+            var start = OperatingSystem.IsWindows()
+                ? new ProcessStartInfo("powershell", ["-NoProfile", "-NonInteractive", "-Command", string.Create(CultureInfo.InvariantCulture, $"$i = 0; while ($true) {{ if ((++$i % 200000) -eq 0 -and -not (Get-Process -Id {parent} -ErrorAction SilentlyContinue)) {{ break }} }}")])
+                : new ProcessStartInfo("sh", ["-c", string.Create(CultureInfo.InvariantCulture, $"while kill -0 {parent} 2>/dev/null; do :; done")]);
+            start.UseShellExecute = false;
+            start.CreateNoWindow = true;
+            return start;
+        }
+
+        private void Spin()
+        {
+            while (!_stop)
+            {
             }
         }
     }

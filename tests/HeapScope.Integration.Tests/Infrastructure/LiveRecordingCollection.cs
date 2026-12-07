@@ -24,11 +24,12 @@
 namespace HeapScope.Integration.Tests.Infrastructure;
 
 /// <summary>
-/// Tests that wait for a live recording to start run alone, after the others (sprint 5.1). A recording's start is a request to
-/// the target answered within 30 s; in CI the test process itself was so busy with the tests beside it that its own requests
-/// waited past that, and the run went on without its allocations (seen in RecordedRun, the churn test and LiveWorkflowTests).
-/// The load reproduction (<see cref="LoadedStartTests"/>) failed only with the load inside the process that asks, never with
-/// it outside. Unlike <c>HeavyTestsCollection</c> they stay in the light tier, so Linux runs them too.
+/// Tests that wait for a live recording to start run alone within this assembly, after the others (sprint 5.1). A recording's
+/// start is a request to the target answered within 30 s; in CI such starts gave up while the test process was busy with the tests
+/// beside it, and the run went on without its allocations (seen in RecordedRun, the churn test and LiveWorkflowTests). The load
+/// reproduction (<see cref="LoadedStartTests"/>) failed only with the load inside the process that asks, never with it outside:
+/// most likely the asking side, not proven, and running alone helps either way. Unlike <c>HeavyTestsCollection</c> they stay in
+/// the light tier, so Linux runs them too.
 /// </summary>
 [CollectionDefinition(nameof(LiveRecordingCollection), DisableParallelization = true)]
 public sealed class LiveRecordingCollection;

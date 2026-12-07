@@ -137,6 +137,7 @@ internal sealed class AllocationRecording : IAsyncDisposable
         }
         catch (OperationCanceledException ex) when (_stop.IsCancellationRequested)
         {
+            LogStartSteps(ex);
             // Stopped while the session was still starting: nothing was recorded. The user asked for a trace, so they hear why there
             // is none, and the time tells a quick Stop from a session that never started. Passing the exception adds this to an early
             // stop's "what it recorded is kept", which it corrects.
@@ -148,6 +149,7 @@ internal sealed class AllocationRecording : IAsyncDisposable
         catch (Exception ex)
         {
             // A boundary: whatever the recorder threw, the run still closes its timeline and records its end.
+            LogStartSteps(ex);
             _problem($"The allocation trace failed: {ex.Message}", ex);
             return null;
         }
@@ -201,28 +203,18 @@ internal sealed class AllocationRecording : IAsyncDisposable
         if (trace.IsFaulted && !_stop.IsCancellationRequested)
         {
             var error = trace.Exception!.InnerException ?? trace.Exception;
-            if (StartEvidence(error) is { } steps)
-            {
-                // Where a start that gave up spent its time (sprint 5.1): the names session, its rundown, the recording's start.
-                _logger.LogInformation("Monitoring run {RunId} (pid {Pid}): the allocation trace's start took these steps: {Steps}", _runId, _processId, steps);
-            }
-
+            LogStartSteps(error);
             _problem($"The allocation trace stopped: {error.Message} The run goes on without it.", error);
         }
     }
 
-    /// <summary>The timed steps a recording's start took before it gave up, from the failure or one it wraps; null without them.</summary>
-    internal static string? StartEvidence(Exception? error)
+    /// <summary>Where a start that did not reach the recording spent its time: the names session, its rundown, the recording's start.</summary>
+    private void LogStartSteps(Exception error)
     {
-        for (var e = error; e is not null; e = e.InnerException)
+        if (TraceRecorder.StartStepsOf(error) is { } steps)
         {
-            if (e is TargetUnavailableException { Evidence: { Length: > 0 } evidence })
-            {
-                return evidence;
-            }
+            _logger.LogInformation("Monitoring run {RunId} (pid {Pid}): the allocation trace's start took these steps: {Steps}", _runId, _processId, steps);
         }
-
-        return null;
     }
 
     /// <summary>

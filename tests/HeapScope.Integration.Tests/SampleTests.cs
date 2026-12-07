@@ -104,7 +104,7 @@ public sealed class SampleTests : IDisposable
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         var started = new TaskCompletionSource<LiveTraceStart>(TaskCreationOptions.RunContinuationsAsynchronously);
         var recording = TraceRecorder.RecordLiveAsync(sample.ProcessId, path, TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1), noNames: null, started.SetResult, stop.Token);
-        var start = await started.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
+        var start = await LiveStart.WaitAsync(started.Task, recording, Ct);
         using var live = LiveTraceReader.Start(path, start.NamesPath);
 
         // A burst every ten seconds: two whole ones, wherever the recording starts.

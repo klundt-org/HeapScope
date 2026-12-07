@@ -3,7 +3,8 @@
 Phases: **0.x** architecture, framework and skeleton; **1.x** quick wins; **2.x** heavy hitters; **3.x** depth to
 match dotMemory (planned 2026-10-28); **4.x** what Phase 3 leaves out (planned 2026-11-18); **5.x** the owner's trial (planned 2026-12-03); the Backlog ([BACKLOG.md](BACKLOG.md)) everything else. Closed sprints are
 in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-1.md),
-[Phase 2](sprints/phase-2.md), [Phase 3, the peer review sprints, 3.9 to 3.12](sprints/phase-3.md), [Phase 4](sprints/phase-4.md).
+[Phase 2](sprints/phase-2.md), [Phase 3, the peer review sprints, 3.9 to 3.12](sprints/phase-3.md), [Phase 4](sprints/phase-4.md),
+[Phase 5](sprints/phase-5.md).
 
 ## Status
 
@@ -63,7 +64,7 @@ in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-
 | 4.11 | Sunburst | Closed | 2026-11-27 | sprint-4.11 |
 | 4.12 | WPF leak detectors (optional) | Closed | 2026-11-30 | sprint-4.12 |
 | 4.13 | WPF detectors on .NET 8 and 9, and handlers from closed views | Closed | 2026-12-01 | sprint-4.13 |
-| 5.1 | Steady CI: the recording start and the churn test | In Progress | | |
+| 5.1 | Steady CI: the recording start and the churn test | Closed | 2026-12-06 | sprint-5.1 |
 
 ---
 
@@ -105,60 +106,6 @@ Owner decisions, 2026-12-03:
 | Sprint | Title | Size | What |
 |---|---|---|---|
 | 5.1 | Steady CI: the recording start and the churn test | S | Two flaky tests that cost CI reruns (BACKLOG.md): a live recording that does not start in 30 s (the `RecordedRun` fixture of `AllocatedBetweenTests`, seen three times), whose cause is still open, and the churn sample test under load. |
-
-## Sprint 5.1: Steady CI: the recording start and the churn test
-
-In Progress (started 2026-12-06, on the owner's word).
-
-Goal in one sentence: the tests that wait for a live recording stop failing now and then, and a recording's start says in
-the log where its time went, whether it starts or gives up.
-
-Found at the start: the two flaky tests are one failure. The churn test failed on PR #112 with the same reason as the
-`RecordedRun` fixture on #101 and `LiveWorkflowTests` on #114: "did not answer the start of a recording within 30 s". A live
-recording first records a short names session, then starts the recording; the first guess was that the names session's rundown
-held the recording's start up in the target.
-
-Found by the load reproduction (task 2; 10 runs each, the churn test's steps, before any fix):
-- 24 processors, two busy threads per processor inside the test process: no recording failed to start; each start took under 2 s,
-  the names session's rundown under 1 s.
-- 2 processors, four busy threads per processor inside the test process: 2 of 10 did not start. In one, the names session's start
-  was not answered in 15 s and then the recording's not in 30 s: nothing was answered, and no rundown was involved. In the other the
-  run's counters were not answered either and the run ended at 30 s.
-- 2 processors, four busy processes per processor outside the test process: none failed; starts took 1 to 3 s.
-So the process that asks was too busy to send its requests in time, not the target: in CI that is the test process, running many
-integration tests side by side (all the failures were in Windows CI). The app asks from its UI process, which does no analysis.
-Option A (the recording first) would not have helped, and was dropped with the owner.
-
-Tasks:
-1. [x] Each step of a live recording's start is logged with its time, whether the start succeeds or fails: the names session's
-   start, its stop (answered, or let go after its wait), and the recording session's start. Tests:
-   `A_live_trace_can_be_read_beside_its_recording_and_ends_whole` (the steps in order) and
-   `A_start_that_gives_up_logs_the_steps_it_took` (a start that gave up, through the trace service's wrapping).
-2. [x] A load reproduction, `LoadedStartTests`, that runs only on request (`HEAPSCOPE_LOAD_REPRO`): N runs of the churn test's
-   steps beside busy processes, on a number of processors; it reports each start's steps, the first counter sample, an early
-   gcdump and the diff, and fails when a recording did not start. Measured as above; how to run it is in DEVELOPER.md.
-3. [x] The tests that wait for a live recording (`SampleTests`, `LiveWorkflowTests`, `AllocatedBetweenTests`) run alone, after
-   the others, in `LiveRecordingCollection`, in the light tier so Linux runs them too (owner's option 1). Test: the gate and CI.
-4. [x] What else waits under load: the first counter sample came up to 29 s late with the load outside the test process, but
-   always came; an early gcdump took up to 19 s and never failed. No change (decision 4).
-5. [x] The churn test's `diff --allocated`: in the reproduction every diff failed because the analysis worker did not open its
-   pipe within 30 s, a load much harsher than CI's, where the worker starts. Running the churn test alone (task 3) keeps its 2 min
-   bound; no change (decision 5).
-6. [x] The tests that wait for a recording say on a timeout what the run logged about its start (`MonitorLogs`).
-7. [ ] Docs: logging.md (the start's steps), DEVELOPER.md (the collection and the reproduction), BACKLOG.md (the flaky item
-   explained; a more patient start as a reminder), the release notes and the CLI package's notes.
-
-**Decisions**
-- Owner, 2026-12-06 (the recommended defaults): option A, the recording first and the names after; ADR-037 is amended for it;
-  evidence first (task 1 and the load reproduction before the fix); the counters and captures are fixed only if the reproduction
-  shows them failing; the churn test's diff is measured there and its bound set from the measurement; the user-facing text stays
-  as it is (any new wording is a draft for the owner); the owner grants this sprint phase 4's autonomy: a green sprint PR is
-  merged and tagged without asking, and releases wait for the owner's word.
-- Owner, 2026-12-06, after the reproduction: option A is dropped (ADR-037 stays as it is). Option 1: the tests that wait for a
-  recording run alone; the product is unchanged but for the logged steps. Option 2, a start asked once more (60 s in all) before
-  "did not answer", is a reminder in BACKLOG.md, to do only if a user's log shows a start that gave up while the target was alive:
-  it would report a target stopped in a debugger after 60 s instead of 30, and nothing but an overloaded test process has shown
-  the problem.
 
 ---
 

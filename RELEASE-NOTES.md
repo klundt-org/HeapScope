@@ -24,6 +24,17 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 5.1.0: Steady CI: the recording start and the churn test (sprint 5.1)
+
+- **Where a recording's start went**: an allocation recording's start (in a monitoring run, on the Allocations page or with the
+  CLI's `trace`) logs each of its steps with its time, whether it starts, fails, gives up or is stopped. A start that gives up
+  also logs whether the process was alive and how busy HeapScope was, which helps tell a frozen process from a busy computer.
+- **A bounded names step**: the short session that names the methods compiled before a live recording takes 15 s at most, its
+  stop included, so a process that does not answer is reported within about 45 s.
+- **More tags on nuget.org**: the CLI's package lists the project's GitHub topics as its tags.
+- Limited: a process that does not answer the start of a recording within 30 s is reported as before ("did not answer the start
+  of a recording"); asking it a second time is kept for when a user's log shows the need.
+
 ## 4.13.0: WPF detectors on .NET 8 and 9, and handlers from closed views (sprint 4.13)
 
 - **WPF on .NET 8 and 9**: the three WPF leak detectors are checked against the WPF of .NET 8, 9 and 10, with the same answers.

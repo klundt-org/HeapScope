@@ -1,8 +1,7 @@
-4.13.0: WPF detectors on .NET 8 and 9.
+5.1.0: A recording's start, logged step by step.
 
-- inspect's WPF detectors are checked on .NET 8, 9 and 10; wpf-value-changed-handlers also finds handlers piling up on an element
-  still in use (rule version 2), and says what it could not trace as not checked (4.13.0).
-- The WPF detectors refuse a dump without its static fields (a heap dump of .NET 8 taken on Windows) with what to capture (4.13.0).
-- The package's description says macOS is built and checked on Linux, awaiting validation on a Mac (4.13.0).
+- trace logs each step of its start with its time in HeapScope's log, whether it starts, fails, gives up or is stopped; a start
+  that gives up adds whether the process was alive and how busy the CLI was (5.1.0).
+- The package lists the project's GitHub topics as its tags (5.1.0).
 
 All release notes: https://github.com/klundt-org/HeapScope/blob/main/RELEASE-NOTES.md

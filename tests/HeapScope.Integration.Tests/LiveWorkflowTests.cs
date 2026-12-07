@@ -145,7 +145,8 @@ public sealed class LiveWorkflowTests
         var capture = new CaptureService(new ProcessDiscovery(), new DumpCapturer(), new SessionLibrary(folder.Path), new JobTracker(TimeProvider.System));
         var at = new List<DateTimeOffset>();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var run = new MonitorService(capture).Start(api.ProcessId, new MonitorOptions(TimeSpan.FromSeconds(3), MonitorRules.None, RecordAllocations: true), r =>
+        using var logs = new MonitorLogs();
+        await using var run = new MonitorService(capture, logger: logs.Logger).Start(api.ProcessId, new MonitorOptions(TimeSpan.FromSeconds(3), MonitorRules.None, RecordAllocations: true), r =>
         {
             r.TraceStarted += (_, _) => started.TrySetResult();
             r.SampleReceived += (_, sample) =>
@@ -156,7 +157,11 @@ public sealed class LiveWorkflowTests
                 }
             };
         });
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
+        if (await Task.WhenAny(started.Task, run.Completion, Task.Delay(LiveStart.Wait, Ct)) != started.Task)
+        {
+            throw new TimeoutException($"The run's trace did not start: error {run.TraceError}, run ended {run.Completion.IsCompleted}; {logs.Trace()}");
+        }
+
         await WaitUntilAsync(() =>
         {
             lock (at)
