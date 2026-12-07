@@ -31,6 +31,7 @@ namespace HeapScope.Integration.Tests;
 
 /// <summary>Sprint 3.4: the Live workflow against a real process (Force GC, Get snapshot, one capture per target, runs, deletion).</summary>
 [Trait("Category", "Integration")]
+[Collection(nameof(LiveRecordingCollection))]
 public sealed class LiveWorkflowTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -115,13 +116,14 @@ public sealed class LiveWorkflowTests
         using var folder = new TempFolder();
         using var api = await FixtureProcess.StartApiAsync("--Leaks:Enabled=all", "--Leaks:ItemsPerRequest=500");
         var capture = new CaptureService(new ProcessDiscovery(), new DumpCapturer(), new SessionLibrary(folder.Path), new JobTracker(TimeProvider.System));
-        await using var run = new MonitorService(capture).Start(api.ProcessId, new MonitorOptions(TimeSpan.FromSeconds(1), MonitorRules.None, RecordAllocations: true));
+        using var logs = new MonitorLogs();
+        await using var run = new MonitorService(capture, logger: logs.Logger).Start(api.ProcessId, new MonitorOptions(TimeSpan.FromSeconds(1), MonitorRules.None, RecordAllocations: true));
         await api.PostWorkAsync(20, Ct);
 
         // Until the session has started there is nothing to stop but the start (MonitorServiceTests), so wait for bytes, not for time.
         var folderOfRun = run.SessionFolder.ShouldNotBeNull();
         await WaitUntilAsync(() => new DirectoryInfo(folderOfRun).EnumerateFiles("*.nettrace").Any(static f => new FileInfo(f.FullName).Length > 0),
-            () => $"trace {run.TracePath}, error {run.TraceError}, run ended {run.Completion.IsCompleted}, files {string.Join(", ", new DirectoryInfo(folderOfRun).EnumerateFiles().Select(static f => f.Name + " " + f.Length))}",
+            () => $"trace {run.TracePath}, error {run.TraceError}, run ended {run.Completion.IsCompleted}, files {string.Join(", ", new DirectoryInfo(folderOfRun).EnumerateFiles().Select(static f => f.Name + " " + f.Length))}; {logs.Trace()}",
             // Four times in CI since 2026-11-20 no session of the run wrote anything for 60 s, its counters' file included: the process
             // answered no diagnostics session on a busy runner (sprint 4.6, not explained). Long enough to tell a slow start from a hang.
             TimeSpan.FromSeconds(150));
@@ -143,7 +145,8 @@ public sealed class LiveWorkflowTests
         var capture = new CaptureService(new ProcessDiscovery(), new DumpCapturer(), new SessionLibrary(folder.Path), new JobTracker(TimeProvider.System));
         var at = new List<DateTimeOffset>();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var run = new MonitorService(capture).Start(api.ProcessId, new MonitorOptions(TimeSpan.FromSeconds(3), MonitorRules.None, RecordAllocations: true), r =>
+        using var logs = new MonitorLogs();
+        await using var run = new MonitorService(capture, logger: logs.Logger).Start(api.ProcessId, new MonitorOptions(TimeSpan.FromSeconds(3), MonitorRules.None, RecordAllocations: true), r =>
         {
             r.TraceStarted += (_, _) => started.TrySetResult();
             r.SampleReceived += (_, sample) =>
@@ -154,7 +157,11 @@ public sealed class LiveWorkflowTests
                 }
             };
         });
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
+        if (await Task.WhenAny(started.Task, run.Completion, Task.Delay(LiveStart.Wait, Ct)) != started.Task)
+        {
+            throw new TimeoutException($"The run's trace did not start: error {run.TraceError}, run ended {run.Completion.IsCompleted}; {logs.Trace()}");
+        }
+
         await WaitUntilAsync(() =>
         {
             lock (at)

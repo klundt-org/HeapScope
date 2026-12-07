@@ -31,7 +31,7 @@
     <PackageId>HeapScope.Cli</PackageId>
     <Authors>Ray Klundt</Authors>
     <Description>HeapScope's command line: capture (Windows and Linux; macOS built and checked on Linux, awaiting validation on a Mac) and analyze .NET memory dumps and gcdumps, from heap summaries to retention paths and leak detectors.</Description>
-    <PackageTags>dotnet;memory;heap;dump;gcdump;leak;diagnostics</PackageTags>
+    <PackageTags>dotnet;memory;heap;dump;gcdump;leak;diagnostics;memory-profiler;memory-leak;heap-dump;profiler;garbage-collection;leak-detection;dotnet-tool;cli;aspnetcore;wpf</PackageTags>
     <PackageProjectUrl>https://github.com/klundt-org/HeapScope</PackageProjectUrl>
     <RepositoryUrl>https://github.com/klundt-org/HeapScope</RepositoryUrl>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>

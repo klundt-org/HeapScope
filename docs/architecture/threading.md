@@ -91,7 +91,8 @@ references such as "ARCHITECTURE.md 8" still name the right section.
   job reads from disk or starts first runs on the pool (the trusted DACs an open sends, the session a recording writes into, starting the
   worker). Every job on the pool was tried and broke the views, which rely on a job starting at once.
 - **Sessions with a target** (sprint 4.6, H9): a stop waits 5 s at most for the target (`SessionStop`), 30 s for a recording's stop with its
-  rundown, then lets the session go; a recording's start waits 30 s; closing the app waits 15 s for its host's dispose, then ends.
+  rundown, then lets the session go; a live recording's names session, its stop included, has 15 s in all (sprint 5.1), then a
+  recording's start waits 30 s; closing the app waits 15 s for its host's dispose, then ends.
 - **Host lifecycle**: UI and CLI start their generic host with `StartAsync` and stop it with a bounded
   `StopAsync` (UI 5 s, CLI 10 s) before exit, so hosted services such as the worker client shut down in order; the
   worker host honors that bound and kills the worker when it is reached. In the desktop app,

@@ -68,7 +68,7 @@ public sealed class TraceService(ILogger<TraceService>? logger = null)
             var recording = await record().ConfigureAwait(false);
             return new TraceResult(recording.Path, recording.Bytes, recording.Duration, recording.StoppedEarly, recording.Problem);
         }
-        catch (Exception ex) when (Translate(ex) is { } failure)
+        catch (Exception ex) when (LogStartSteps(processId, ex) && Translate(ex) is { } failure)
         {
             if (ex is TargetUnavailableException { Evidence: { } evidence })
             {
@@ -82,6 +82,17 @@ public sealed class TraceService(ILogger<TraceService>? logger = null)
 
             throw failure;
         }
+    }
+
+    /// <summary>Logs where a start that did not reach the recording spent its time, whatever ended it (stopped ones too); always true.</summary>
+    private bool LogStartSteps(int processId, Exception ex)
+    {
+        if (TraceRecorder.StartStepsOf(ex) is { } steps)
+        {
+            _logger.LogInformation("Pid {Pid}: the trace's start took these steps: {Steps}", processId, steps);
+        }
+
+        return true;
     }
 
     private static CaptureFailedException? Translate(Exception ex) => ex switch

@@ -110,16 +110,24 @@ public static class TraceRecorder
         // had started; its bytes had not been written.
         var file = PrivateFiles.Open(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous);
         var stoppedEarly = false;
+        var steps = new StartSteps(processId);
+        var recording = false;
         try
         {
             await using (file.ConfigureAwait(false))
             {
-                using var session = await StartAsync(processId, Providers(profile), cancellationToken).ConfigureAwait(false);
+                using var session = await StartAsync(processId, Providers(profile), steps, cancellationToken).ConfigureAwait(false);
+                recording = true;
                 stoppedEarly = await CopyAsync(session, file, duration, cancellationToken).ConfigureAwait(false);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            if (!recording)
+            {
+                steps.Attach(ex);
+            }
+
             TryDelete(partial);
             throw;
         }
@@ -156,18 +164,19 @@ public static class TraceRecorder
         var created = false;
         var recording = false;
         string? failed = null;
+        var steps = new StartSteps(processId);
         try
         {
-            var problem = noNames ?? await RecordNamesAsync(processId, names, cancellationToken).ConfigureAwait(false);
-            var start = new LiveTraceStart(fullPath, problem is null ? names : null, problem, stopwatch.Elapsed);
+            var problem = noNames ?? await RecordNamesAsync(processId, names, steps, cancellationToken).ConfigureAwait(false);
+            var namesTime = stopwatch.Elapsed;
             stopwatch.Restart();
             var file = PrivateFiles.Open(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete, 1, FileOptions.Asynchronous);
             created = true;
             await using (file.ConfigureAwait(false))
             {
-                using var session = await StartAsync(processId, [.. Providers(TraceProfile.Allocations), Counter(counterInterval)], cancellationToken).ConfigureAwait(false);
+                using var session = await StartAsync(processId, [.. Providers(TraceProfile.Allocations), Counter(counterInterval)], steps, cancellationToken).ConfigureAwait(false);
                 recording = true;
-                started?.Invoke(start);
+                started?.Invoke(new LiveTraceStart(fullPath, problem is null ? names : null, problem, namesTime, steps.ToString()));
                 stoppedEarly = await CopyAsync(session, file, duration, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -176,8 +185,13 @@ public static class TraceRecorder
             // The file states what it holds object by object: what was written is read as a recording cut short.
             (stoppedEarly, failed) = (true, ex.Message);
         }
-        catch
+        catch (Exception ex)
         {
+            if (!recording)
+            {
+                steps.Attach(ex);
+            }
+
             if (created && !recording)
             {
                 TryDelete(fullPath);
@@ -203,57 +217,69 @@ public static class TraceRecorder
     private static readonly TimeSpan s_namesTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>A session that is stopped at once, for its rundown: why it wrote none, or null.</summary>
-    private static async Task<string?> RecordNamesAsync(int processId, string path, CancellationToken cancellationToken)
+    private static async Task<string?> RecordNamesAsync(int processId, string path, StartSteps steps, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(s_namesTimeout);
+        var clock = Stopwatch.StartNew();
         try
         {
             var file = PrivateFiles.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous);
             await using (file.ConfigureAwait(false))
             {
+                steps.Mark("names session asked");
                 using var session = await new DiagnosticsClient(processId)
                     .StartEventPipeSessionAsync([new EventPipeProvider("Microsoft-Windows-DotNETRuntime", EventLevel.Informational, LoaderKeyword)], requestRundown: true, circularBufferMB: 256, limit.Token)
                     .ConfigureAwait(false);
+                steps.Mark("names session started");
                 var copy = session.EventStream.CopyToAsync(file, CancellationToken.None);
 
                 // One that is not waited for (the limit passed) ends with the session: its error is nobody's.
                 _ = copy.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-                await SessionStop.StopAsync(session, s_namesTimeout).ConfigureAwait(false);
+                var left = s_namesTimeout - clock.Elapsed;
+                steps.Mark(await SessionStop.StopAsync(session, left > TimeSpan.Zero ? left : TimeSpan.Zero).ConfigureAwait(false) ? "names stop answered with its rundown" : "names stop let go unanswered");
                 await copy.WaitAsync(limit.Token).ConfigureAwait(false);
+                steps.Mark("names written");
             }
 
             return null;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
+            steps.Mark("names given up (" + steps.Situation() + ")");
             return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"not done in {s_namesTimeout.TotalSeconds:N0} s");
         }
         catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnauthorizedAccessException or IOException or ObjectDisposedException)
         {
             // The recording itself says what is wrong, if it fails too; a names session let go ends its copy this way.
+            steps.Mark("names failed: " + ex.GetType().Name);
             return $"{ex.GetType().Name}: {ex.Message}";
         }
     }
 
-    private static async Task<EventPipeSession> StartAsync(int processId, IReadOnlyList<EventPipeProvider> providers, CancellationToken cancellationToken)
+    private static async Task<EventPipeSession> StartAsync(int processId, IReadOnlyList<EventPipeProvider> providers, StartSteps steps, CancellationToken cancellationToken)
     {
         // Bounded: a process that does not answer the start (frozen) ends the recording with a reason, not a wait.
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(s_startWait);
         try
         {
-            return await new DiagnosticsClient(processId)
+            steps.Mark("recording session asked");
+            var session = await new DiagnosticsClient(processId)
                 .StartEventPipeSessionAsync(providers, requestRundown: true, circularBufferMB: 256, limit.Token)
                 .WaitAsync(limit.Token)
                 .ConfigureAwait(false);
+            steps.Mark("recording session started");
+            return session;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
+            steps.Mark("recording session given up (" + steps.Situation() + ")");
             throw new TargetUnavailableException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Process {processId} did not answer the start of a recording within {s_startWait.TotalSeconds:N0} s. If it is stopped in a debugger, let it run, then record again."));
         }
         catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnauthorizedAccessException)
         {
+            steps.Mark("recording session failed: " + ex.GetType().Name);
             throw Translate(processId, ex);
         }
     }
@@ -313,6 +339,98 @@ public static class TraceRecorder
 
     /// <summary>How long a stopped session may take to end its stream (the rundown) before the recording stops waiting.</summary>
     private static readonly TimeSpan s_streamEndTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// The steps of a live recording's start, each with its time since the first: the log's evidence of where a slow start spent
+    /// its time, whether it started or gave up.
+    /// </summary>
+    /// <summary>The key under which a start's timed steps travel on the exception that ended it (<see cref="Exception.Data"/>).</summary>
+    private const string StartStepsKey = "HeapScope.StartSteps";
+
+    /// <summary>
+    /// The timed steps a recording's start took before it failed, gave up or was stopped, from the exception or one it wraps; null
+    /// without them. Each step's time counts from the first; a give-up also says whether the target was alive and how busy the
+    /// asking process was (its processors and thread pool), which tells a frozen target from a busy asker.
+    /// </summary>
+    public static string? StartStepsOf(Exception? error)
+    {
+        for (var e = error; e is not null; e = e.InnerException)
+        {
+            if (e.Data[StartStepsKey] is string { Length: > 0 } steps)
+            {
+                return steps;
+            }
+        }
+
+        return null;
+    }
+
+    private sealed class StartSteps(int processId)
+    {
+        private readonly Stopwatch _since = Stopwatch.StartNew();
+        private readonly TimeSpan _cpuAtStart = OwnCpu();
+        private readonly System.Text.StringBuilder _text = new();
+        private readonly Lock _gate = new();
+
+        public void Mark(string step)
+        {
+            lock (_gate)
+            {
+                _text.Append(_text.Length == 0 ? string.Empty : ", ")
+                    .Append(System.Globalization.CultureInfo.InvariantCulture, $"{step} at {_since.Elapsed.TotalMilliseconds:N0} ms");
+            }
+        }
+
+        public override string ToString()
+        {
+            lock (_gate)
+            {
+                return _text.ToString();
+            }
+        }
+
+        /// <summary>Puts the steps on the exception that ended the start, marking a stop or a failure no step marked.</summary>
+        public void Attach(Exception ex)
+        {
+            if (ex is OperationCanceledException)
+            {
+                Mark("stopped while starting");
+            }
+            else if (ex is not (TargetUnavailableException or ElevationRequiredException))
+            {
+                Mark("failed: " + ex.GetType().Name);
+            }
+
+            ex.Data[StartStepsKey] = ToString();
+        }
+
+        /// <summary>The target alive or not, and how busy the asking process is: what a start that gave up is judged by.</summary>
+        public string Situation()
+        {
+            string target;
+            try
+            {
+                using var process = Process.GetProcessById(processId);
+                target = process.HasExited ? "target exited" : "target alive";
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+            {
+                target = "target not found";
+            }
+
+            // Its own CPU over the start: spinning threads starve the asker without queueing pool work, so the queue alone can miss it.
+            var share = (OwnCpu() - _cpuAtStart) / (_since.Elapsed * Environment.ProcessorCount);
+            return string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"{target}; this process: {Environment.ProcessorCount} processors, {share:P0} of them used since the start, thread pool {ThreadPool.ThreadCount} threads with {ThreadPool.PendingWorkItemCount} queued");
+        }
+
+        private static TimeSpan OwnCpu()
+        {
+            using var self = Process.GetCurrentProcess();
+            return self.TotalProcessorTime;
+        }
+    }
 
     /// <summary>How long a recording's start waits for the target.</summary>
     private static readonly TimeSpan s_startWait = TimeSpan.FromSeconds(30);

@@ -137,6 +137,7 @@ internal sealed class AllocationRecording : IAsyncDisposable
         }
         catch (OperationCanceledException ex) when (_stop.IsCancellationRequested)
         {
+            LogStartSteps(ex);
             // Stopped while the session was still starting: nothing was recorded. The user asked for a trace, so they hear why there
             // is none, and the time tells a quick Stop from a session that never started. Passing the exception adds this to an early
             // stop's "what it recorded is kept", which it corrects.
@@ -148,6 +149,7 @@ internal sealed class AllocationRecording : IAsyncDisposable
         catch (Exception ex)
         {
             // A boundary: whatever the recorder threw, the run still closes its timeline and records its end.
+            LogStartSteps(ex);
             _problem($"The allocation trace failed: {ex.Message}", ex);
             return null;
         }
@@ -164,12 +166,13 @@ internal sealed class AllocationRecording : IAsyncDisposable
     {
         Volatile.Write(ref _recording, true);
         _logger.LogInformation(
-            "Monitoring run {RunId} (pid {Pid}): the allocation trace {Path} is being written; names of the methods compiled so far {Names} in {NamesMs:N0} ms",
+            "Monitoring run {RunId} (pid {Pid}): the allocation trace {Path} is being written; names of the methods compiled so far {Names} in {NamesMs:N0} ms; its start: {Steps}",
             _runId,
             _processId,
             start.Path,
             start.NamesProblem ?? "recorded",
-            start.NamesTime.TotalMilliseconds);
+            start.NamesTime.TotalMilliseconds,
+            start.Steps ?? "not timed");
         _started?.Invoke(start);
     }
 
@@ -200,7 +203,17 @@ internal sealed class AllocationRecording : IAsyncDisposable
         if (trace.IsFaulted && !_stop.IsCancellationRequested)
         {
             var error = trace.Exception!.InnerException ?? trace.Exception;
+            LogStartSteps(error);
             _problem($"The allocation trace stopped: {error.Message} The run goes on without it.", error);
+        }
+    }
+
+    /// <summary>Where a start that did not reach the recording spent its time: the names session, its rundown, the recording's start.</summary>
+    private void LogStartSteps(Exception error)
+    {
+        if (TraceRecorder.StartStepsOf(error) is { } steps)
+        {
+            _logger.LogInformation("Monitoring run {RunId} (pid {Pid}): the allocation trace's start took these steps: {Steps}", _runId, _processId, steps);
         }
     }
 
