@@ -3,7 +3,8 @@
 Phases: **0.x** architecture, framework and skeleton; **1.x** quick wins; **2.x** heavy hitters; **3.x** depth to
 match dotMemory (planned 2026-10-28); **4.x** what Phase 3 leaves out (planned 2026-11-18); **5.x** the owner's trial (planned 2026-12-03); the Backlog ([BACKLOG.md](BACKLOG.md)) everything else. Closed sprints are
 in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-1.md),
-[Phase 2](sprints/phase-2.md), [Phase 3, the peer review sprints, 3.9 to 3.12](sprints/phase-3.md), [Phase 4](sprints/phase-4.md).
+[Phase 2](sprints/phase-2.md), [Phase 3, the peer review sprints, 3.9 to 3.12](sprints/phase-3.md), [Phase 4](sprints/phase-4.md),
+[Phase 5](sprints/phase-5.md).
 
 ## Status
 
@@ -63,7 +64,7 @@ in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-
 | 4.11 | Sunburst | Closed | 2026-11-27 | sprint-4.11 |
 | 4.12 | WPF leak detectors (optional) | Closed | 2026-11-30 | sprint-4.12 |
 | 4.13 | WPF detectors on .NET 8 and 9, and handlers from closed views | Closed | 2026-12-01 | sprint-4.13 |
-| 5.1 | Steady CI: the recording start and the churn test | Planned | | |
+| 5.1 | Steady CI: the recording start and the churn test | Closed | 2026-12-06 | sprint-5.1 |
 
 ---
 

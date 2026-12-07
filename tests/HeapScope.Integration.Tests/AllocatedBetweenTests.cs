@@ -66,14 +66,15 @@ public sealed class RecordedRun : IAsyncLifetime
         using var api = await FixtureProcess.StartApiAsync("--Leaks:Enabled=all", "--Leaks:ItemsPerRequest=100", "--Leaks:PayloadBytes=2000");
         await api.PostWorkAsync(2, CancellationToken.None);
         var recording = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var run = new MonitorService(capture).Start(
+        using var logs = new MonitorLogs();
+        await using var run = new MonitorService(capture, logger: logs.Logger).Start(
             api.ProcessId,
             new MonitorOptions(TimeSpan.FromSeconds(1), MonitorRules.None, RecordAllocations: true),
             r => r.TraceStarted += (_, _) => recording.TrySetResult());
-        // Under the gate's load the start once took longer (sprint 4.6, not explained): the wait says what the run saw.
+        // Under the gate's load the start once took longer (sprint 4.6; in 5.1, the test process itself too busy): the wait says what the run saw and logged.
         if (await Task.WhenAny(recording.Task, Task.Delay(TimeSpan.FromSeconds(120))) != recording.Task)
         {
-            throw new TimeoutException($"The run's trace did not start in 120 s: error {run.TraceError}, trace {run.TracePath}, run ended {run.Completion.IsCompleted}");
+            throw new TimeoutException($"The run's trace did not start in 120 s: error {run.TraceError}, trace {run.TracePath}, run ended {run.Completion.IsCompleted}; {logs.Trace()}");
         }
 
         Folder = run.SessionFolder!;
@@ -104,6 +105,7 @@ public sealed class RecordedRun : IAsyncLifetime
 
 /// <summary>Sprint 4.4: what was allocated between two snapshots, from a real run through the real worker.</summary>
 [Trait("Category", "Integration")]
+[Collection(nameof(LiveRecordingCollection))]
 public sealed class AllocatedBetweenTests(RecordedRun run) : IClassFixture<RecordedRun>, IAsyncDisposable
 {
     private readonly TempFolder _scratch = new();

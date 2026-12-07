@@ -419,6 +419,21 @@ dotnet test --solution HeapScope.sln
 - Tests that need gigabyte heaps or dumps (DenseHeap, the CLI Ctrl+C capture, `SnapshotTests`) run alone in
   `HeavyTestsCollection`, so they cannot slow other tests into timeouts. The CLI Ctrl+C capture also carries
   `Category=Slow`.
+- Tests that wait for a live recording to start (`TraceTests`, `FollowedRecordingTests`, `SampleTests`, `LiveWorkflowTests`,
+  `AllocatedBetweenTests`) run alone within the integration tests, after the others, in `LiveRecordingCollection` (sprint 5.1),
+  in the light tier so Linux runs them too: a recording's start is a request the target answers within 30 s, and in CI such starts
+  gave up while the test process was busy with the tests beside it (most likely the test process's side; not proven). They wait
+  120 s, longer than the recorder's own give-up, and on a failure say what the run logged about its start (`MonitorLogs`) or the
+  steps the failed recording carries (`LiveStart`). Other test assemblies on the same runner still run beside them.
+- The start under load (sprint 5.1, `LoadedStartTests`): runs only with `HEAPSCOPE_LOAD_REPRO=<runs>[,<busy units per
+  processor>[,<processors>[,threads|processes]]]`, for example `10,4,2,threads`, and alone (`LiveRecordingCollection`):
+  `HEAPSCOPE_LOAD_REPRO=10,4,2,threads dotnet run --project tests/HeapScope.Integration.Tests -c Debug --no-build -- -class "*.LoadedStartTests"`.
+  Each run repeats the churn test's steps beside the load: busy threads inside the test process (`threads`) or busy processes
+  outside it (`processes`, the default), on that many processors (Windows: the test process's mask, which the processes it starts
+  keep; set `DOTNET_PROCESSOR_COUNT` to the same number before the run so the test process's own runtime sizes itself for them,
+  as on a small CI runner). The report (the mode, each start's steps, the first counter sample, an early gcdump, the diff) goes to
+  the test's output and `artifacts/load-repro/`. It fails when a recording did not start. It loads the machine for 10 to 20
+  minutes; stop other work first. The busy processes end by themselves when the test process is gone.
 - Benchmarks: `dotnet run -c Release --project perf/HeapScope.Benchmarks -- <benchmark> [options]`. See
   section 6.
 

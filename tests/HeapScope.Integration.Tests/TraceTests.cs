@@ -32,6 +32,7 @@ namespace HeapScope.Integration.Tests;
 
 /// <summary>Sprint 1.5: EventPipe traces of a real process, through the recorder, the service and the CLI.</summary>
 [Trait("Category", "Integration")]
+[Collection(nameof(LiveRecordingCollection))]
 public sealed class TraceTests(RunningApi shared) : IClassFixture<RunningApi>, IDisposable
 {
     // Provider ids as EventPipe writes them (Microsoft-DotNETCore-SampleProfiler, Microsoft-Windows-DotNETRuntimeRundown).
@@ -72,9 +73,13 @@ public sealed class TraceTests(RunningApi shared) : IClassFixture<RunningApi>, I
         var started = new TaskCompletionSource<LiveTraceStart>(TaskCreationOptions.RunContinuationsAsynchronously);
         var recording = TraceRecorder.RecordLiveAsync(shared.Api.ProcessId, path, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1), noNames: null, started.SetResult, stop.Token);
 
-        var start = await started.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
+        var start = await LiveStart.WaitAsync(started.Task, recording, Ct);
         start.Path.ShouldBe(path);
         start.NamesProblem.ShouldBeNull();
+        // Under load a stop may be let go or the names given up; these steps are there whatever the load.
+        StepNames(start.Steps).Where(static s => s is "names session asked" or "recording session asked" or "recording session started").ShouldBe(
+            ["names session asked", "recording session asked", "recording session started"],
+            "each step of the start is timed for the log, in order (sprint 5.1): " + start.Steps);
         var names = Read(start.NamesPath.ShouldNotBeNull());
         names.GetValueOrDefault(s_rundown).ShouldBeGreaterThan(0, "the methods compiled before the recording");
         names.Keys.ShouldNotContain(s_systemRuntime);
@@ -109,10 +114,45 @@ public sealed class TraceTests(RunningApi shared) : IClassFixture<RunningApi>, I
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         await cancel.CancelAsync();
 
-        await Should.ThrowAsync<OperationCanceledException>(
-            () => new TraceService().RecordLiveAsync(shared.Api.ProcessId, path, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1), noNames: null, _ => Assert.Fail("started"), cancel.Token));
+        // Caught here, not by Shouldly: a canceled task's own exception, which carries the steps, is what the caller sees.
+        OperationCanceledException? stopped = null;
+        try
+        {
+            await new TraceService().RecordLiveAsync(shared.Api.ProcessId, path, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1), noNames: null, _ => Assert.Fail("started"), cancel.Token);
+        }
+        catch (OperationCanceledException ex)
+        {
+            stopped = ex;
+        }
+
+        stopped.ShouldNotBeNull("a canceled start throws");
 
         Directory.EnumerateFiles(_root.Path, "live-never-started*").ShouldBeEmpty();
+        StepNames(TraceRecorder.StartStepsOf(stopped)).ShouldContain("stopped while starting", "a stopped start says how far it got (sprint 5.1)");
+    }
+
+    // Sprint 5.1: a start the target never answers (frozen, as in a debugger) gives up, and its steps say the target was alive.
+    [Fact]
+    public async Task A_start_the_target_never_answers_gives_up_with_its_steps()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Suspends the process with ntdll (Windows).");
+        using var api = await FixtureProcess.StartApiAsync();
+        using var process = Process.GetProcessById(api.ProcessId);
+        var path = _root.File("never-answered.nettrace");
+        CaptureFailedException failure;
+        var clock = Stopwatch.StartNew();
+        using (ProcessSuspension.Suspend(process))
+        {
+            failure = await Should.ThrowAsync<CaptureFailedException>(
+                () => new TraceService().RecordLiveAsync(api.ProcessId, path, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1), noNames: null, _ => Assert.Fail("started"), Ct));
+        }
+
+        clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(60), "the names' 15 s, then the recording's 30 s");
+        failure.Message.ShouldContain("did not answer the start of a recording");
+        var steps = TraceRecorder.StartStepsOf(failure);
+        StepNames(steps).ShouldBe(["names session asked", "names given up", "recording session asked", "recording session given up"], steps);
+        steps.ShouldNotBeNull().ShouldContain("recording session given up (target alive; this process: ");
+        Directory.EnumerateFiles(_root.Path, "never-answered*").ShouldBeEmpty();
     }
 
     [Fact]
@@ -205,6 +245,10 @@ public sealed class TraceTests(RunningApi shared) : IClassFixture<RunningApi>, I
         source.Process();
         return counts;
     }
+
+    /// <summary>The steps of a live start's log text ("names session asked at 0 ms, ..."), without their times or the situation of a give-up.</summary>
+    internal static string[] StepNames(string? steps) =>
+        [.. System.Text.RegularExpressions.Regex.Matches(steps ?? string.Empty, @"(?:^|, )(.+?)(?: \([^)]*\))? at [\d,]+ ms").Select(m => m.Groups[1].Value)];
 
     [System.Diagnostics.Tracing.EventSource(Name = "System.Runtime")]
     private sealed class SystemRuntimeName : System.Diagnostics.Tracing.EventSource;
