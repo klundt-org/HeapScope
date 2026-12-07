@@ -9,6 +9,7 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 | Version | Released |
 |---|---|
+| 5.1.0 | 2026-12-06, `v5.1.0` |
 | 4.13.0 | 2026-12-01, `v4.13.0` |
 | 4.12.0 | 2026-12-01, `v4.12.0` |
 | 4.5.0 | 2026-11-25, `v4.5.0` |
