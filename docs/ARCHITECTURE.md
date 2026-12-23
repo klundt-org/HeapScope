@@ -382,19 +382,19 @@ The table matches `Directory.Packages.props`, the authoritative list.
 
 | Package | Version | License | Used by |
 |---|---|---|---|
-| Microsoft.Extensions.Hosting (+ Abstractions, Logging.Abstractions, Options) | 10.0.15 | MIT | Worker, Application, Capture, Cli, UI |
-| System.IO.Hashing | 10.0.15 | MIT | Storage, Analysis |
-| StreamJsonRpc | 2.26.150 | MIT | Worker, Application |
+| Microsoft.Extensions.Hosting (+ Abstractions, Logging.Abstractions, Options) | 10.0.16 | MIT | Worker, Application, Capture, Cli, UI |
+| System.IO.Hashing | 10.0.16 | MIT | Storage, Analysis |
+| StreamJsonRpc | 2.26.154 | MIT | Worker, Application |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | UI.ViewModels, UI |
-| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless | 12.2.0 | MIT (natives: ANGLE BSD-3, SkiaSharp and HarfBuzzSharp MIT; SkiaSharp's native library in published builds is HeapScope's own build without the DNG SDK and piex, ADR-038) | UI, UI tests (2.3.6) |
-| Avalonia.Fonts.Inter | 12.2.0 | MIT (the Inter typeface in it is SIL OFL 1.1, allowed for fonts; ADR-040) | UI (shipped since 3.10) |
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless | 12.2.2 | MIT (natives: ANGLE BSD-3, SkiaSharp and HarfBuzzSharp MIT; SkiaSharp's native library in published builds is HeapScope's own build without the DNG SDK and piex, ADR-038) | UI, UI tests (2.3.6) |
+| Avalonia.Fonts.Inter | 12.2.2 | MIT (the Inter typeface in it is SIL OFL 1.1, allowed for fonts; ADR-040) | UI (shipped since 3.10) |
 | Avalonia.Controls.DataGrid | 12.1.2 | MIT | UI (2.3.6) |
-| System.CommandLine | 2.0.15 | MIT | Cli |
+| System.CommandLine | 2.0.16 | MIT | Cli |
 | Microsoft.Diagnostics.Runtime (ClrMD) | 4.2.751201 | MIT | Loaders.ClrMd |
 | Microsoft.Diagnostics.NETCore.Client | 0.2.750501 | MIT | Capture |
 | Microsoft.Diagnostics.Tracing.TraceEvent | 4.0.2 | MIT | Capture (Loaders.GcDump in 1.8, Loaders.Trace in 2.5) |
-| Microsoft.CodeAnalysis.CSharp | 5.12.0 | MIT | DenseHeap fixture |
-| xunit.v3 | 4.0.3 | Apache 2.0 | tests |
+| Microsoft.CodeAnalysis.CSharp | 5.13.0 | MIT | DenseHeap fixture |
+| xunit.v3 | 4.0.4 | Apache 2.0 | tests |
 | Shouldly | 4.3.0 | BSD 3-Clause | tests |
 
 Tests run on Microsoft.Testing.Platform (`global.json` opts in), which xunit.v3 4.x requires with the .NET 10
