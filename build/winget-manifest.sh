@@ -24,7 +24,8 @@
 
 # Writes the three manifest files winget needs for a version (sprint 5.4, ADR-039): the release's own Windows zip, installed as
 # portable programs. The app and the command line need the files beside them, so winget puts their folder on the PATH
-# (ArchiveBinariesDependOnPath) instead of making links to them. The files go into a pull request to
+# (ArchiveBinariesDependOnPath) instead of making links to them. An upgrade removes the old version first (UpgradeBehavior): otherwise
+# winget, up to 1.29 at least, takes the old folder off the PATH and does not put the new one on it (microsoft/winget-cli#6461). The files go into a pull request to
 # https://github.com/microsoft/winget-pkgs, which the owner sends (DEVELOPER.md 7).
 # Usage: winget-manifest.sh <version> <SHA-256 of the zip> <empty output folder> [address of the zip, default the release's]
 set -euo pipefail
@@ -65,6 +66,7 @@ NestedInstallerFiles:
 - RelativeFilePath: $folder\\HeapScope.exe
 - RelativeFilePath: $folder\\heapscope-cli.exe
 ArchiveBinariesDependOnPath: true
+UpgradeBehavior: uninstallPrevious
 Commands:
 - heapscope
 - heapscope-cli
