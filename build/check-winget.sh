@@ -34,7 +34,6 @@ zip="$1"
 dump="$2"
 here=$(cd "$(dirname "$0")" && pwd)
 version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$here/../Directory.Build.props")
-id=RayKlundt.HeapScope
 export HEAPSCOPE_DATA_FOLDER="${HEAPSCOPE_DATA_FOLDER:-$(cygpath -m "$(mktemp -d)")}"
 fail() { echo "$1" >&2; exit 1; }
 winget --version || fail "winget is not on this machine"
@@ -69,6 +68,7 @@ summary=$("$cli" summary "$dump" --filter StaticCacheEntry | tr -d '\r') || fail
 grep -qE "^ +2,000 .* Fixtures\.Leaks\.StaticCacheEntry$" <<< "$summary" || { echo "$summary"; fail "The installed heapscope-cli did not count 2,000 StaticCacheEntry objects"; }
 "$app" --headless --smoke-open "$dump" || fail "The installed app did not open the fixture dump"
 
-winget uninstall --id "$id" --exact --disable-interactivity || fail "winget did not remove HeapScope"
+winget uninstall --manifest "$folder" --accept-source-agreements --disable-interactivity || fail "winget did not remove HeapScope"
 [ -z "$(where_is heapscope-cli)" ] || fail "heapscope-cli is still on the PATH after winget removed it"
+[ ! -e "$app" ] || fail "winget removed HeapScope but left $app"
 echo "winget installs HeapScope $version from its zip, a new terminal runs the app and the command line, and winget removes it."
