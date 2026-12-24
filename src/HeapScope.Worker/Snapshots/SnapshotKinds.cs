@@ -184,6 +184,10 @@ internal sealed class SnapshotKinds
                 ? new DumpSnapshot(info, capabilities, graph, new ClrMdObjectReader(path, LoaderOptions(), ensureUnchanged))
                 : new DumpSnapshot(info, capabilities, graph, refused);
 
+        // Version 5.2 reads the walk .NET 11 changed; its caches from before stay, since they err on the safe side (ADR-010).
+        private static bool ReadBeforeNet11Handles(IndexCacheMetadata metadata) =>
+            TestedRuntimes.Major(metadata.Info.RuntimeVersion) >= 11 && Version.TryParse(metadata.WriterVersion.Split('-')[0], out var writer) && writer < new Version(5, 2);
+
         public override void AddNotes(IndexCacheMetadata metadata, List<string> notes)
         {
             if (!metadata.Capabilities.HasFlag(SnapshotCapabilities.CompleteGraph))
@@ -194,7 +198,9 @@ internal sealed class SnapshotKinds
             // An older cache, which recorded no walk, has its own note (SnapshotOpener.OlderCacheNote).
             if (metadata.Handles is not null && !HandlesChecked(metadata.Info))
             {
-                notes.Add("HeapScope could not check all GC handles of this Server GC process. Objects held only by a handle, and what they hold, can look unreachable, and leak detectors can miss them. To see what is alive, capture a gcdump while the process runs. To check again, run heapscope-cli open with --rebuild on this dump.");
+                notes.Add("HeapScope could not check all GC handles of this Server GC process. Objects held only by a handle, and what they hold, can look unreachable, and leak detectors can miss them. To see what is alive, capture a gcdump while the process runs. "
+                    + (ReadBeforeNet11Handles(metadata) ? "An older version of HeapScope read this dump, and it could not check .NET 11's GC handles; this version usually can. " : string.Empty)
+                    + "To check again, run heapscope-cli open with --rebuild on this dump.");
             }
 
             // A cache from before loader version 7 recorded no check: its older cache note says it (SnapshotOpener.OlderCacheNote).

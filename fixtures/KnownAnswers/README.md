@@ -7,9 +7,10 @@ then tested against the same files.
 
 ## Runtimes
 
-Since sprint 4.7 the fixtures build for net8.0, net9.0 and net10.0, and `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests
-and `build/fixture-dump.sh` run (net10.0 when unset). CI checks the answers on .NET 8 and 9 as well as 10, on Windows and
-Linux (the known answer classes and `check-known-answers.sh`). No answer differs by runtime; one that does is stated in its file. LeakyWpf (sprint 4.12) builds for the same three runtimes since 4.13, so `Wpf.json` is checked on Windows with each.
+Since sprint 4.7 the fixtures build for net8.0, net9.0 and net10.0, and since 5.2 for net11.0 (by the .NET 11 SDK, in a step of its own:
+`build/net11-fixtures.sh`), and `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests
+and `build/fixture-dump.sh` run (net10.0 when unset). CI checks the answers on .NET 8, 9 and 11 as well as 10, on Windows and
+Linux (the known answer classes and `check-known-answers.sh`). An answer that differs by runtime is stated in its file: only a delegate's size does. LeakyWpf (sprint 4.12) builds for the same runtimes since 4.13, so `Wpf.json` is checked on Windows with each.
 A heap dump of .NET 8 taken on Windows leaves out the statics, so the tests take full dumps of .NET 8.
 
 ## Format version 1
@@ -21,7 +22,7 @@ A heap dump of .NET 8 taken on Windows leaves out the statics, so the tests take
 | `kind` | all | `leak`, `semantics`, `inspection`, `detected` (the 2.6 and 3.5 detector leaks, outside the five `leak` fixtures: types, roots and detections only), `clean` (LeakyApi's clean workload: no detections) or `wpf` (LeakyWpf's leaks, Windows only: types, roots and detections, each detection exactly `perItem` per item made, and the `--clean` run none). |
 | `description` | all | What the fixture does. |
 | `types` | all | Fixture-owned types and instances per item (`perItem`). A dump of N items has exactly `N * perItem` instances. `types[0]` is the item type. |
-| `census` | leaks | Every type an item creates, including BCL types. `exact: false` means other code creates the type too (or it is recreated, like dictionary nodes on resize), so only a lower bound on growth holds. `shallowBytes` is the x64 instance size where fixed. |
+| `census` | leaks | Every type an item creates, including BCL types. `exact: false` means other code creates the type too (or it is recreated, like dictionary nodes on resize), so only a lower bound on growth holds. `shallowBytes` is the x64 instance size where fixed, and `shallowBytesNet11` that on .NET 11 where it differs (sprint 5.2: delegates lost a field). |
 | `roots` | leaks, rooted semantics, wpf | How items are kept alive: `kind` uses HeapScope's `RootKind` names; for static fields `declaringType` and `field`; `itemType` when the root retains a type other than `types[0]`. The named roots are the only retainers of their items, except in `wpf`, where a root (two are thread statics of WPF's) reaches at least its items and the live look-alikes too. |
 | `runtimeRoot` | leaks | How the runtime itself roots the static storage: GC root kind and the container that references the static value. |
 | `growingCollection` | leaks | The object that grows with the leak (what a "growing collection" detector names). |

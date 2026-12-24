@@ -27,9 +27,24 @@ using HeapScope.Core.Graph;
 
 namespace HeapScope.Analysis.Inspections;
 
-/// <summary>Names of async methods from the runtime's state machine boxes.</summary>
+/// <summary>Names of async methods from the runtime's state machine boxes, and the suspended calls of runtime async.</summary>
 public static class AsyncMethods
 {
+    private const string FrameMarker = "Continuation_";
+
+    /// <summary>
+    /// Whether <paramref name="typeName"/> is a suspended call of a method compiled as runtime async (.NET 11), which has no
+    /// state machine: the runtime makes a type per layout, named by its size and references (<c>Continuation_16_0_2</c>),
+    /// with no namespace. The method is known only from the object (<see cref="IObjectReader.ReadSuspendedMethod"/>).
+    /// </summary>
+    public static bool IsSuspendedCall(string typeName)
+    {
+        ArgumentNullException.ThrowIfNull(typeName);
+        return typeName.Length > FrameMarker.Length
+            && typeName.StartsWith(FrameMarker, StringComparison.Ordinal)
+            && typeName.AsSpan(FrameMarker.Length).IndexOfAnyExcept("0123456789_") < 0;
+    }
+
     /// <summary>
     /// The runtime's box of an async method's state machine: <c>...+AsyncStateMachineBox&lt;TStateMachine&gt;</c>, or
     /// <c>DebugFinalizableAsyncStateMachineBox</c> while async method tracking is on.

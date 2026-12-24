@@ -53,6 +53,7 @@ public sealed class ClrMdObjectReader : IObjectReader, IDisposable
     private readonly Lock _gate = new();
     private DataTarget? _target;
     private InterfaceNames? _interfaceNames;
+    private SuspendedMethods? _suspendedMethods;
     private ClrRuntime? _runtime;
     private bool _disposed;
 
@@ -286,6 +287,7 @@ public sealed class ClrMdObjectReader : IObjectReader, IDisposable
             _disposed = true;
             _interfaceNames?.Clear();
             _interfaceNames = null;
+            _suspendedMethods = null;
             _runtime?.Dispose();
             _target?.Dispose();
             _runtime = null;
@@ -337,6 +339,16 @@ public sealed class ClrMdObjectReader : IObjectReader, IDisposable
             }
 
             return [.. names];
+        }
+    }
+
+    public SuspendedMethod? ReadSuspendedMethod(ulong address, out string? unread)
+    {
+        lock (_gate)
+        {
+            var obj = Object(address);
+            _suspendedMethods ??= new SuspendedMethods(_target!, _runtime!);
+            return _suspendedMethods.Of(obj, out unread);
         }
     }
 

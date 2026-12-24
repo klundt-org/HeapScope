@@ -32,17 +32,17 @@ internal static class TestPaths
 #endif
 
     /// <summary>The runtimes the fixtures are built for and the known answers are checked on. Before <see cref="FixtureRuntime"/>, which reads it.</summary>
-    public static readonly IReadOnlyList<string> FixtureRuntimes = ["net8.0", "net9.0", "net10.0"];
+    public static readonly IReadOnlyList<string> FixtureRuntimes = ["net8.0", "net9.0", "net10.0", "net11.0"];
 
     /// <summary>
-    /// The runtime the fixtures run on: <c>HEAPSCOPE_FIXTURE_RUNTIME</c> (net8.0, net9.0 or net10.0), net10.0 when unset
-    /// (sprint 4.7, peer review 4.5 H1). HeapScope itself always runs on net10.0.
+    /// The runtime the fixtures run on: <c>HEAPSCOPE_FIXTURE_RUNTIME</c> (net8.0, net9.0, net10.0 or net11.0), net10.0 when unset
+    /// (sprint 4.7, peer review 4.5 H1). HeapScope itself always runs on net10.0. build/net11-fixtures.sh builds net11.0's (sprint 5.2).
     /// </summary>
     public static string FixtureRuntime { get; } = FixtureRuntimeOf(Environment.GetEnvironmentVariable(FixtureRuntimeVariable));
 
     public const string FixtureRuntimeVariable = "HEAPSCOPE_FIXTURE_RUNTIME";
 
-    /// <summary>The major version of <see cref="FixtureRuntime"/>: 8, 9 or 10.</summary>
+    /// <summary>The major version of <see cref="FixtureRuntime"/>: 8, 9, 10 or 11.</summary>
     public static int FixtureRuntimeMajor => int.Parse(FixtureRuntime.AsSpan(3, FixtureRuntime.IndexOf('.', StringComparison.Ordinal) - 3), System.Globalization.CultureInfo.InvariantCulture);
 
     internal static string FixtureRuntimeOf(string? value) =>

@@ -51,6 +51,11 @@ cli="$tools/heapscope-cli"
 # On failure, the end of each HeapScope log (CI sets Logging__File__Directory; otherwise the data folder's logs).
 fail() { echo "$1" >&2; for f in "${Logging__File__Directory:-$HEAPSCOPE_DATA_FOLDER/logs}"/*.log; do [ -f "$f" ] && { echo "== $f" >&2; tail -40 "$f" >&2; }; done; exit 1; }
 "$cli" --version || fail "heapscope-cli --version failed"
+# Each program of the tool runs on a newer .NET where .NET 10 is not installed (sprint 5.2).
+for program in heapscope-cli worker/HeapScope.Worker sample/heapscope-sample; do
+  settings=$(find "$tools/.store" -path "*/any/$program.runtimeconfig.json" | head -1)
+  [ -n "$settings" ] && grep -qE '"rollForward": *"Major"' "$settings" || fail "$program does not roll forward to a newer .NET"
+done
 # The worker started through the dotnet host keeps its GC settings (3.9 review M2).
 info=$("$cli" worker info 2>&1 | tr -d '\r') || { echo "$info" >&2; fail "heapscope-cli worker info failed: the tool's worker did not start"; }
 echo "$info"

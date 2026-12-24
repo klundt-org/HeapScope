@@ -65,6 +65,10 @@ in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-
 | 4.12 | WPF leak detectors (optional) | Closed | 2026-11-30 | sprint-4.12 |
 | 4.13 | WPF detectors on .NET 8 and 9, and handlers from closed views | Closed | 2026-12-01 | sprint-4.13 |
 | 5.1 | Steady CI: the recording start and the churn test | Closed | 2026-12-06 | sprint-5.1 |
+| 5.2 | .NET 11, staying on .NET 10 | Closed | 2026-12-24 | sprint-5.2 |
+| 5.3 | Linux dumps on Windows | Planned | | |
+| 5.4 | An easy first run | Planned | | |
+| 5.5 | Memory checks in builds | Planned | | |
 
 ---
 
@@ -106,6 +110,14 @@ Owner decisions, 2026-12-03:
 | Sprint | Title | Size | What |
 |---|---|---|---|
 | 5.1 | Steady CI: the recording start and the churn test | S | Two flaky tests that cost CI reruns (BACKLOG.md): a live recording that does not start in 30 s (the `RecordedRun` fixture of `AllocatedBetweenTests`, seen three times), whose cause is still open, and the churn sample test under load. |
+| 5.2 | .NET 11, staying on .NET 10 | M | The dotnet tool starts where only .NET 11 is installed; the known answers are checked on .NET 11; the async detector says when it cannot check .NET 11's runtime async, then names the waiting methods. |
+| 5.3 | Linux dumps on Windows | S | The refusal names the setting that allows it; a plain message for a Linux distribution's own .NET build; downloaded DACs kept in HeapScope's data folder, where purge clears them; one end to end test (where its dump comes from is decided at the start); a guide to capturing in a container. |
+| 5.4 | An easy first run | S | winget, the one line run and fresh README pictures. Signing waits for the owner. |
+| 5.5 | Memory checks in builds | S | A ready made GitHub workflow for the growth limit the command line already has, and a page about it. |
+
+Owner, 2026-12-23: 5.2 to 5.5 come from the owner's review of the market, before the outside trial, because they decide whether a
+tester gets a right answer at all. Each still starts on the owner's word. What follows the trial is in BACKLOG.md ("After the
+outside trial"), in the order to consider it.
 
 ---
 

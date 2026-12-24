@@ -9,7 +9,7 @@
   "census": [
     { "type": "Fixtures.Leaks.CapturedState", "perItem": 1, "shallowBytes": 32 },
     { "type": "Fixtures.Leaks.ClosureLeak+<>c__DisplayClass6_0", "perItem": 1, "shallowBytes": 24 },
-    { "type": "System.Action", "perItem": 1, "exact": false, "shallowBytes": 64 },
+    { "type": "System.Action", "perItem": 1, "exact": false, "shallowBytes": 64, "shallowBytesNet11": 56 },
     { "type": "System.Byte[]", "perItem": 1, "exact": false }
   ],
   "roots": [ { "kind": "StaticField", "declaringType": "Fixtures.Leaks.ClosureLeak", "field": "s_callbacks" } ],

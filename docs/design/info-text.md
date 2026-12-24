@@ -555,6 +555,19 @@ Approved by the owner on 2026-12-01 (sprint 4.13, handlers piling up on an eleme
 | Inspections, CLI | WPF value-changed handlers, a note when subscribers could not be traced | {n} handlers on elements still in use could not be traced to the object they were made in, or what it holds could not be read, so they were not checked. | approved 2026-12-01 |
 | Inspections, CLI | WPF value-changed handlers, a note when WPF's type information is missing from the dump | WPF's type information could not be read in this dump, so helpers could not be told from handlers piling up. Open the dump with HeapScope on Windows, where the app's .NET desktop runtime is installed, or capture a full dump. | approved 2026-12-01 |
 
+## Sprint 5.2 additions
+
+Drafts, for the owner's approval (sprint 5.2, .NET 11).
+
+| Page | Where | Text | Status |
+|---|---|---|---|
+| Snapshot notes, CLI | A dump of a runtime the known answers are not checked on (was ".NET 8 to 10"; the rest as approved) | HeapScope checks its answers on dumps of .NET 8 to 11 | draft |
+| README, INSTALL.md, trial guide | Modern .NET only (was ".NET 8, 9 and 10"; the rest as approved) | dumps of .NET 8 to 11 | draft |
+| Inspections, CLI | Async methods that never complete, its note (was "the state machine boxes' own": .NET 11's runtime async has no state machine) | The bytes are the waiting calls' own; open a row's retained size to see what their locals hold. | draft |
+| INSTALL.md, the CLI's package page | The dotnet tool's needs (was "the .NET 10 SDK" and "the .NET 10 runtime") | Installing needs the .NET SDK, version 10 or later; running needs the .NET runtime, 10 or later, which the SDK includes. | draft |
+| Snapshot notes, CLI | A .NET 11 Server GC dump first opened by a version before 5.2, whose GC handles that version could not check: a sentence added before the note's last one (the rest as approved) | An older version of HeapScope read this dump, and it could not check .NET 11's GC handles; this version usually can. | draft |
+| Inspections, CLI | Event handler leaks, when a runtime keeps a delegate's list where HeapScope does not look (the approved sentence, with a new noun: "delegates") | {N} of {M} delegates could not be read, so they were not checked. | draft |
+
 ## Evidence: the per-setting drafts
 
 Tables 2 and 3 were merged from these 117 rows, which keep the citations. This table is not itself for approval, and its drafts

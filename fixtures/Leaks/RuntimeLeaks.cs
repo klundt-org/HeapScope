@@ -68,6 +68,62 @@ public sealed class PendingAsyncLeak : ILeak
     }
 }
 
+/// <summary>
+/// Leak 8 again, with a method compiled as .NET 11's runtime async (sprint 5.2): no state machine, each waiting call kept by
+/// the runtime as a continuation object. On an older .NET the compiler builds the usual state machine, so the known answer is
+/// the same on every runtime.
+/// </summary>
+public sealed class PendingRuntimeAsyncLeak : ILeak
+{
+    private static readonly List<TaskCompletionSource> s_signals = [];
+    private static readonly object s_gate = new();
+
+    public string Name => "PendingRuntimeAsync";
+
+    public int ItemCount
+    {
+        get
+        {
+            lock (s_gate)
+            {
+                return s_signals.Count;
+            }
+        }
+    }
+
+    public void Grow(int items, int payloadBytes)
+    {
+        lock (s_gate)
+        {
+            for (var i = 0; i < items; i++)
+            {
+                var signal = new TaskCompletionSource();
+                s_signals.Add(signal);
+                _ = WaitForTurnAsync(signal.Task, new QueuedWork(new byte[payloadBytes]));
+            }
+        }
+    }
+
+#if NET11_0_OR_GREATER
+    [System.Runtime.CompilerServices.RuntimeAsyncMethodGeneration(true)]
+#endif
+    private static async Task WaitForTurnAsync(Task signal, QueuedWork work)
+    {
+        await signal.ConfigureAwait(false);
+        work.Complete();
+    }
+}
+
+/// <summary>What a waiting call of <see cref="PendingRuntimeAsyncLeak"/> keeps alive.</summary>
+public sealed class QueuedWork(byte[] state)
+{
+    public byte[] State { get; } = state;
+
+    public bool Done { get; private set; }
+
+    public void Complete() => Done = true;
+}
+
 /// <summary>What a waiting async call keeps alive in its state machine.</summary>
 public sealed class PendingWork(byte[] state)
 {

@@ -9,3 +9,7 @@
   with a note that HeapScope does not analyze it. Running the known answers on .NET 8 found that its heap dumps taken on Windows
   leave out the memory its statics are kept in (Linux's createdump keeps it): the loader says so (`SnapshotFacts.StaticsChecked`
   missing) instead of showing what statics hold as unreachable.
+- Amended in sprint 5.2: .NET 11 is tested too. HeapScope stays built on .NET 10, the long-term support release, and only the fixtures
+  are built for .NET 11, by its own SDK. Running the known answers there found three things .NET 11 changed: a delegate keeps its
+  invocation list in a field it shares (`_helperObject`, an array of structs), which hid the subscribers of every event with more than
+  one and stopped a WPF detector; runtime async (ADR-034); and the runtime's own walk of the GC handles (ADR-010).

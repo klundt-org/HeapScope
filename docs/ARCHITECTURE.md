@@ -201,14 +201,15 @@ perf/
 fixtures/
   Leaks                        Shared leak implementations and semantic fixtures (namespace Fixtures.Leaks).
                                Leaks, LeakyApi and LeakyConsole build for net8.0, net9.0 and net10.0 (sprint 4.7;
-                               HEAPSCOPE_FIXTURE_RUNTIME picks the one the tests run).
+                               HEAPSCOPE_FIXTURE_RUNTIME picks the one the tests run), and for net11.0 by its own SDK
+                               (build/net11-fixtures.sh, sprint 5.2).
   LeakyApi                     ASP.NET Core API with switchable, scalable leaks.
   LeakyConsole                 Minimal console leaker for fast tests.
   LoadGen                      Load generator for LeakyApi; also captures dumps for the scripts.
   DenseHeap                    Grows a dense heap of real Roslyn compiler objects (about 3 references per object)
                                to a target size and waits to be dumped (sprint 1.2).
   LeakyWpf                     A WPF app in code only (no window shown) that makes the WPF leaks and their live look-alikes
-                               (sprint 4.12); net8.0, net9.0 and net10.0-windows (4.13) with Windows targeting, run on Windows only.
+                               (sprint 4.12); net8.0, net9.0, net10.0 (4.13) and net11.0-windows (5.2) with Windows targeting, run on Windows only.
   KnownAnswers                 One JSON file per leak: what the analysis must find.
   scripts/                     Scripts producing Small and Medium sample dumps.
 ```

@@ -50,6 +50,11 @@ windows=false
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) windows=true ;; esac
 [ "${OS:-}" = "Windows_NT" ] && windows=true
 
+# On CI's Linux, each integration test is printed as it ends (sprint 5.2): its runner shut down in the middle of them now and
+# then, which leaves no result file, and the log then says how far they had come.
+progress=()
+[ -n "${CI:-}" ] && [ "$windows" = false ] && progress=(--output Detailed)
+
 failed=""
 integration=tests/HeapScope.Integration.Tests/HeapScope.Integration.Tests.csproj
 
@@ -91,12 +96,12 @@ case "$tier" in
     done
     ;;
   integration)
-    dotnet test --project "$integration" -c "$configuration" "${report[@]}" \
+    dotnet test --project "$integration" -c "$configuration" "${report[@]}" "${progress[@]}" \
       || failed="$failed HeapScope.Integration.Tests"
     ;;
   integration-light|integration-heavy)
     filter=--filter-not-trait; [ "$tier" = integration-heavy ] && filter=--filter-trait
-    dotnet test --project "$integration" -c "$configuration" "${report[@]}" "$filter" "Run=Heavy" \
+    dotnet test --project "$integration" -c "$configuration" "${report[@]}" "${progress[@]}" "$filter" "Run=Heavy" \
       || failed="$failed HeapScope.Integration.Tests"
     ;;
   *)

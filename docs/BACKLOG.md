@@ -74,6 +74,15 @@ Sprint 3.11:
 
 Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.6 to 4.9 to it.
 
+**After the outside trial** (owner, 2026-12-23: the order to consider them in, unless the trial's answers change it)
+1. The whole process (M): why a process holds far more memory than its .NET heap, from a full dump: in use, free inside the heap,
+   kept by the GC, code, stacks and the rest. It says where to look next; it does not find native leaks.
+2. A report to share (M): the shared analysis export (ADR-026, under Medium below) as one HTML file that works offline.
+3. Leaks ASP.NET Core developers meet (M): a `MemoryCache` without a limit, a `DbContext` that lives too long, cancellation
+   registrations that pile up; first, known answers for the `HttpClient` and service scope detectors, which have none.
+4. An AI assistant (S, then M): first a text file that teaches one the command line, then a connector if people use it. Results would go to
+   whichever assistant the user runs, usually in the cloud, so the owner decides first and it needs an ADR.
+
 **High**
 - From the sprint 4.8 review (deferred, decided autonomously; [reviews/sprint-4.8.md](reviews/sprint-4.8.md)): the error id as error data
   in the protocol (`ErrorDetails`, a protocol bump) instead of read from the message's text, kept by an injectable service, not the

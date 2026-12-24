@@ -7,6 +7,8 @@
     <!-- Built for each runtime the known answers are checked on (sprint 4.13, review of 4.12 M16). -->
     <TargetFramework></TargetFramework>
     <TargetFrameworks>net8.0-windows;net9.0-windows;net10.0-windows</TargetFrameworks>
+    <!-- .NET 11 apart, by its own SDK (build/net11-fixtures.sh). -->
+    <TargetFrameworks Condition="'$(HeapScopeFixtureSdk11)' == 'true'">net11.0-windows</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>

@@ -3,6 +3,9 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>heapscope-cli</AssemblyName>
     <RootNamespace>HeapScope.Cli</RootNamespace>
+    <!-- Runs on a newer .NET where .NET 10 is not installed (ADR-039): the dotnet tool brings no runtime of its own.
+         The worker and the sample it starts say the same. A self-contained build ignores it. -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HeapScope.Cli.Tests" />

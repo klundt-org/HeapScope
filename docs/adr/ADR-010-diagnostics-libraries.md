@@ -32,3 +32,10 @@
   Verified on 64-bit .NET 10 on Windows and Linux; other versions are not (peer review H1). `Worker:SecondHandleWalk` turns it off. A
   ClrMD or runtime upgrade is checked by `HandleTablesTests` (Windows, 1, 2 and changing heap counts against the process's own counts)
   and `build/check-handles.sh` (Linux, in CI).
+- Amendment (sprint 5.2): .NET 11's debugging library walks one handle table per processor itself, unless the process loaded a separate
+  GC older than that, so no heap count drives its walk and every Server GC dump of it ended as `Unknown`. When no place
+  equal to the heap count ends the walk, the number that does is now looked for among the larger ones, up to 1,024, that the walk reads in
+  the same modules, by the same test, and the same search from it shows that the walk ended where the tables do. Never a smaller number: a
+  process has a table for each heap, so one that ends the walk sooner would call a walk that left handles out whole. Verified on .NET 11.0.1 on Windows by `HandleTablesTests`, and
+  in CI on Linux by `build/check-handles.sh`. No new loader version: only .NET 11 dumps opened before 5.2 are affected, their note stays
+  true for their cache, and it says how to check them again.

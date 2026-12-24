@@ -492,6 +492,128 @@ public sealed class LeakDetectorTests
         result.Unread.ShouldNotBeNull().Count.ShouldBe(1, "said by the worker as not checked (peer review 4.5 H2)");
     }
 
+    [Theory]
+    [InlineData("Continuation_16_0_2", true)]
+    [InlineData("Continuation_8_0_1", true)]
+    [InlineData("Continuation_", false)]
+    [InlineData("Continuation_Lookalike", false)]
+    [InlineData("App.Continuation_16_0_2", false)]
+    [InlineData("System.Runtime.CompilerServices.Continuation", false)]
+    [InlineData("System.Runtime.CompilerServices.RuntimeAsyncTaskContinuation", false)]
+    public void A_suspended_runtime_async_call_is_known_by_its_layout_name(string type, bool suspended) =>
+        AsyncMethods.IsSuspendedCall(type).ShouldBe(suspended);
+
+    // Sprint 5.2: .NET 11's runtime async has no state machine box; its suspended calls count by the method the reader names,
+    // together with the compiler's boxes, and a call it cannot name is unread, never "none waiting".
+    [Fact]
+    public void Suspended_runtime_async_calls_are_named_by_their_method_and_those_that_cannot_be_are_unread()
+    {
+        const string CoreLib = "System.Private.CoreLib.dll";
+        var builder = new SyntheticGraphBuilder();
+        var reader = new FakeReader();
+        var root = builder.Object("App.Jobs");
+        builder.Root(root, detail: "App.Jobs.s_pending");
+        void Add(string layout, int count, SuspendedMethod? method, string module = CoreLib)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var call = builder.Object(layout, 48, module: module);
+                builder.Reference(root, call);
+                if (method is not null)
+                {
+                    reader.Suspended[call.Address] = method;
+                }
+            }
+        }
+
+        // One layout serves many methods, and one method can wait at awaits of two layouts.
+        Add("Continuation_16_0_2", 900, new("App.Jobs.WaitAsync", "/app/App.dll"));
+        Add("Continuation_24_0_3", 300, new("App.Jobs.WaitAsync", "/app/App.dll"));
+        Add("Continuation_16_0_2", 999, new("App.Jobs.PollAsync", "/app/App.dll"));
+        Add("Continuation_16_0_2", 2_000, new("System.Net.Http.Pool.ReadAsync", "/net/System.Net.Http.dll"));
+        Add("Continuation_16_0_2", 40, null);
+        Add("Continuation_16_0_2", 5_000, null, module: "App.dll"); // an application's own type of that name
+
+        var result = Run("pending-async-methods", builder.Build(), reader);
+
+        Rows(result).ShouldHaveSingleItem().ShouldBe(["App.Jobs.WaitAsync", "1200", "57600", "Continuation_16_0_2"], Compare.Prefix);
+        Rows(result)[0].ShouldContain("App.dll", "the method's module, not the runtime's");
+        Rows(result)[0].Count(c => c == "Continuation_16_0_2").ShouldBe(1, "shown, but not the type the row opens: many methods share it");
+        result.Basis!.ShouldContain("left out as another module's: Continuation_16_0_2 of App.dll");
+        result.Rows.MembersOf(0).ShouldNotBeNull().Count.ShouldBe(1_200);
+        result.Basis!.ShouldContain("runtime async: 2 continuation types, 4239 suspended calls, 40 whose method could not be read (");
+        result.Unread.ShouldBe(new InspectionUnread(40, 4_239, "reachable async state machines"));
+        result.Counts.ShouldBe(new InspectionCounts(4_239, 2_040, ListsRows: true));
+
+        var unnamed = Run("pending-async-methods", builder.Build(), new FakeReader());
+        (unnamed.Count, unnamed.Unread!.Count).ShouldBe((0, 4_239), "a reader that cannot name them leaves every call unread");
+    }
+
+    // Sprint 5.2 review: a dump may give the runtime's own types no module (a single-file app); they are read, never dropped.
+    [Fact]
+    public void Suspended_calls_of_a_type_without_a_module_are_counted_and_the_unnamed_say_why()
+    {
+        var builder = new SyntheticGraphBuilder();
+        var reader = new FakeReader();
+        var root = builder.Object("App.Jobs");
+        builder.Root(root, detail: "App.Jobs.s_pending");
+        for (var i = 0; i < 1_100; i++)
+        {
+            var call = builder.Object("Continuation_16_0_2", 48, module: null);
+            builder.Reference(root, call);
+            if (i < 1_000)
+            {
+                reader.Suspended[call.Address] = new("App.Jobs.WaitAsync", null);
+            }
+        }
+
+        var result = Run("pending-async-methods", builder.Build(), reader);
+
+        Rows(result).ShouldHaveSingleItem().ShouldBe(["App.Jobs.WaitAsync", "1000"], Compare.Prefix);
+        result.Unread.ShouldBe(new InspectionUnread(100, 1_100, "reachable async state machines"));
+        result.Basis!.ShouldContain("100 whose method could not be read (100 whose resume info is not in the dump)");
+        InspectionCatalog.Find("pending-async-methods")!.Parameters.ShouldContain("ResumeInfo.DiagnosticIP");
+    }
+
+    // Sprint 5.2 review: the next runtime that moves the invocation list must not read as "single delegates".
+    [Fact]
+    public void Delegates_of_no_known_layout_are_unread_never_subscribers_or_static_methods()
+    {
+        var builder = new SyntheticGraphBuilder();
+        var reader = new FakeReader();
+        var publisher = builder.Object("App.Publisher");
+        builder.Root(publisher, detail: "App.Publisher.s_instance");
+        var queue = builder.Object("System.Threading.TimerQueue");
+        builder.Root(queue, detail: "System.Threading.TimerQueue.<Instances>k__BackingField");
+        for (var i = 0; i < 1_000; i++)
+        {
+            var handler = builder.Object("System.EventHandler", 64, typeKind: TypeKind.Delegate);
+            builder.Reference(publisher, handler);
+            reader.OfNoKnownLayout.Add(handler.Address);
+
+            var timer = builder.Object("System.Threading.TimerQueueTimer", 96);
+            var callback = builder.Object("System.Threading.TimerCallback", 64);
+            var outer = builder.Object("System.Timers.Timer", 88);
+            var elapsed = builder.Object("System.Timers.ElapsedEventHandler", 64);
+            builder.Reference(queue, timer).Reference(timer, callback).Reference(callback, outer).Reference(outer, elapsed);
+            Timer(reader, timer, canceled: false, due: 1_000, period: 1_000);
+            reader.Fields[(timer.Address, "_timerCallback")] = Ref(callback, "System.Threading.TimerCallback");
+            reader.Fields[(callback.Address, "_target")] = Ref(outer, "System.Timers.Timer");
+            reader.Fields[(outer.Address, "_onIntervalElapsed")] = Ref(elapsed, "System.Timers.ElapsedEventHandler");
+            reader.Fields[(elapsed.Address, "_target")] = Ref(elapsed, "System.Timers.ElapsedEventHandler");
+            reader.OfNoKnownLayout.Add(elapsed.Address);
+        }
+
+        var graph = builder.Build();
+        var events = Run("event-handler-leaks", graph, reader, referrers: ReverseReferences.Build(graph, cancellationToken: Ct));
+        var timers = Run("timer-leaks", graph, reader);
+
+        (events.Count, events.Unread).ShouldBe((0, new InspectionUnread(1_000, 1_000, "delegates")));
+        (timers.Count, timers.Unread).ShouldBe((0, new InspectionUnread(1_000, 1_000, "reachable timers")));
+        events.Basis!.ShouldContain("delegates read: 0 by _invocationList, 0 by _helperObject, 1000 of neither or damaged");
+        timers.Basis!.ShouldContain("Elapsed delegates read: 0 by _invocationList, 0 by _helperObject, 1000 of neither or damaged");
+    }
+
     [Fact]
     public void A_finalizer_backlog_is_named_by_type_and_a_short_queue_is_not()
     {
@@ -776,9 +898,21 @@ public sealed class LeakDetectorTests
 
         public Dictionary<ulong, Dictionary<ulong, string>> Paths { get; } = [];
 
+        public Dictionary<ulong, SuspendedMethod> Suspended { get; } = [];
+
+        /// <summary>Delegates of a layout HeapScope does not know; any other without a list is a single one, as .NET 8 to 10 write it.</summary>
+        public HashSet<ulong> OfNoKnownLayout { get; } = [];
+
+        public SuspendedMethod? ReadSuspendedMethod(ulong address, out string? unread)
+        {
+            unread = Suspended.ContainsKey(address) ? null : "whose resume info is not in the dump";
+            return Suspended.GetValueOrDefault(address);
+        }
+
         public IReadOnlyList<ObjectField> ReadFields(ulong address, int maxElements, int maxText, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public ObjectValue? ReadField(ulong address, string path, int maxText = 1000) => Fields.GetValueOrDefault((address, path));
+        public ObjectValue? ReadField(ulong address, string path, int maxText = 1000) =>
+            Fields.GetValueOrDefault((address, path)) ?? (path == "_invocationList" && !OfNoKnownLayout.Contains(address) ? ObjectValue.Null : null);
 
         public string? ReadString(ulong address, int maxLength) => null;
 

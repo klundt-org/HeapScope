@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- As the CLI that starts it (ADR-039). -->
+    <RollForward>Major</RollForward>
     <!-- The tutorial's sample process (ADR-042), shipped in sample/ beside worker/. -->
     <AssemblyName>heapscope-sample</AssemblyName>
     <RootNamespace>HeapScope.Sample</RootNamespace>

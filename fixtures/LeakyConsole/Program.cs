@@ -49,7 +49,7 @@ foreach (var leak in LeakCatalog.Resolve(leakNames))
     leak.Grow(count, payload);
 }
 
-// The 2.6 and 3.5 detector leaks (Timer, DisposedReferenced, PendingAsync, FinalizerBacklog) only when asked for: --detected all|Name.
+// The 2.6, 3.5 and 5.2 detector leaks (Timer, DisposedReferenced, PendingAsync, PendingRuntimeAsync, FinalizerBacklog) only when asked for: --detected all|Name.
 // The finalizer backlog blocks the finalizer thread for good, so it grows after the last wait for finalizers below, and
 // not with --waste, whose own backlog blocks the thread first (the 3.5 review).
 var detected = LeakCatalog.Resolve(Arg("--detected"), LeakCatalog.Detected);

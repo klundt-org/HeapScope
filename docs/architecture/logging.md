@@ -367,10 +367,16 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   name; a refusal has the same line with what it refused. Compare also logs a refused or unread trace as said, what it sorted by
   instead, that a closed trace unticked the box, and the row and interval behind "Show where it was allocated".
 - GC handles (peer review 4.5): a load's and an open's line say how they were read (`GC handles Recovered: 8 heaps, 24 tables walked, 24
-  processors, 6549 handles added (2725 by the runtime's own walk, walked again at 0x... (3 places, 1 drive the walk, 1 can be the heap
-  count), ending at 25 tables; added ... by kind; ... not used; 9 walks, 0.1 s)`), `Complete`, or `Unknown` with the reason: the first doubt with
+  processors, 6549 handles added (2725 by the runtime's own walk, walked again at 0x... (3 places, 1 can be the number of
+  tables, this one the heap count), ending at 25 tables; added ... by kind; ... not used; 9 walks, 0.1 s)`), `Complete`, or `Unknown` with the reason: the first doubt with
   the count tried and what it gave, or an exception with the method it came from. Caches from before say "not recorded". A detector over
   reachable objects logs its note, and a refused baseline is logged as every refusal is. The walk is a phase of its own, "handles".
+  Since 5.2 the line says whether the number found is the heap count or another (.NET 11's processors), and an `Unknown` for a walk
+  that ended before the processors says so ("in doubt: ended at 4 tables, fewer than the 8 processors").
+- .NET 11 (sprint 5.2): the pending async basis has the runtime async calls apart ("runtime async: 2 continuation types, 4239 suspended
+  calls, 40 whose method could not be read (38 whose resume info is not in the dump, 2 whose address is in no method), left out as
+  another module's: none"); the event, timer and WPF value-changed bases say which runtime's field the delegates' lists were read from
+  ("delegates read: 1200 by _invocationList, 0 by _helperObject, 0 of neither or damaged").
 - Runtimes, Linux and large heaps (sprint 4.7): a dump of a runtime the known answers are not checked on logs "The dump {path} is of
   .NET {version}, which the known answers are not checked on"; a first load of a full dump logs its estimate against the worker's peak
   ("First load of {path}: ... estimated peak ... (reserved), worker peak commit ... ({ratio} of the estimate)"), and one that did not
