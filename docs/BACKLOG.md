@@ -108,6 +108,8 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   the user's rights (security-privacy.md). A worker for untrusted dumps that runs with fewer rights (a restricted token or
   AppContainer on Windows, a user namespace with seccomp on Linux) would contain a dump made to attack it. 4.8 documents it and
   notes an elevated open.
+- Growing static collections without a baseline (5.4 review M10): a plain array in a static field cannot grow in place, yet a large one is
+  listed as "1 found". Leave plain arrays out when there is no baseline, or word them apart, with a test on the fixture's publishers.
 - The WPF detectors' follow-ups (sprint 4.12): an x:Name detector (deferred: the name scope's map holds the element for certain, but
   an element taken out of the tree to be shown again looks the same as a leaked one; it needs both `_parent` fields, logical and
   visual, and a rule for the scope's owner); the binding rows naming the bound property (the descriptor's name, a string read from

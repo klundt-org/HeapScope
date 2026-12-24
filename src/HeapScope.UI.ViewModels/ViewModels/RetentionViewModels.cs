@@ -282,10 +282,11 @@ public sealed partial class TypePathsViewModel : ObservableObject, INavigationSu
     {
         _result = result;
         ShowPaths();
+        var paths = result.Paths.Count + result.OtherPaths;
         Totals = string.Create(
             CultureInfo.CurrentCulture,
-            $"{result.Objects:N0} objects: {result.Objects - result.Unreachable:N0} reachable along {result.Paths.Count + result.OtherPaths:N0} paths, {result.Unreachable:N0} not reachable from any root ({Format.Bytes(result.UnreachableBytes)})")
-            + (result.OtherPaths > 0 ? string.Create(CultureInfo.CurrentCulture, $"; {result.OtherPaths:N0} smaller paths not listed hold {result.OtherObjects:N0} objects") : string.Empty)
+            $"{result.Objects:N0} objects: {result.Objects - result.Unreachable:N0} reachable along {paths:N0} {(paths == 1 ? "path" : "paths")}, {result.Unreachable:N0} not reachable from any root ({Format.Bytes(result.UnreachableBytes)})")
+            + (result.OtherPaths > 0 ? string.Create(CultureInfo.CurrentCulture, $"; {result.OtherPaths:N0} smaller {(result.OtherPaths == 1 ? "path not listed holds" : "paths not listed hold")} {result.OtherObjects:N0} objects") : string.Empty)
             + (result.Unreachable > 0 ? ". " + result.UnreachableNote : string.Empty)
             + ReferrersText.Incomplete(result.CompleteGraph).Replace("referrers", "paths", StringComparison.Ordinal);
         Status = result.Objects == 0 ? (_set is null ? "No objects of this type." : "The set has no objects.") : null;

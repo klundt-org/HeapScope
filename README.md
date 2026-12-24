@@ -161,7 +161,7 @@ dnx HeapScope.Cli -- inspect sample.dmp event-handler-leaks
 dnx HeapScope.Cli -- sample stop --pid <pid>
 ```
 
-`inspect` answers `Event handler leaks: 1 found`, with the cause, the fix, and the 2,000 subscribers one event keeps alive. `dnx`
+`inspect` answers `Event handler leaks: 1 found`, with the cause, the fix, and the 2,000 subscribers the event `Changed` keeps alive. `dnx`
 downloads the command line from nuget.org the first time and may ask you to confirm. Where HeapScope says `heapscope-cli`, use
 `dnx HeapScope.Cli --`.
 

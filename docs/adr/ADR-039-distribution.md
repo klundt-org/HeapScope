@@ -49,5 +49,7 @@
   zip and its checksum, and `build/check-winget.sh` installs that zip with winget, upgrades to it and removes it, in CI and
   in every release run, before it is public. In CI a failure blocks; in a release run it only warns, since a tag cannot move and a fault of
   winget must not hold up a release. Only full releases go to winget. The programs
-  are portable ones whose folder winget puts on the PATH (`ArchiveBinariesDependOnPath`), since they need the files beside them. The docs name
+  are portable ones whose folder winget puts on the PATH (`ArchiveBinariesDependOnPath`), since they need the files beside them. An upgrade removes
+  the old version first (`UpgradeBehavior: uninstallPrevious`): winget 1.11 to 1.29 otherwise leaves the programs off the PATH after an upgrade
+  (microsoft/winget-cli issue 6461), as the check found. The docs name
   winget once Microsoft has accepted the package. Still no installer and no signature.
