@@ -101,6 +101,10 @@ own architecture). Installing needs the SDK (`dotnet tool` is an SDK command); r
 10 or later, which the SDK includes. Without one, `heapscope-cli` stops with .NET's own "You must install or update
 .NET" message and a download link. Without the SDK, use the archive for your system instead: it needs no .NET.
 
+To run it once without installing it, use `dnx`, which the SDK has: `dnx HeapScope.Cli <command>`, for example `dnx HeapScope.Cli list`.
+It downloads the newest version from nuget.org the first time and may ask you to confirm (`--yes` before the command confirms). Where HeapScope's
+messages say `heapscope-cli`, use `dnx HeapScope.Cli`. Put `--` before an option `dnx` has too: `dnx HeapScope.Cli -- --version`.
+
 Install it by name from nuget.org (since 3.13.1), then run `heapscope-cli --help`:
 
 ```bash

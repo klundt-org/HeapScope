@@ -212,6 +212,14 @@ jobs:
         # No token is left in the checkout for later steps (sprint 3.7, peer review P16).
         with:
           persist-credentials: false
+      - name: The release notes' table has the version
+        # A PR into main is a release, and GitHub shows main's RELEASE-NOTES.md: a row added after the release would show only
+        # with the next one (owner, 2026-12-24).
+        if: ${{ github.base_ref == 'main' }}
+        shell: bash
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          grep -qF "| $version | " RELEASE-NOTES.md || { echo "RELEASE-NOTES.md's table has no row for $version: add it on develop before the release."; exit 1; }
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         # .NET 8, 9 and 11 too: the fixtures run on each, and their known answers are checked (sprint 4.7, peer review 4.5 H1;
         # .NET 11 since 5.2). HeapScope is still built by the .NET 10 SDK of global.json.
@@ -462,6 +470,11 @@ jobs:
         if: ${{ matrix.runs }}
         shell: bash
         run: bash build/check-tool.sh "$RUNNER_TEMP/tool" "$RUNNER_TEMP/dump/leaky.dmp"
+      - name: Install the archive with winget
+        # From the manifest files a release's pull request to Microsoft's winget-pkgs will hold (sprint 5.4, build/check-winget.sh).
+        if: ${{ matrix.rid == 'win-x64' }}
+        shell: bash
+        run: bash build/check-winget.sh "$RUNNER_TEMP/out/HeapScope-win-x64.zip" "$RUNNER_TEMP/dump/leaky.dmp"
       - name: Keep HeapScope's logs
         # So a failed check above can be explained (3.9 review M7). Logs hold paths and type names, never dump values.
         if: ${{ always() && matrix.runs }}

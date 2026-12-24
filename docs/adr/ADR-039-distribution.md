@@ -43,3 +43,8 @@
   where .NET 10 is not installed, so a machine with only .NET 11 runs it. .NET 10 is still used where it is there, and is what CI's
   tests run on; `build/check-tool.sh` checks that the package's three runtime settings say it, and `build/check-roll-forward.sh` runs the
   CLI and its worker on .NET 11 on a fixture's dump, on Windows and Linux. A later major is not checked until CI installs it. Self-contained builds are unaffected.
+- Amended in 5.4: `dnx HeapScope.Cli <command>` runs the tool without installing it, and `build/check-tool.sh` checks it. winget joins the
+  channels, on the owner's word per release: `build/winget-manifest.sh` writes the files for Microsoft's winget-pkgs, which name the release's own
+  zip and its checksum, and `build/check-winget.sh` installs that zip with winget in CI and in every release run, before it is public. The programs
+  are portable ones whose folder winget puts on the PATH (`ArchiveBinariesDependOnPath`), since they need the files beside them. The docs name
+  winget once Microsoft has accepted the package. Still no installer and no signature.

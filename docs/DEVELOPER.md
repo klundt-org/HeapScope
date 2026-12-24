@@ -834,7 +834,8 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   2. Every text marked draft in `docs/design/info-text.md` is approved or changed by the owner, and its rows say so.
   3. `develop` is green and the local gate passed on it (`bash build/gate.sh`). `Directory.Build.props` has the version, and
      `RELEASE-NOTES.md` and `src/HeapScope.Cli/package-release-notes.txt` start with it (`ReleaseNotesTests`); the notes say what
-     changed for a user, and a new JSON format if there is one (docs/cli-output.md).
+     changed for a user, and a new JSON format if there is one (docs/cli-output.md). `RELEASE-NOTES.md`'s table has the version's row,
+     dated the day of the release: `main` shows it until the next release, so CI refuses a PR into `main` without it.
   4. The repository settings above are applied: the tag ruleset on `v*` and immutable releases (once on, a published release's
      files cannot change, so check the draft first).
   5. A PR from `develop` to `main`, merged with a merge commit once "CI passed"; then `git tag -a vX.Y.Z` on that commit of
@@ -845,7 +846,10 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
      klundt-org/HeapScope` for one of them, the macOS note at the top, and the Windows and Linux downloads installed as
      INSTALL.md says on a machine that has never had HeapScope.
   8. The owner uploads `HeapScope.Cli.X.Y.Z.nupkg` from the release to nuget.org.
-  9. `RELEASE-NOTES.md`'s table at the top gets the release's row, in the next PR into `develop`.
+  9. winget (sprint 5.4), on the owner's word: `bash build/winget-manifest.sh X.Y.Z <the zip's SHA-256 from SHA256SUMS> <folder>` writes
+     the three files, `winget validate --manifest <folder>` checks them, and they go into one pull request to
+     microsoft/winget-pkgs, under `manifests/r/RayKlundt/HeapScope/X.Y.Z/`. The first one also asks the owner to accept
+     Microsoft's contributor agreement.
 - SkiaSharp native libraries (ADR-038, 2026-10-30): `.github/workflows/skia-native.yml` builds `libSkiaSharp` for win-x64,
   linux-x64 and macOS (one universal library for both macOS runtimes) from SkiaSharp's sources at a pinned commit, with
   only `skia_use_dng_sdk` and `skia_use_piex` off; it checks each library (`build/check-no-dng.sh`) and attests the set.

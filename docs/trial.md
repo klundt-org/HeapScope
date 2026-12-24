@@ -6,7 +6,7 @@ what is known not to work yet. Your dumps never leave your machine: nothing here
 ## Before you start
 
 - Install a release as [INSTALL.md](../INSTALL.md) says: the Windows or Linux download needs no .NET, and the command line is also a
-  `dotnet tool`. macOS packages exist but nobody has run them yet.
+  `dotnet tool`. macOS packages are built and checked on Linux, awaiting validation on a Mac.
 - Note your version: the About page's **Copy details** (or `heapscope-cli --version`). Every report needs it.
 - Have a .NET 8 to 11 process of your own to look at: a service, a test environment, anything whose memory you would like to
   understand. HeapScope's own sample works too.

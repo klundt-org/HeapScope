@@ -594,6 +594,19 @@ Approved by the owner, 2026-12-24 (sprint 5.3, Linux dumps on Windows).
 | README, SECURITY.md, docs/trial.md | The sentences that said "pre-release" or "before the first full release" | What works, and what to know first: / what to try, how to report it, and what is known not to work / Only the latest release receives fixes. / Thank you for trying HeapScope. | approved 2026-12-24 |
 | docs/containers.md | A new page | The guide to taking a dump in a container and opening it | approved 2026-12-24 |
 
+## Sprint 5.4 additions
+
+Draft for the owner (sprint 5.4, An easy first run).
+
+| Page | Where | Text | Status |
+|---|---|---|---|
+| README | Get started, a new start | The quickest look, with the .NET 10 SDK and nothing to install. HeapScope's own sample leaks on purpose, and the command line finds the leak: (three `dnx HeapScope.Cli` commands) The line `event-handler-leaks` says `1 found`. Press Ctrl+C in the first terminal to stop the sample. `dnx` downloads the command line from nuget.org the first time and may ask you to confirm; it runs any `heapscope-cli` command this way. | draft |
+| INSTALL.md | The CLI as a dotnet tool, before installing by name | To run it once without installing it, use `dnx`, which the SDK has: `dnx HeapScope.Cli <command>` ... Where HeapScope's messages say `heapscope-cli`, use `dnx HeapScope.Cli`. Put `--` before an option `dnx` has too. | draft |
+| nuget.org page | Install | Or run it once without installing it, with the .NET 10 SDK: `dnx HeapScope.Cli list` | draft |
+| winget | Name, publisher, short description | HeapScope, Ray Klundt (`RayKlundt.HeapScope`): A free, open source memory profiler for .NET 8 to 11, as a desktop app and a command line tool. | draft |
+| winget | Description | See what is filling your .NET heap, why it is still there, and what grew. HeapScope captures and opens memory dumps, and your dumps never leave your machine. | draft |
+| README, INSTALL.md | Windows, only once Microsoft has accepted the package | On Windows: `winget install RayKlundt.HeapScope`, then run `heapscope` for the app and `heapscope-cli` for the command line in a new terminal. To update: `winget upgrade RayKlundt.HeapScope`. To remove it: `winget uninstall RayKlundt.HeapScope`; your data folder stays. | draft, not in the docs yet |
+
 ## Evidence: the per-setting drafts
 
 Tables 2 and 3 were merged from these 117 rows, which keep the citations. This table is not itself for approval, and its drafts

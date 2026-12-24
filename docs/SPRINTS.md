@@ -67,7 +67,7 @@ in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-
 | 5.1 | Steady CI: the recording start and the churn test | Closed | 2026-12-06 | sprint-5.1 |
 | 5.2 | .NET 11, staying on .NET 10 | Closed | 2026-12-24 | sprint-5.2 |
 | 5.3 | Linux dumps on Windows | Closed | 2026-12-24 | sprint-5.3 |
-| 5.4 | An easy first run | Planned | | |
+| 5.4 | An easy first run | In Progress | | |
 | 5.5 | Memory checks in builds | Planned | | |
 
 ---
@@ -118,6 +118,34 @@ Owner decisions, 2026-12-03:
 Owner, 2026-12-23: 5.2 to 5.5 come from the owner's review of the market, before the outside trial, because they decide whether a
 tester gets a right answer at all. Each still starts on the owner's word. What follows the trial is in BACKLOG.md ("After the
 outside trial"), in the order to consider it.
+
+## Sprint 5.4: An easy first run
+
+In Progress since 2026-12-24, on the owner's word, with 5.3's autonomy.
+
+Goal in one sentence: someone who has just heard of HeapScope runs it with one line, on Windows gets the app the way they get
+their other programs, and sees in the README what it looks like today.
+
+Tasks:
+1. [ ] The one line run: `dnx HeapScope.Cli <command>` (.NET 10 SDK) runs the command line without installing it. Tests:
+   `build/check-tool.sh` runs the package that way too, its worker included, on Windows and Linux in CI and in a release.
+2. [ ] winget: `build/winget-manifest.sh` writes the three manifest files for a released version, from its zip's address and checksum.
+   Tests: `winget validate` on them.
+3. [ ] CI installs HeapScope with winget from those files on Windows, runs both commands and the worker, and removes it
+   (`build/check-winget.sh`), so a release that winget cannot install is found before it is out.
+4. [ ] The README's ten pictures captured again: they date from sprint 3.11. By hand: `build/screenshots.sh`, then looked at one by one.
+5. [ ] README "Get started" and INSTALL.md lead with the shortest way for each reader; the wording drafts for the owner.
+6. [ ] Docs: ADR-039 amended, DEVELOPER.md's release checklist gets the winget step, BACKLOG.md.
+
+**Decisions** (decided autonomously, 2026-12-24, unless it says otherwise)
+- Submitting to Microsoft's winget-pkgs is a public pull request from the owner's account, with Microsoft's contributor agreement: the
+  owner's step, on the owner's word. The sprint ends with the files ready and tested.
+- The docs name winget only once Microsoft has accepted the package: a command that fails is worse than none.
+- The package is `RayKlundt.HeapScope`: the publisher the license names. It cannot be renamed easily later, so the owner confirms it.
+- winget installs the release's own zip as portable programs and puts its folder on the PATH (`ArchiveBinariesDependOnPath`), since the
+  app and the command line need the files beside them. No installer, so nothing new to build or sign.
+- The README keeps the same five pictures, in both themes. A recording belongs to the marketing plan.
+- Signing: not yet (owner, 2026-12-23).
 
 ## Sprint 5.3: Linux dumps on Windows
 
