@@ -8,8 +8,8 @@ Security problems are the exception: report them privately, as [SECURITY.md](SEC
 ## What to include
 
 - **The details from the About page.** Its **Copy details** button puts HeapScope's version, the system, the log folder and the id
-  of the last unexpected failure on the clipboard (`heapscope-cli --version` gives the version). Nothing is sent anywhere. The
-  log folder's path has your user name in it: replace it if you would rather not publish it.
+  of the last unexpected failure on the clipboard (`heapscope-cli --version`, or `dnx HeapScope.Cli -- --version`, gives the version). Nothing is sent anywhere. The
+  log folder's path has your user name in it, and the program's folder may too: replace it if you would rather not publish it.
 - **What you did, what you expected and what happened**, in words, with the message HeapScope showed. A message that gives an id
   ("with this id: ...") lets the log's lines for it be found.
 - **The kind of snapshot** (a full dump, a gcdump, a core dump) and the .NET version of the process it came from, if you know it.

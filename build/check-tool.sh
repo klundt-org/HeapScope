@@ -66,9 +66,10 @@ grep -qE '^Server GC: +True$' <<< "$info" || fail "The tool's worker does not ru
 dnx=$(command -v dnx || command -v dnx.cmd) || fail "dnx, which the .NET 10 SDK has, is not on the path"
 packages=$(mktemp -d)
 [ "$(command -v cygpath)" ] && packages=$(cygpath -w "$packages")
-once=$(cd "$tools" && NUGET_PACKAGES="$packages" "$dnx" "HeapScope.Cli@$version" --yes --configfile "$feed/nuget.config" worker info 2>&1 | tr -d '\r') \
+once=$(cd "$tools" && NUGET_PACKAGES="$packages" "$dnx" "HeapScope.Cli@$version" --yes --configfile "$feed/nuget.config" -- worker info 2>&1 | tr -d '\r') \
   || { echo "$once" >&2; fail "dnx HeapScope.Cli worker info failed"; }
 grep -qE "^Version: +$version$" <<< "$once" || { echo "$once" >&2; fail "dnx did not run version $version and its worker"; }
+grep -qs "dotnet tool run from the package folder" "${Logging__File__Directory:-$HEAPSCOPE_DATA_FOLDER/logs}"/*.log || fail "The log does not say that dnx ran the tool"
 if [ $# -eq 1 ]; then
   echo "The dotnet tool $version installs from its package and runs: its worker answered with Server GC."
   exit 0

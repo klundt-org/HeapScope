@@ -146,22 +146,24 @@ What works, and what to know first:
 
 ## Get started
 
-**The quickest look**, with the [.NET 10 SDK](https://dotnet.microsoft.com/download) and nothing to install. HeapScope's own sample
-leaks on purpose, and the command line finds the leak:
+**The quickest look**, on Windows or Linux (x64), with the [.NET 10 SDK](https://dotnet.microsoft.com/download) and nothing to install.
+HeapScope's own sample leaks on purpose, and the command line finds the leak:
 
 ```
-dnx HeapScope.Cli sample start --scenarios EventHandler
+dnx HeapScope.Cli -- sample start --scenarios EventHandler
 ```
 
 It prints its process id and keeps running. In a second terminal, with that id:
 
 ```
-dnx HeapScope.Cli capture --pid <pid> --out app.dmp
-dnx HeapScope.Cli inspect app.dmp
+dnx HeapScope.Cli -- capture --pid <pid> --out sample.dmp
+dnx HeapScope.Cli -- inspect sample.dmp event-handler-leaks
+dnx HeapScope.Cli -- sample stop --pid <pid>
 ```
 
-The line `event-handler-leaks` says `1 found`. Press Ctrl+C in the first terminal to stop the sample. `dnx` downloads the command line from
-nuget.org the first time and may ask you to confirm; it runs any `heapscope-cli` command this way.
+`inspect` answers `Event handler leaks: 1 found`, with the cause, the fix, and the 2,000 subscribers one event keeps alive. `dnx`
+downloads the command line from nuget.org the first time and may ask you to confirm. Where HeapScope says `heapscope-cli`, use
+`dnx HeapScope.Cli --`.
 
 **The app**: download a release for Windows or Linux, with no .NET needed. The CLI is in it too, and is also a `dotnet tool`. macOS packages, built and checked on Linux and
 awaiting validation on a Mac, are there too. [INSTALL.md](INSTALL.md) takes you from download to your first snapshot.

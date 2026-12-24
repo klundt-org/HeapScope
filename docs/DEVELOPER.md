@@ -138,9 +138,12 @@ dotnet test --solution HeapScope.sln
   executable: the front end starts it through the `dotnet` host, `WorkerHostOptions.ResolveWorkerLaunch`) and the license
   files, and checks it; `bash build/check-tool.sh <folder> <fixture dump>` installs it from that folder into a folder of
   its own (`--tool-path`, never globally) through a `nuget.config` that clears every other source, as INSTALL.md says,
-  and runs it (`worker info` with Server GC, and the summary when given a dump). The pack properties apply only with
+  and runs it (`worker info` with Server GC, and the summary when given a dump), also by `dnx` without installing it (5.4). The pack properties apply only with
   `HeapScopeTool=true`, which also publishes the worker for the tool (framework-dependent, no executable) instead of
   copying its build folder. On failure the check scripts print the end of each HeapScope log.
+- winget (sprint 5.4, ADR-039): `bash build/winget-manifest.sh` writes the files for Microsoft's winget-pkgs, and
+  `build/check-winget.sh` installs a zip from them with winget, upgrades to it from an older version, runs both programs from a
+  new terminal's PATH and removes it. The check runs in CI only: it changes winget's settings and the installed programs.
 - Run the CLI: `dotnet run --project src/HeapScope.Cli -- --version` (the built executable is `heapscope-cli`,
   `heapscope-cli.exe` on Windows). Ctrl+C cancels; exit codes 0 ok, 1 failure, 64 usage, 130 canceled (`diff` also 2).
   Commands: `list` (running .NET processes with runtime, elevation, working set and command line),
@@ -738,7 +741,8 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     (on Windows with the unpacked CLI) and runs the build as a user gets it, without .NET (`build/check-install.sh`: on
     Windows with .NET off the path, on Linux in a plain `ubuntu:24.04` container with only the libraries INSTALL.md
     lists), and installs the CLI's dotnet tool from its file (`build/check-tool.sh`), packed first by `build/pack-tool.sh`
-    (a publish for a runtime identifier rewrites the lock files, and the tool restores locked). `osx-arm64` and
+    (a publish for a runtime identifier rewrites the lock files, and the tool restores locked). On Windows winget installs,
+    upgrades and removes the archive (`build/check-winget.sh`). `osx-arm64` and
     `osx-x64` are built on Linux and not run. On manual runs it uploads the archives (`HeapScope-<rid>`, kept 14 days),
     whatever the tests do, and it always uploads HeapScope's logs of the checks (`package-logs-<rid>`).
   Since 5.3, one job on Linux runs the commands of docs/containers.md as written (`build/container-dump.sh`: Docker with
@@ -783,7 +787,8 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   notes when one is there with no files. Build, with read access only: the tag for win-x64 (a `.zip`), linux-x64, osx-arm64
   and osx-x64 (each a `.tar.gz`; the macOS ones on Linux, never run); win-x64 and linux-x64 are unpacked, capture the
   LeakyConsole fixture with their own CLI and run as a user gets them (`build/check-install.sh`: `--version`, the worker, a
-  summary, the app without a display; Linux in a plain `ubuntu:24.04` container as root, which also checks a run by sudo); the
+  summary, the app without a display; Linux in a plain `ubuntu:24.04` container as root, which also checks a run by sudo); winget
+  installs the Windows one, and a failure of that only leaves a warning on the run (a fault of winget must not hold up a release); the
   CLI's dotnet tool is packed (its version and its package notes must be the tag's) and installed on Windows and Linux
   (`build/check-tool.sh`); SBOMs of the app, the CLI, the worker and the sample. Attest, in a job that holds only the rights to
   attest: the nine files the release holds are named one by one (a missing or an extra file stops it), `SHA256SUMS` is made of
@@ -846,7 +851,7 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
      klundt-org/HeapScope` for one of them, the macOS note at the top, and the Windows and Linux downloads installed as
      INSTALL.md says on a machine that has never had HeapScope.
   8. The owner uploads `HeapScope.Cli.X.Y.Z.nupkg` from the release to nuget.org.
-  9. winget (sprint 5.4), on the owner's word: `bash build/winget-manifest.sh X.Y.Z <the zip's SHA-256 from SHA256SUMS> <folder>` writes
+  9. winget (sprint 5.4), on the owner's word, for a full release only and when the run has no winget warning: `bash build/winget-manifest.sh X.Y.Z <the zip's SHA-256 from SHA256SUMS> <folder>` writes
      the three files, `winget validate --manifest <folder>` checks them, and they go into one pull request to
      microsoft/winget-pkgs, under `manifests/r/RayKlundt/HeapScope/X.Y.Z/`. The first one also asks the owner to accept
      Microsoft's contributor agreement.
@@ -876,8 +881,8 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
      the DNG SDK" skia/*/*` (the owner's OK, as for any release).
   4. In `build/skia-native.sh`, set `skia_version`, `release` and each SHA-256 (from the release's `SHA256SUMS`). Push:
      the check and the package builds pass again. The old pre-release can stay; nothing uses it.
-- Release notes: `RELEASE-NOTES.md` has a section per version (one per sprint), added by `/close-sprint`. A release
-  adds its row to the table at the top, and the GitHub Release's notes are the sections since the previous release,
+- Release notes: `RELEASE-NOTES.md` has a section per version (one per sprint), added by `/close-sprint`. A release's
+  row goes into the table at the top before the release (a version given up loses it in the next PR), and the GitHub Release's notes are the sections since the previous release,
   after a line pointing to `INSTALL.md`, which users follow from download to a first snapshot.
 - The owner (rklundt) is the sole author: commits use the noreply address in the repository's git config; no
   Co-Authored-By or generated-by lines in commits, PR titles or PR bodies. Files write the contact address as

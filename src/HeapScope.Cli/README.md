@@ -14,7 +14,8 @@ HeapScope is a free, open source memory profiler for .NET 8 to 11. This package 
 dotnet tool install --global HeapScope.Cli
 ```
 
-Or run it once without installing it, with the .NET 10 SDK: `dnx HeapScope.Cli list`.
+Or run it once without installing it, with the .NET 10 SDK: `dnx HeapScope.Cli -- list`. Where this page and HeapScope's messages say
+`heapscope-cli`, use `dnx HeapScope.Cli --`.
 
 Installing needs the .NET SDK, version 10 or later; running needs the .NET runtime, 10 or later, which the SDK includes. It runs on Windows and Linux
 (x64); on macOS it is built and checked on Linux and awaits validation on a Mac.

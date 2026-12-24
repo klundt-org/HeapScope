@@ -40,6 +40,17 @@ public sealed class RuntimeEnvironmentTests
     }
 
     [Fact]
+    public void A_run_with_dnx_is_told_from_a_source_build()
+    {
+        var package = Path.Combine(Path.GetTempPath(), ".nuget", "packages", "heapscope.cli", "5.4.0", "tools", "net10.0", "any");
+        const string expected = "dotnet tool run from the package folder (dnx or a local tool)";
+
+        RuntimeEnvironment.DescribeBuild(selfContained: false, package).ShouldBe(expected);
+        RuntimeEnvironment.DescribeBuild(selfContained: false, Path.Combine(package, "worker")).ShouldBe(expected);
+        RuntimeEnvironment.DescribeBuild(selfContained: false, Path.Combine(Path.GetTempPath(), "src", "HeapScope.Cli", "bin", "Release")).ShouldBe("framework-dependent build");
+    }
+
+    [Fact]
     public void The_summary_names_the_build_form_and_the_folder()
     {
         RuntimeEnvironment.Summary.ShouldContain("; framework-dependent build; folder " + AppContext.BaseDirectory);

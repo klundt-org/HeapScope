@@ -260,8 +260,10 @@
 
   <!-- Tabs: body size, one weight up when selected, an accent pipe. Every header is a text and always takes the room of its
        selected weight (the hidden text under it): since Avalonia 12.2 a tab could keep its first width, which cut off the last
-       letter (sprint 5.4), and choosing a tab moved the others. -->
+       letter, and choosing a tab moved the others. A screen reader takes a tab's name from a
+       plain text header only, so the name is set. -->
   <Style Selector="TabItem">
+    <Setter Property="AutomationProperties.Name" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Padding" Value="0,0,20,0" />
     <Setter Property="HeaderTemplate">

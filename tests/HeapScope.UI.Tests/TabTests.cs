@@ -22,6 +22,7 @@
 // Commercial licenses are available. See COMMERCIAL.md.
 
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -32,8 +33,9 @@ namespace HeapScope.UI.Tests;
 /// <summary>The app's tab style: a selected tab is one weight up, so its text is wider than before it was selected.</summary>
 public sealed class TabTests(UiSession ui)
 {
-    // Sprint 5.4: since Avalonia 12.2 a tab in the app could keep the width of its unselected text, which cut off its last letter. Every
-    // tab takes the room of its selected weight, so no tab needs to grow and none moves.
+    // Sprint 5.4: since Avalonia 12.2 a tab in the app could keep the width of its unselected text, which cut off its last letter. That was
+    // seen only in the running app (build/screenshots.sh shows it), never in a test window. This proves the fix's own rule: every tab
+    // takes the room of its selected weight, so no tab needs to grow and none moves.
     [Fact]
     public async Task A_selected_tab_shows_its_whole_text()
     {
@@ -63,6 +65,21 @@ public sealed class TabTests(UiSession ui)
                 Lefts(tabs).ShouldBe(before, "choosing a tab must not move the others");
             }
 
+            window.Close();
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task A_screen_reader_hears_a_tab_by_its_header()
+    {
+        await ui.RunAsync(() =>
+        {
+            var tabs = new TabControl { Items = { new TabItem { Header = "Snapshot", Content = new UserControl() }, new TabItem { Header = "Compare", Content = new UserControl() } } };
+            var window = new Window { Width = 600, Height = 200, Content = tabs };
+            window.Show();
+            Render(window);
+            tabs.GetVisualDescendants().OfType<TabItem>().Select(static t => ControlAutomationPeer.CreatePeerForElement(t).GetName()).ShouldBe(["Snapshot", "Compare"]);
             window.Close();
             return Task.CompletedTask;
         });
