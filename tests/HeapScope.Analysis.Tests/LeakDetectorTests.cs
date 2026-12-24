@@ -725,10 +725,57 @@ public sealed class LeakDetectorTests
         var later = new InspectionBaseline(baseline.Graph, s_info with { CapturedAtUtc = new DateTimeOffset(2026, 10, 29, 12, 0, 0, TimeSpan.Zero) }, null);
         var refused = InspectionCatalog.Find("type-growth")!.Run(new InspectionContext(Census(2_000, 0, 0, 0), s_info with { CapturedAtUtc = new DateTimeOffset(2026, 10, 29, 11, 0, 0, TimeSpan.Zero) }, null, null, Ct, later));
         (refused.Count, refused.Basis).ShouldBe((0, "baseline captured later: not compared"));
+
+        // Unless the time is only the file's, which a copy changes (sprint 5.3): compared, with a note.
+        var copied = Run("type-growth", Census(2_000, 0, 0, 0), new FakeReader(), later, info: s_info with { CapturedAtUtc = new DateTimeOffset(2026, 10, 29, 11, 0, 0, TimeSpan.Zero), Facts = SnapshotFacts.CaptureTimeFromFile });
+        copied.Count.ShouldBe(1);
+        copied.Note!.ShouldContain("copying a file can change its time");
         InspectionCatalog.Find("type-growth")!.Requires.HasFlag(SnapshotCapabilities.CompleteGraph | SnapshotCapabilities.ExactCounts | SnapshotCapabilities.RootDetails).ShouldBeTrue("a gcdump has no root details, even a complete one");
         var gcdump = new InspectionBaseline(baseline.Graph, new SnapshotInfo(SnapshotKind.GcDump, "app.gcdump"), null);
         var mixed = Run("type-growth", Census(2_000, 0, 0, 0), new FakeReader(), gcdump);
         (mixed.Count, mixed.Basis).ShouldBe((0, "baseline GcDump against FullDump: not compared"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Growth_against_another_container_with_the_same_process_id_says_so(bool sameRun)
+    {
+        // Sprint 5.3: every container's app is process 1, often named dotnet, so the id and the name do not tell two runs apart.
+        static HeapGraph Heap(int orders, int before)
+        {
+            var builder = new SyntheticGraphBuilder();
+            for (var i = 0; i < before; i++)
+            {
+                builder.Object("App.Other", 48);
+            }
+
+            for (var i = 0; i < 30; i++)
+            {
+                builder.Object("System.String", 32, HeapKind.Frozen);
+            }
+
+            var root = builder.Object("App.Root", 24);
+            builder.Root(root, detail: "App.Root.s_cache");
+            for (var i = 0; i < orders; i++)
+            {
+                builder.Reference(root, builder.Object("App.Order", 32));
+            }
+
+            return builder.Build();
+        }
+
+        var pid1 = s_info with { ProcessId = 1, ProcessName = "dotnet" };
+        var result = Run("type-growth", Heap(2_000, 0), new FakeReader(), new InspectionBaseline(Heap(100, sameRun ? 0 : 50), pid1, null), info: pid1);
+
+        result.Count.ShouldBe(1);
+        result.Note!.Contains("looks like another run of dotnet, though both have process id 1", StringComparison.Ordinal).ShouldBe(!sameRun);
+
+        // Copied out in the other order, both are said.
+        var file = pid1 with { CapturedAtUtc = new DateTimeOffset(2026, 12, 24, 11, 0, 0, TimeSpan.Zero), Facts = SnapshotFacts.CaptureTimeFromFile };
+        var copied = Run("type-growth", Heap(2_000, 0), new FakeReader(), new InspectionBaseline(Heap(100, sameRun ? 0 : 50), file with { CapturedAtUtc = file.CapturedAtUtc!.Value.AddHours(1) }, null), info: file);
+        copied.Note!.ShouldContain("Make sure the baseline is the earlier one");
+        copied.Note!.Contains("looks like another run", StringComparison.Ordinal).ShouldBe(!sameRun);
     }
 
     [Fact]
@@ -856,7 +903,7 @@ public sealed class LeakDetectorTests
         DetectorGraph.Listed(["a", "b"]).ShouldBe("a; b");
     }
 
-    private static InspectionResult Run(string name, HeapGraph graph, FakeReader reader, InspectionBaseline? baseline = null, ReverseReferences? referrers = null)
+    private static InspectionResult Run(string name, HeapGraph graph, FakeReader reader, InspectionBaseline? baseline = null, ReverseReferences? referrers = null, SnapshotInfo? info = null)
     {
         var inspection = InspectionCatalog.Find(name)!;
         if (inspection.UsesReachable && baseline is not null)
@@ -865,7 +912,7 @@ public sealed class LeakDetectorTests
         }
 
         var reachable = inspection.UsesReachable ? Reachability.Compute(graph, Ct) : null;
-        return inspection.Run(new InspectionContext(graph, s_info, reader, null, Ct, baseline, referrers, reachable));
+        return inspection.Run(new InspectionContext(graph, info ?? s_info, reader, null, Ct, baseline, referrers, reachable));
     }
 
     private static List<string?[]> Rows(InspectionResult result)

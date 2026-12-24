@@ -493,6 +493,11 @@ internal sealed class HeapQueryHandler(
                         comparison.IdentityNote = string.Create(CultureInfo.InvariantCulture, $"Only {identity.Survivors:N0} objects ({100.0 * identity.Survivors / smaller:N1}%) kept their address: a collection that compacted between the dumps (a forced GC, or a gcdump captured between them) moves most objects, which then count as dead and new.");
                     }
                 }
+
+                if (comparison.Matched && IdentityMatcher.OrderCaution(baseline, current) is { } order)
+                {
+                    comparison.IdentityNote = comparison.IdentityNote is null ? order : order + " " + comparison.IdentityNote;
+                }
             }
 
             // Who was compared and which rule decided, so a contested match can be backed up.

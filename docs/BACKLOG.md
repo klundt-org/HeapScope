@@ -83,6 +83,13 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
 4. An AI assistant (S, then M): first a text file that teaches one the command line, then a connector if people use it. Results would go to
    whichever assistant the user runs, usually in the cloud, so the owner decides first and it needs an ADR.
 
+**Parked** (owner, 2026-12-24)
+- .NET 6 as a tested version (M): 14 percent of .NET developers used it regularly in 2025 (.NET 7: 7 percent; JetBrains, The State of
+  .NET 2025), and vendors sell support for it since Microsoft's ended in 2024. The fixtures build for it with one null check. A
+  partial run of the known answers on 6.0.36 found two differences to look into: string literals are not in a frozen segment there
+  (that came with .NET 8), and the unbounded dictionary's path has another shape. LeakyApi, the detectors and Linux were not
+  run. To do when a user asks for it.
+
 **High**
 - From the sprint 4.8 review (deferred, decided autonomously; [reviews/sprint-4.8.md](reviews/sprint-4.8.md)): the error id as error data
   in the protocol (`ErrorDetails`, a protocol bump) instead of read from the message's text, kept by an injectable service, not the
@@ -197,9 +204,7 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   (L30).
 - From the 3.12 re-review of task 9 (Lows, listed): with the symbol server on, a failed download is retried on every
   read and fails a whole page of string instances (`ClrMdObjectReader.EnsureOpen`, `InstancesSource.Value`: keep the
-  failure until the snapshot reopens, and turn it into the refusal reason); a test of a real download through ClrMD's own
-  locator (the network job), with `VerifyDacOnWindows` on the downloaded path; a cross-system download (a Linux dump's
-  Windows DAC by build id) has no test, since no CI job has a dump of another system; references on a refused snapshot
+  failure until the snapshot reopens, and turn it into the refusal reason); references on a refused snapshot
   shown as #1, #2 without a note (`ReferencesSource`); the baseline refusal's "Choose a full dump" suffix on a full dump
   whose values are refused (`InspectionRunner`); the reopen-after-restart message chosen whenever an older cache exists,
   not only when the snapshot came from it; the "user answered" lines outside a job activity; the opener's test hooks by
@@ -471,6 +476,7 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   in type names, a collapsible snapshot rail, the icicle chart colored by application versus framework code.
 - WinForms specific leak inspections.
 - Unmanaged/native memory overview.
-- Reading a dump on another system or architecture than the one that took it (cross-system DACs), and a Linux arm64
+- Reading a dump on another system or architecture than the one that took it (cross-system DACs; a Linux x64 dump on Windows opens since
+  5.3), and a Linux arm64
   worker (from the 2.3.5 review; ADR-025: a dump is read by a worker of its own system and architecture).
 - Attach to processes in containers.

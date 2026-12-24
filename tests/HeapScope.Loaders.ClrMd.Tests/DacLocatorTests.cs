@@ -188,17 +188,47 @@ public sealed class DacLocatorTests : IDisposable
     }
 
     [Theory]
-    [InlineData("WINDOWS", Architecture.X64, "WINDOWS", Architecture.X64, false, null)]
-    [InlineData("LINUX", Architecture.Arm64, "LINUX", Architecture.Arm64, false, null)]
-    [InlineData("WINDOWS", Architecture.X64, "WINDOWS", Architecture.Arm64, true, "This dump comes from an X64 process and HeapScope runs as Arm64: open it on an X64 machine with HeapScope's dotnet tool, or with a build of HeapScope from source for X64.")]
-    [InlineData("LINUX", Architecture.X64, "WINDOWS", Architecture.X64, false, "This dump comes from Linux and HeapScope runs on Windows: open it with HeapScope or heapscope-cli on Linux.")]
-    [InlineData("LINUX", Architecture.X64, "WINDOWS", Architecture.X64, true, null)]
-    [InlineData("OSX", Architecture.Arm64, "LINUX", Architecture.Arm64, false, "This dump comes from macOS and HeapScope runs on Linux: open it with HeapScope or heapscope-cli on macOS.")]
-    public void A_dump_of_another_architecture_or_system_is_refused_with_what_to_do(string dumpSystem, Architecture dumpArchitecture, string system, Architecture host, bool symbolServer, string? expected)
+    [InlineData(Architecture.X64, Architecture.X64, null)]
+    [InlineData(Architecture.Arm64, Architecture.Arm64, null)]
+    [InlineData(Architecture.X64, Architecture.Arm64, "This dump comes from an X64 process and HeapScope runs as Arm64: open it on an X64 machine with HeapScope's dotnet tool, or with a build of HeapScope from source for X64.")]
+    public void A_dump_of_another_architecture_is_refused_with_what_to_do(Architecture dumpArchitecture, Architecture host, string? expected)
     {
         // Sprint 2.3.6 review: checked before the DAC search, so a DAC of another architecture that is found never gets the
         // generic "wrong runtime version" message. The architecture wins even with the symbol server: no DAC loads across it.
-        DacLocator.Mismatch(OSPlatform.Create(dumpSystem), dumpArchitecture, OSPlatform.Create(system), host, symbolServer).ShouldBe(expected);
+        DacLocator.OtherArchitecture(dumpArchitecture, host).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void A_Linux_dump_on_Windows_is_refused_with_the_setting_and_the_option_that_open_it()
+    {
+        // Sprint 5.3: before, only "open it on Linux", though the opt-in opened it.
+        var refusal = DacLocator.OtherSystem(OSPlatform.Linux, OSPlatform.Windows);
+
+        refusal.ShouldStartWith("This dump comes from Linux and HeapScope runs on Windows.");
+        refusal.ShouldContain("Download missing DACs from Microsoft on the Settings page");
+        refusal.ShouldContain("--allow-symbol-server");
+        refusal.ShouldContain("the dump's contents are never sent");
+        refusal.ShouldEndWith("open it with HeapScope or heapscope-cli on Linux.");
+    }
+
+    [Theory]
+    [InlineData("OSX", "LINUX", "This dump comes from macOS and HeapScope runs on Linux: open it with HeapScope or heapscope-cli on macOS.")]
+    [InlineData("WINDOWS", "LINUX", "This dump comes from Windows and HeapScope runs on Linux: open it with HeapScope or heapscope-cli on Windows.")]
+    public void Another_pair_of_systems_is_never_told_that_a_download_helps(string dumpSystem, string system, string expected) =>
+        DacLocator.OtherSystem(OSPlatform.Create(dumpSystem), OSPlatform.Create(system)).ShouldBe(expected);
+
+    [Fact]
+    public void A_download_that_gave_nothing_is_not_blamed_on_the_network_first()
+    {
+        var none = DacLocator.OtherSystemNotDownloaded(OSPlatform.Linux, OSPlatform.Windows, null);
+        none.ShouldStartWith("Microsoft has no file for reading this Linux dump on Windows.");
+        none.ShouldContain("a .NET built by a Linux distribution");
+        none.ShouldContain("on Linux. If this computer cannot reach msdl.microsoft.com");
+
+        var failed = DacLocator.OtherSystemNotDownloaded(OSPlatform.Linux, OSPlatform.Windows, "No such host is known.");
+        failed.ShouldContain("could not be downloaded from Microsoft: No such host is known. Check the network");
+        failed.ShouldNotContain("distribution");
+        DacLocator.OtherSystemNotDownloaded(OSPlatform.Windows, OSPlatform.Linux, null).ShouldNotContain("distribution");
     }
 
     [Fact]

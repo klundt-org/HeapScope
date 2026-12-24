@@ -24,6 +24,7 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using HeapScope.Core;
+using HeapScope.Core.Loading;
 using Microsoft.Diagnostics.Runtime;
 
 namespace HeapScope.Loaders.ClrMd.Tests;
@@ -85,8 +86,7 @@ public sealed class MissingDacTests : IDisposable
     {
         // A DAC indexed by time stamp and size is asked for by them; one indexed by build id is asked for under the binary it
         // is archived under, whose platform is the dump's (3.12 re-review: a Linux dump's Windows DAC is archived under Linux).
-        // A dump of this system cannot tell the dump's platform from the DAC's: that case needs a dump of another system,
-        // which no CI job has (Backlog).
+        // A dump of this system cannot tell the dump's platform from the DAC's: CrossSystemDacTests has one of another system.
         var dump = FixtureDump();
         var locator = new Locator("");
         var options = NoLocalDac() with { AllowMicrosoftSymbolServer = true, SymbolServerLocatorForTests = locator };
@@ -114,6 +114,58 @@ public sealed class MissingDacTests : IDisposable
         var failed = Should.Throw<SnapshotFormatException>(() => new ClrMdDumpLoader(options).Load(dump, cancellationToken: Ct));
 
         failed.Message.ShouldContain(garbage);
+    }
+
+    [Fact]
+    public void A_folder_for_downloads_that_cannot_be_used_leaves_the_other_ways_named()
+    {
+        var dump = FixtureDump();
+        var blocked = Path.Combine(_work, "symbols");
+        File.WriteAllText(blocked, "not a folder");
+        var told = new List<string>();
+        var options = NoLocalDac() with { DownloadFolder = blocked, AllowMicrosoftSymbolServer = true, DacMissing = told.Add };
+
+        var refused = Should.Throw<RuntimeComponentMissingException>(() => new ClrMdDumpLoader(options).Load(dump, cancellationToken: Ct));
+
+        refused.RuntimeVersion.ShouldNotBeNullOrEmpty();
+        refused.Message.ShouldContain("HeapScope's folder for downloads cannot be used: " + blocked);
+        refused.Message.ShouldContain("Make that folder usable, or install that runtime or put its DAC in the DAC folder");
+        told.ShouldHaveSingleItem().ShouldContain("the folder for downloads cannot be used");
+    }
+
+    [Fact]
+    public void A_DAC_downloaded_before_is_used_with_downloads_off_and_let_go_when_the_reader_closes()
+    {
+        var dump = FixtureDump();
+        DacChoice? installed = null;
+        new ClrMdDumpLoader(new ClrMdLoaderOptions { DacChosen = c => installed = c }).Load(dump, cancellationToken: Ct).Graph.Dispose();
+        var dac = installed.ShouldNotBeNull().Path.ShouldNotBeNull();
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "A Windows DAC is found by its own time stamp and size, whatever its folder is named.");
+        var downloads = Path.Combine(_work, "symbols");
+        var kept = Path.Combine(downloads, Path.GetFileName(dac), "any", Path.GetFileName(dac));
+        Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+        File.Copy(dac, kept);
+
+        // One beside the dump, which would need the user's trust, comes after it.
+        File.Copy(dac, Path.Combine(Path.GetDirectoryName(dump)!, Path.GetFileName(dac)));
+        DacChoice? chosen = null;
+        var options = NoLocalDac() with { DownloadFolder = downloads, DacChosen = c => chosen = c };
+        ulong address;
+        using (var graph = new ClrMdDumpLoader(options).Load(dump, cancellationToken: Ct).Graph)
+        {
+            address = graph.Addresses.Span[0];
+        }
+
+        (chosen.ShouldNotBeNull().Path, chosen!.Rule, chosen.Downloaded).ShouldBe((kept, DacChoice.DownloadedBefore, false));
+        using (var reader = new ClrMdObjectReader(dump, options))
+        {
+            reader.ReadFields(address, 4, 100, Ct);
+        }
+
+        // Purge all closes the dumps first and then deletes the file, which Windows refuses while it is loaded.
+        Should.NotThrow(() => File.Delete(kept));
+        new ClrMdDumpLoader(new ClrMdLoaderOptions { DacChosen = c => chosen = c }).Load(dump, cancellationToken: Ct).Graph.Dispose();
+        chosen.Path.ShouldBe(dac, "an installed runtime's comes first");
     }
 
     public void Dispose() => Directory.Delete(_work, recursive: true);

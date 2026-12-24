@@ -4,7 +4,7 @@
 
 Powered by [HeapScope](https://github.com/klundt-org/HeapScope) by Ray Klundt.
 
-HeapScope is a free, open source memory profiler for .NET 5 and later. This package is its command line tool,
+HeapScope is a free, open source memory profiler for .NET 8 to 11. This package is its command line tool,
 `heapscope-cli`; the desktop app and self-contained downloads are on the
 [releases page](https://github.com/klundt-org/HeapScope/releases). Your memory dumps never leave your machine.
 

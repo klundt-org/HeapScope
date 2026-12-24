@@ -29,11 +29,17 @@ namespace HeapScope.Core.Loading;
 /// the main way a dump is misread, and a download from the symbol server is a privacy-relevant event (ADR-017).
 /// </summary>
 /// <param name="DumpPath">The dump it reads.</param>
-/// <param name="Path">The DAC file loaded; null when ClrMD took it from Microsoft's symbol server.</param>
+/// <param name="Path">The DAC file loaded.</param>
 /// <param name="Rule">Why the file was accepted (for example "own build id", "time stamp and image size").</param>
 /// <param name="Candidates">Every file looked at, with why each was or was not used.</param>
 public sealed record DacChoice(string DumpPath, string? Path, string Rule, IReadOnlyList<string> Candidates)
 {
-    /// <summary>True when the DAC came from the symbol server.</summary>
-    public bool Downloaded => Path is null;
+    /// <summary>The <see cref="Rule"/> of a DAC this open asked Microsoft's symbol server for.</summary>
+    public const string DownloadedNow = "downloaded from Microsoft's symbol server";
+
+    /// <summary>The <see cref="Rule"/> of a DAC an earlier open downloaded, found on this machine.</summary>
+    public const string DownloadedBefore = "downloaded before from Microsoft's symbol server";
+
+    /// <summary>True when this open asked the symbol server for the DAC, which told Microsoft which runtime the dump is of.</summary>
+    public bool Downloaded => Rule == DownloadedNow;
 }

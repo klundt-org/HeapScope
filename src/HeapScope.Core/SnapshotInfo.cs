@@ -45,7 +45,25 @@ public sealed record SnapshotInfo(
     int PointerSize = 8,
     DateTimeOffset? CapturedAtUtc = null,
     IReadOnlyList<long>? FreeBytes = null,
-    SnapshotFacts Facts = SnapshotFacts.None);
+    SnapshotFacts Facts = SnapshotFacts.None)
+{
+    /// <summary>True when both snapshots recorded their own time and this one is the later.</summary>
+    public bool CapturedAfter(SnapshotInfo other) => IsLater(other) && !TimeFromFile(other);
+
+    /// <summary>
+    /// True when this one is the later going by a file's time, which a copy changes (<see cref="SnapshotFacts.CaptureTimeFromFile"/>; a
+    /// Linux core dump records none): a reason to warn, never to refuse.
+    /// </summary>
+    public bool FileIsLater(SnapshotInfo other) => IsLater(other) && TimeFromFile(other);
+
+    private bool IsLater(SnapshotInfo other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return CapturedAtUtc is { } mine && other.CapturedAtUtc is { } theirs && mine > theirs;
+    }
+
+    private bool TimeFromFile(SnapshotInfo other) => (Facts | other.Facts).HasFlag(SnapshotFacts.CaptureTimeFromFile);
+}
 
 /// <summary>
 /// Facts a loader records beyond the graph: an inspection that needs one is unavailable without it (ADR-020),

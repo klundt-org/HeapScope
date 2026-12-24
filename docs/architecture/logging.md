@@ -98,7 +98,12 @@ references such as "ARCHITECTURE.md 11" still name the right section.
     and the open under the same handle.
   - Each DAC choice (`DacChoice`): the file, the rule that accepted it (time stamp and size, file version, own build
     id, runtime build id with the installed-folder or version-string pairing), every file looked at with why it was not
-    used; a symbol-server download is a warning. Kept in the cache metadata, so a reopen still says it.
+    used; a symbol-server download is a warning that names the file (3.12 to 5.2 logged it as information), and a DAC downloaded before is
+    "accepted by downloaded before from Microsoft's symbol server" (5.3). Each request to the symbol server is a warning with its address and
+    answer (`SymbolServerLocator`, from ClrMD's trace: OK, NotFound, or why it failed), and so is a kept download that was cut short. A dump
+    refused for want of a DAC logs the runtime's version and build id, the file and build id wanted, the download folder, what was not
+    searched and why, and whether downloads were off, the server had none or the request failed (`ClrMdLoaderOptions.DacMissing`) (5.3).
+    Purge all logs the open dumps it closes first, how many downloaded files go, and the folder it leaves with why (5.3). Kept in the cache metadata, so a reopen still says it.
   - Each answered query: `WorkerErrors.GuardAsync` logs the operation, the request and the result (`Provenance`), with
     page reads and probes at Debug. Inspections add their version, thresholds (`IInspection.Parameters`) and basis (what
     was scanned or skipped; since 3.12 every inspection first in the same terms, "scanned N, left out M, rows listed at most

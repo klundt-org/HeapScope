@@ -135,7 +135,8 @@ public sealed class InterfaceNames(DataTarget target)
 
     private MetadataReaderProvider? FromFile(ClrModule module)
     {
-        if (string.IsNullOrEmpty(module.Name) || !File.Exists(module.Name))
+        // The path comes from the dump: never a network share, which asking for it would already contact.
+        if (string.IsNullOrEmpty(module.Name) || !DacLocator.IsReadableImage(module.Name))
         {
             return null;
         }

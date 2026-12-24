@@ -422,7 +422,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private static string DescribePurgeAll(PurgePlan plan) => string.Create(
         CultureInfo.CurrentCulture,
-        $"This deletes HeapScope's logs and its whole library: {plan.Sessions} sessions, {plan.Files.Files.Count} files, {Format.Bytes(plan.Files.Bytes)}. Dumps you opened from your own folders stay. This cannot be undone.");
+        $"This deletes HeapScope's logs and its whole library: {plan.Sessions} sessions, {plan.Files.Files.Count} files, {Format.Bytes(plan.Files.Bytes)}. Dumps you opened from your own folders stay{(plan.ClosesOpenDumps ? "; those open now are closed" : string.Empty)}. This cannot be undone.");
 
     private static string Stopped(Exception ex) => string.Create(
         CultureInfo.CurrentCulture,

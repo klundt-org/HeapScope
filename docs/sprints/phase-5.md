@@ -124,3 +124,42 @@ Tasks:
 confirmed; H2, a call counted twice, was refuted by measurement. Eleven Moderate (M1 to M11), all fixed and confirmed by the reviewers that raised
 them; 17 Low listed. Nothing deferred. Measured on .NET 11.0.1: the known answers pass on it as on .NET 10 (112 tests on each), and the CLI
 and its worker run on it.
+
+## Sprint 5.3: Linux dumps on Windows
+
+Closed 2026-12-24 (started the same day, on the owner's word), tag `sprint-5.3`.
+
+Goal in one sentence: someone on Windows with a dump from a Linux container can open it, is
+told how when it is refused, and is told the truth when it cannot be done.
+
+Found before the start (a run by hand, 2026-12-19): with downloads on, a dump of Microsoft's own Linux .NET opens on Windows and its known
+answers match, since Microsoft's symbol server has a Windows DAC for it. The refusal never names that setting; a dump of Ubuntu's own
+build gets a message that blames the network; the DAC goes to a folder outside HeapScope's; and once downloads are off again it is not used.
+
+Tasks:
+1. [x] The refusal of a Linux dump on Windows names the setting and the option that allow it, and what is sent. Tests: `DacLocatorTests`.
+2. [x] A dump whose Windows DAC Microsoft does not have (a Linux distribution's own build) says so, and to open it on Linux. Tests:
+   `CrossSystemDacTests` on a real Linux dump.
+3. [x] Downloaded files are kept in HeapScope's data folder, and Purge all deletes them. Tests: `SettingsViewModelTests`,
+   `HeapScopeFoldersTests`.
+4. [x] A DAC downloaded before is used without downloads on: nothing leaves the machine. Tests: `DownloadedDacsTests`, and task 5.
+5. [x] End to end in CI: a job on Linux captures the fixture in a container, a job on Windows opens the dump: refused, then opened with
+   downloads on, the known answers, opened again with downloads off, and purged.
+6. [x] A guide to capturing in a container (docs/containers.md), whose commands task 5's job runs.
+7. [x] The docs say ".NET 8 to 11" where they said ".NET 5 and later"; the fixtures build when the SDK calls .NET 8 and 9 out of support.
+8. [x] Docs, ADR-017 amended, the wording drafts for the owner.
+9. [x] Found on the way: a download from Microsoft was logged as information, not as the warning ADR-017 asks for (since 3.12). Test:
+   `build/check-linux-dump.sh`.
+
+**Decisions**
+- Owner, 2026-12-24: the end to end test's dump is made by CI and passed between two jobs as an artifact, an exception to "a dump is never
+  uploaded" for this one: it holds a fixture run in a container of its own, nothing of the runner, and is deleted after a day. A
+  downloaded DAC is used after downloads are turned off. The container guide's commands are tried on GitHub's Linux runners. The sprint
+  has 5.2's autonomy: through its merge into `develop`; wording, releases and anything costly or hard to undo go to the owner.
+- Owner, 2026-12-24: the docs promise .NET 8 to 11; .NET 6 is parked in BACKLOG.md with what a first run found; .NET Core 3.1 is not needed.
+- Downloads stay off by default (ADR-017 stands).
+- Found by the reviews: growth and object matching trusted a container's process id and a copied file's time (ADR-032, ADR-034).
+
+**Review summary:** [reviews/sprint-5.3.md](../reviews/sprint-5.3.md). One High (H1, the log could not back up a refused Linux dump) and 20
+Moderate (M1 to M20, four of them from the second round), all fixed; 20 Low listed. Nothing deferred. Measured by hand on Windows: container
+dumps of .NET 8.0.34, 9.0.23, 10.0.16 (Alpine and Server GC too) and 11.0.1 open with the known count.

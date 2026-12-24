@@ -8,7 +8,7 @@ what is known not to work yet. Your dumps never leave your machine: nothing here
 - Install a release as [INSTALL.md](../INSTALL.md) says: the Windows or Linux download needs no .NET, and the command line is also a
   `dotnet tool`. macOS packages exist but nobody has run them yet.
 - Note your version: the About page's **Copy details** (or `heapscope-cli --version`). Every report needs it.
-- Have a .NET 5 or later process of your own to look at: a service, a test environment, anything whose memory you would like to
+- Have a .NET 8 to 11 process of your own to look at: a service, a test environment, anything whose memory you would like to
   understand. HeapScope's own sample works too.
 
 ## What to try
@@ -56,8 +56,8 @@ What we most want to hear:
 - **Nothing is signed.** Windows SmartScreen may warn before the first start, and the download may need unblocking (INSTALL.md
   says how). Check a download against the release's `SHA256SUMS` or its attestation instead.
 - **x64 only on Windows and Linux.** There are no Arm64 builds for them.
-- **.NET 5 and later only.** Older runtimes are refused with a note. Answers are checked against known results on .NET 8 to 11;
-  a dump of another version opens with a note that its answers are not checked.
+- **.NET 8 to 11.** Answers are checked against known results on these versions. A dump of .NET 5, 6 or 7, or of a newer version, opens
+  with a note that its answers are not checked, and an older one with a note that HeapScope does not analyze it.
 - **A .NET 8 heap dump taken on Windows** (`dotnet-dump collect --type Heap`) lacks the static fields, so what statics hold can look
   unreachable; HeapScope says so. Take a full dump instead.
 - **Capturing another user's process** needs HeapScope run as that user, or as administrator or root; some Linux systems block it

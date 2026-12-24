@@ -28,6 +28,7 @@ using HeapScope.Application.Logging;
 using HeapScope.Application.Sessions;
 using HeapScope.Application.Snapshots;
 using HeapScope.Application.Workers;
+using HeapScope.Contracts;
 using HeapScope.Core;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -51,6 +52,7 @@ public sealed class SettingsService
     private readonly FileLoggerProvider? _logs;
     private readonly HeapScopeFolders _folders;
     private readonly string _cacheRoot;
+    private readonly string _downloads;
     private readonly string? _configuredDacFolder;
     private readonly bool _configuredSymbolServer;
     private readonly ILogger _logger;
@@ -76,7 +78,9 @@ public sealed class SettingsService
         _allocations = allocations;
         _logs = logs;
         _folders = folders ?? HeapScopeFolders.Default;
-        _cacheRoot = (workerOptions?.Value.DataFolder is { Length: > 0 } data ? new HeapScopeFolders(data) : _folders).Cache;
+        var workerFolders = workerOptions?.Value.DataFolder is { Length: > 0 } data ? new HeapScopeFolders(data) : _folders;
+        _cacheRoot = workerFolders.Cache;
+        _downloads = workerFolders.Downloads;
         _configuredDacFolder = string.IsNullOrWhiteSpace(workerOptions?.Value.DacFolder) ? null : workerOptions.Value.DacFolder;
         _configuredSymbolServer = workerOptions?.Value.AllowMicrosoftSymbolServer ?? false;
         _logger = logger ?? NullLogger<SettingsService>.Instance;
@@ -365,6 +369,8 @@ public sealed class SettingsService
             files.Add(_bookmarks.Path);
         }
 
+        var downloaded = DownloadedFiles(out _);
+        files.AddRange(downloaded);
         var (logs, kept) = LogFiles();
         files.AddRange(logs);
         if (refused is not null)
@@ -373,7 +379,7 @@ public sealed class SettingsService
             _logger.LogInformation("Purge all refused: {Reason}", refused);
         }
 
-        return new PurgePlan(sessions.Count, new Deletion(files, files.Sum(Length), Kept: kept), refused);
+        return new PurgePlan(sessions.Count, new Deletion(files, files.Sum(Length), Kept: kept), refused, downloaded.Length > 0 && _snapshots.Snapshots.Any(MayHoldADownload));
     }
 
     /// <summary>
@@ -396,17 +402,25 @@ public sealed class SettingsService
         // was logged in the earlier part, so the start line says it was confirmed.
         await Task.Run(StartNewLogPart, cancellationToken).ConfigureAwait(false);
         _logger.LogInformation(
-            "Purge all, confirmed by the user: {Sessions} sessions in {Library}, bookmarks {Bookmarks}, logs in {Logs} (this process's earlier parts included); {Files} files ({Bytes} bytes). Kept: dumps outside the library and their caches, trusted DACs, the index cache key, the log part written now",
+            "Purge all, confirmed by the user: {Sessions} sessions in {Library}, bookmarks {Bookmarks}, files downloaded from Microsoft in {Downloads}, logs in {Logs} (this process's earlier parts included); {Files} files ({Bytes} bytes). Kept: dumps outside the library and their caches, trusted DACs, the index cache key, the log part written now",
             plan.Sessions,
             _library.Root,
             _bookmarks.Path,
+            _downloads,
             LogFolder,
             plan.Files.Files.Count,
             plan.Files.Bytes);
 
         try
         {
-            foreach (var handle in _snapshots.Snapshots.Where(h => IsInLibrary(h.Path)).ToList())
+            // The worker may have a downloaded DAC loaded for any open full dump, and Windows deletes no loaded file.
+            var others = plan.ClosesOpenDumps ? _snapshots.Snapshots.Where(MayHoldADownload).ToList() : [];
+            if (others.Count > 0)
+            {
+                _logger.LogInformation("Purge all closes {Dumps}, whose DAC may be one of the files downloaded from Microsoft", Listed([.. others.Select(h => h.Path)]));
+            }
+
+            foreach (var handle in _snapshots.Snapshots.Where(h => IsInLibrary(h.Path)).Concat(others).ToList())
             {
                 await _snapshots.CloseAsync(handle, cancellationToken).ConfigureAwait(false);
             }
@@ -467,7 +481,15 @@ public sealed class SettingsService
         }
 
         var (logs, kept) = LogFiles();
-        var rest = Delete([.. File.Exists(_bookmarks.Path) ? [_bookmarks.Path] : Array.Empty<string>(), .. logs]);
+        var downloads = DownloadedFiles(out var unlisted);
+        if (unlisted is not null)
+        {
+            failed.Add($"{_downloads} ({unlisted})");
+        }
+
+        _logger.LogInformation("Purge all: {Files} files downloaded from Microsoft in {Folder} are deleted next", downloads.Length, _downloads);
+        var rest = Delete([.. File.Exists(_bookmarks.Path) ? [_bookmarks.Path] : Array.Empty<string>(), .. downloads, .. logs]);
+        RemoveEmptyDownloadFolders();
         deleted.AddRange(rest.Files);
         bytes += rest.Bytes;
         failed.AddRange(rest.Failed ?? []);
@@ -479,6 +501,57 @@ public sealed class SettingsService
             Listed(failed),
             Listed(kept));
         return new Deletion(deleted, bytes, failed.Count == 0 ? null : failed, kept);
+    }
+
+    private static readonly EnumerationOptions s_ownFiles = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
+
+    private static bool MayHoldADownload(SnapshotHandle handle) => handle.Descriptor.Kind == SnapshotKindDto.FullDump;
+
+    // What the worker downloaded from Microsoft's symbol server. A link is not followed, the folder itself included: what it leads to is
+    // not HeapScope's to delete.
+    private string[] DownloadedFiles(out string? unlisted)
+    {
+        unlisted = null;
+        try
+        {
+            if (!Directory.Exists(_downloads))
+            {
+                return [];
+            }
+
+            if (!File.GetAttributes(_downloads).HasFlag(FileAttributes.ReparsePoint))
+            {
+                return Directory.GetFiles(_downloads, "*", s_ownFiles);
+            }
+
+            unlisted = "it is a link to another folder, which HeapScope leaves as it is";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            unlisted = ex.Message;
+        }
+
+        _logger.LogWarning("The files downloaded from Microsoft in {Folder} are left: {Reason}", _downloads, unlisted);
+        return [];
+    }
+
+    // Each file has two folders of its own; one that still holds a file stays.
+    private void RemoveEmptyDownloadFolders()
+    {
+        try
+        {
+            if (Directory.Exists(_downloads) && !File.GetAttributes(_downloads).HasFlag(FileAttributes.ReparsePoint))
+            {
+                foreach (var folder in Directory.GetDirectories(_downloads, "*", s_ownFiles).OrderByDescending(d => d.Length).Append(_downloads).Where(d => !Directory.EnumerateFileSystemEntries(d).Any()))
+                {
+                    Directory.Delete(folder);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogInformation("An empty folder stays in {Folder}: {Reason}", _downloads, ex.Message);
+        }
     }
 
     // Anything that writes into the library or reads its files now.

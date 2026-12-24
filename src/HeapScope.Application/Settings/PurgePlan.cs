@@ -30,6 +30,7 @@ namespace HeapScope.Application.Settings;
 /// refused now. Nothing is deleted by making the plan.
 /// </summary>
 /// <param name="Sessions">The sessions in the library, the current one included.</param>
-/// <param name="Files">Every file that would go (logs, session folders, HeapScope's caches of their dumps, bookmarks) and their bytes.</param>
+/// <param name="Files">Every file that would go (logs, session folders, HeapScope's caches of their dumps, bookmarks, what was downloaded from Microsoft) and their bytes.</param>
 /// <param name="Refused">Why it cannot run now (a capture, recording or open running, or a session in use), or null.</param>
-public sealed record PurgePlan(int Sessions, Deletion Files, string? Refused);
+/// <param name="ClosesOpenDumps">Whether open full dumps outside the library are closed first: the DAC that reads one may be a file that goes.</param>
+public sealed record PurgePlan(int Sessions, Deletion Files, string? Refused, bool ClosesOpenDumps = false);

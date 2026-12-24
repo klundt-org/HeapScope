@@ -99,6 +99,17 @@ public sealed class RefusedValueReadsTests : IDisposable
     private HeapQueryHandler Heap => _services.GetRequiredService<HeapQueryHandler>();
 
     [Fact]
+    public void A_Linux_dump_open_on_Windows_without_its_DAC_says_to_close_it_first()
+    {
+        // Sprint 5.3 review: the refusal of an open said "open the dump again" about a dump that was open.
+        var problem = new RuntimeComponentMissingException("the open's own words") { OpenCause = "the file is not on this machine", OpenStep = "Turn it on, then close the snapshot and open the dump again." };
+
+        DacRefusals.Cause(problem).ShouldBe("the file is not on this machine");
+        DacRefusals.For(problem).Reason.ShouldBe("Field values and strings are not read: the file is not on this machine. Turn it on, then close the snapshot and open the dump again.");
+        DacRefusals.For(new RuntimeComponentMissingException("Open it on macOS.")).Reason.ShouldEndWith("cannot be used on this machine. Open it on macOS.");
+    }
+
+    [Fact]
     public async Task Object_details_list_no_fields_and_no_text_and_say_why()
     {
         var details = await Heap.GetObjectAsync(new ObjectRequest(_id, _text.Address), null, Ct);

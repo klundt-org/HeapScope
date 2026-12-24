@@ -189,7 +189,15 @@ internal static partial class CliCommands
 
             if (parseResult.GetValue(change) is { } changeName)
             {
-                spec = ObjectSetSpec.ComparedOf(spec, Enum.Parse<ObjectChange>(changeName, ignoreCase: true));
+                var asked = Enum.Parse<ObjectChange>(changeName, ignoreCase: true);
+                spec = ObjectSetSpec.ComparedOf(spec, asked);
+
+                // Dead objects are of the earlier dump, new and survived ones of the later.
+                var (before, after) = asked == ObjectChange.Dead ? (handle, baselineHandle) : (baselineHandle, handle);
+                if (before is not null && after is not null && OrderWarning(before.Descriptor, after.Descriptor) is { } warning)
+                {
+                    await error.WriteLineAsync(warning).ConfigureAwait(false);
+                }
             }
 
             if (parseResult.GetValue(similarGroup) is > 0 and var number)
@@ -346,4 +354,10 @@ internal static partial class CliCommands
     /// <summary>Numbers right aligned, text as it is.</summary>
     private static string Pad(ResultColumn column, string text) =>
         column.Kind is ResultColumnKind.Text or ResultColumnKind.Address ? text : text.PadLeft(14);
+
+    /// <summary>What to check when <paramref name="before"/> is the later dump going by its file's time only; the worker refuses recorded ones.</summary>
+    internal static string? OrderWarning(SnapshotDescriptor before, SnapshotDescriptor after) =>
+        before.CapturedAtUtc > after.CapturedAtUtc && (before.CaptureTimeFromFile || after.CaptureTimeFromFile)
+            ? "Warning: going by their files' times, the dumps are not in capture order, but copying a file can change its time. Dead objects are asked of the earlier dump, new and survived ones of the later; the other way round they are swapped."
+            : null;
 }

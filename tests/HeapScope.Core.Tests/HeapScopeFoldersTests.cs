@@ -33,9 +33,9 @@ public class HeapScopeFoldersTests
         var folders = new HeapScopeFolders(root);
 
         folders.Root.ShouldBe(Path.GetFullPath(root));
-        new[] { folders.Sessions, folders.Logs, folders.Cache, folders.DacCopies, folders.Etlx }
+        new[] { folders.Sessions, folders.Logs, folders.Cache, folders.DacCopies, folders.Downloads, folders.Etlx }
             .ShouldAllBe(f => f.StartsWith(folders.Root + Path.DirectorySeparatorChar, StringComparison.Ordinal));
-        new[] { folders.Sessions, folders.Logs, folders.Cache, folders.DacCopies, folders.Etlx }.Distinct().Count().ShouldBe(5);
+        new[] { folders.Sessions, folders.Logs, folders.Cache, folders.DacCopies, folders.Downloads, folders.Etlx }.Distinct().Count().ShouldBe(6);
     }
 
     [Fact]

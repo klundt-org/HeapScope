@@ -193,14 +193,14 @@ public static class InfoTexts
 
     /// <summary>Settings: Download missing DACs from Microsoft's tooltip.</summary>
     public const string SymbolServerTip =
-        "When no DAC on this computer matches a dump's runtime, download it from Microsoft's symbol server. Off by default. A download sends the name, time stamp and size of each module it asks for (the runtime's, and any whose image the dump lacks) to Microsoft, never the dump's contents.";
+        "When no DAC on this computer matches a dump's runtime, download it from Microsoft's symbol server. Off by default. A download sends the name and the build id, or time stamp and size, of each module it asks for (the runtime's, and any whose image the dump lacks) to Microsoft, never the dump's contents.";
 
     /// <summary>Settings: the title of the question asked before downloads are turned on.</summary>
     public const string SymbolServerQuestionTitle = "Download missing DACs from Microsoft?";
 
     /// <summary>Settings: the question asked before downloads are turned on.</summary>
     public const string SymbolServerQuestion =
-        "When no DAC on this computer matches a dump's runtime, HeapScope will download it from Microsoft's symbol server. Each download sends the name, time stamp and size of each module it asks for (the runtime's, and any whose image the dump lacks) to Microsoft, never the dump's contents. The app and the command line on this computer follow this setting until you turn it off here.";
+        "When no DAC on this computer matches a dump's runtime, HeapScope will download it from Microsoft's symbol server. Each download sends the name and the build id, or time stamp and size, of each module it asks for (the runtime's, and any whose image the dump lacks) to Microsoft, never the dump's contents. The app and the command line on this computer follow this setting until you turn it off here.";
 
     /// <summary>Settings: the status after downloads are turned on.</summary>
     public const string SymbolServerOn = "From the next dump you open, a missing DAC is downloaded from Microsoft's symbol server.";
