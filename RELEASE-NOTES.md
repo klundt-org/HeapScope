@@ -25,6 +25,13 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 5.3.1: The first full release, with no warranty said plainly
+
+- **The first full release**: earlier ones were marked pre-release on GitHub. 5.3.0 was tagged but not published, so this one brings its
+  changes too.
+- **No warranty, said plainly**: the About page and the README say that HeapScope comes with no warranty, as its license always has
+  (sections 15 and 16).
+
 ## 5.3.0: Linux dumps on Windows (sprint 5.3)
 
 - **Linux container dumps open on Windows**: turn on "Download missing DACs from Microsoft" on the Settings page, or add
@@ -37,7 +44,6 @@ Everything else was built on `develop` and first shipped in the next release abo
   runs apart, and says so. A Linux dump does not record when it was taken, so HeapScope compares such dumps in the order you give and
   asks you to check it, where it could refuse a copied file before.
 - **.NET 8 to 11** is what HeapScope promises to analyze. Older versions from .NET 5 still open, with a note.
-- The About page and the README say that HeapScope comes with no warranty, as its license always has (sections 15 and 16).
 - A module path in a dump can no longer make HeapScope contact a network share.
 
 ## 5.2.0: .NET 11 dumps, and running on .NET 11 (sprint 5.2)
