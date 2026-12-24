@@ -13,3 +13,5 @@
   are built for .NET 11, by its own SDK. Running the known answers there found three things .NET 11 changed: a delegate keeps its
   invocation list in a field it shares (`_helperObject`, an array of structs), which hid the subscribers of every event with more than
   one and stopped a WPF detector; runtime async (ADR-034); and the runtime's own walk of the GC handles (ADR-010).
+- Amended in sprint 5.3 (owner, 2026-12-24): what HeapScope does with a dump of .NET 5 to 7 stands, and what it promises is what it
+  checks: the docs say ".NET 8 to 11". Adding .NET 6 to the tested versions was looked at and parked (BACKLOG.md).

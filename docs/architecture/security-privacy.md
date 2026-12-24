@@ -7,7 +7,7 @@ references such as "ARCHITECTURE.md 12" still name the right section.
 - Full dumps contain everything in the process memory: connection strings, tokens, personal data. HeapScope
   treats every dump and every index cache as sensitive.
 - Nothing is ever uploaded. There is no telemetry. Symbol and DAC downloads are off by default (ADR-017); turning them on on the Settings page asks first, with what a download
-  sends (the name, time stamp and size of each module it asks for (the runtime's, and any whose image the dump lacks)), and every process that follows it logs a warning.
+  sends (the name and the build id, or time stamp and size, of each module it asks for (the runtime's, and any whose image the dump lacks)), and every process that follows it logs a warning.
 - Opening a full dump runs native code with HeapScope's rights (sprint 4.8, peer review 4.5 M3). The worker reads a full dump
   through the dumped runtime's data access component (DAC), native code from the .NET runtime (Microsoft's, from an installed
   runtime or a folder the user chose; one that came with the dump only once trusted, ADR-035), which parses the dump's own
@@ -20,12 +20,13 @@ references such as "ARCHITECTURE.md 12" still name the right section.
   network share: the DAC lookup and ClrMD's file locator accept local fixed-drive paths only, and the dumped runtime's
   folder only when it is an installed shared runtime folder. A DAC in the DAC folder (the Settings page's, `--dac-folder` or `Symbols:DacFolder`) is
   native code the user chose to trust by putting it there; a saved folder must exist and is never a network folder. A DAC next to the dump came with the dump, so it is native code from whoever made the
-  dump: since 3.6 (ADR-035) it is searched last and loaded only when trusted by its SHA-256 (the app asks, naming the file
+  dump: since 3.6 (ADR-035) it is searched after every other local folder and loaded only when trusted by its SHA-256 (the app asks, naming the file
   and its hash, and keeps a yes in `trusted-dacs.json`; the CLI takes `--trust-dac <sha256>` for one run; HeapScope's own
   capture trusts the DAC it copies from the target's runtime), and then from a private copy checked against the hash.
   Any DAC is loaded only when its PE image matches the dump's index (or, when the dump records none, its file version
   equals the runtime's). This local-only guarantee holds while the symbol server opt-in is off; with it on, ClrMD's own
-  locator is used. `trusted-dacs.json` (in the user's own HeapScope data folder, never beside a configured session root,
+  locator is used, and what it downloads goes to `symbols` in the data folder, from where a DAC with the dump's identity is used later without
+  asking anyone (5.3). `trusted-dacs.json` (in the user's own HeapScope data folder, never beside a configured session root,
   which may be shared) holds per trusted DAC its SHA-256, the path it was found at, when, and why (which names the dump
   it was opened with); the private copies sit under `%LOCALAPPDATA%/HeapScope/dac/<sha256>/`. Deleting an entry, or the
   file, revokes the trust.
@@ -100,7 +101,7 @@ references such as "ARCHITECTURE.md 12" still name the right section.
   finished, above) unless `--out` puts them elsewhere; HeapScope never moves them. The app deletes a snapshot with its
   caches, a session, or the sessions not opened for a chosen number of days, after showing the files (sprint 3.4). Since
   sprint 3.12 the Settings page's Purge logs and Purge all, and `heapscope-cli purge logs|all --yes`, delete HeapScope's
-  logs, or its logs, the library's sessions and the bookmarks; never a dump outside the library, the trusted DACs or the
+  logs, or its logs, the library's sessions, the bookmarks and the files downloaded from Microsoft (5.3); never a dump outside the library, the trusted DACs or the
   index cache key; Purge all asks first (the command line wants `--yes`) and waits for other HeapScope processes.
 - Filter text in logs (sprint 3.12, B1): the text typed in filters and searches is written into the logs unless the user
   turns that off (Settings, or `heapscope-cli settings --filter-text-in-logs off`). Field values and strings read from a
@@ -140,8 +141,9 @@ references such as "ARCHITECTURE.md 12" still name the right section.
   file's full path, size and write time, the object's address and type name, a color and a time; no field values or
   string text.
 - CI (sprint 2.3.5) dumps only HeapScope's own fixtures (LeakyConsole, LeakyApi, DenseHeap, since 4.12 LeakyWpf on Windows) on GitHub's runners and
-  never uploads a dump. The builds it uploads (sprint 2.3.6) hold build output only. The tests' independent ClrMD check
-  opens those dumps with a local-only file locator (2026-11-03), so no module identifier goes to a symbol server.
+  never uploads a dump, with one exception (owner, 2026-12-24, sprint 5.3): LeakyConsole's from a container, which one job hands to another
+  as an artifact deleted after a day; the container gets nothing of the runner's environment, which is checked before the upload. The builds it uploads (sprint 2.3.6) hold build output only. The tests' independent ClrMD check
+  opens those dumps with a local-only file locator (2026-11-03), so no module identifier goes to a symbol server; the job that opens a Linux dump on Windows asks it for that dump's DAC.
 - Off Windows, HeapScope's own folders and files are the user's alone (sprint 2.3.6, `PrivateFiles`): sessions, logs,
   index caches and their sidecars, monitoring timelines and traces are created 0700 (folders) and 0600 (files) instead
   of the process umask, which often lets other users read them. A folder the user picked keeps its permissions; on

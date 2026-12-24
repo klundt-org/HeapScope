@@ -33,3 +33,5 @@
   chase, looked like churn. The generation is no longer tested for an object a pinned handle, an async pinned handle or a
   pinned stack root holds in either snapshot. Test: `ComparisonTests.A_pinned_object_the_GC_demoted_survives_and_an_unpinned_one_does_not`.
 - Amended in sprint 3.12 (ADR-041): a snapshot opened from an older index cache in place of a rebuild takes its process name from the dump again, so the identity rule compares the same names a rebuild would.
+- Amended in sprint 5.3: the current one captured later is required only of dumps that recorded their time. When a time is only the file's, the
+  objects are matched and a caution says to check which dump is the earlier (`IdentityMatcher.OrderCaution`).

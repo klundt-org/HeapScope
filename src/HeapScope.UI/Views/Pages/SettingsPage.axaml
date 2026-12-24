@@ -64,7 +64,7 @@
       <Button Content="Purge logs" Command="{Binding PurgeLogsCommand}"
               ToolTip.Tip="Delete HeapScope's log files. Logs that running HeapScope processes write now are kept until they close." />
       <Button Content="Purge all" Command="{Binding PurgeAllCommand}"
-              ToolTip.Tip="Delete HeapScope's logs and everything in its library: sessions, captures, dumps, traces, timelines, saved indexes and bookmarks. Dumps you opened from your own folders are not touched." />
+              ToolTip.Tip="Delete HeapScope's logs and everything in its library: sessions, captures, dumps, traces, timelines, saved indexes and bookmarks, and the files it downloaded from Microsoft. Dumps you opened from your own folders are not touched." />
     </StackPanel>
     <SelectableTextBlock Margin="0,8,0,0" Text="{Binding LogFolder, StringFormat='Logs: {0}'}" TextWrapping="Wrap" Classes="subtle" />
     <SelectableTextBlock Margin="0,8,0,0" Text="{Binding Status}" TextWrapping="Wrap"

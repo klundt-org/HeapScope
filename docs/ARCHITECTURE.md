@@ -4,7 +4,7 @@ Status: living document. Every sprint updates it to match what was actually buil
 
 ## 1. Purpose, scope, non-goals
 
-**Purpose.** HeapScope is a desktop memory profiler for .NET applications (.NET 5 and later, ADR-002) on Windows,
+**Purpose.** HeapScope is a desktop memory profiler for .NET applications (.NET 8 to 11; 5 to 7 open unchecked, ADR-002) on Windows,
 Linux and macOS (ADR-025; capture on Windows, Linux and, untested, macOS). It replaces the core of JetBrains dotMemory for one primary
 workflow: a memory leak is suspected in an ASP.NET Core API, the developer runs the API locally, replays representative
 traffic, takes snapshots over time, and uses HeapScope to find what is growing and why it is retained.
@@ -23,7 +23,7 @@ traffic, takes snapshots over time, and uses HeapScope to find what is growing a
 
 **Non-goals (for now).**
 - .NET Framework targets (backlog).
-- Reading a dump on another system than the one that took it, containers' own tooling, remote machines (backlog).
+- Reading a dump on another system than the one that took it (but a Linux dump on Windows, ADR-017), containers' own tooling, remote machines (backlog).
 - Native memory analysis beyond an overview (backlog).
 - Uploading anything. HeapScope never sends data off the machine; a shared result is a file the user passes on.
 - Dumps larger than the Medium tier (see section 10). The Large tier is a backlog item.

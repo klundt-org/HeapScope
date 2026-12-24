@@ -60,7 +60,7 @@ internal sealed class IdentityMatcher(SnapshotStore snapshots)
             return string.Create(CultureInfo.InvariantCulture, $"New and dead objects are matched by address, which only means something within one run of a process: these dumps are of {before.ProcessName} {before.ProcessId} and {after.ProcessName} {after.ProcessId}.{still}");
         }
 
-        if (before.CapturedAtUtc is { } t0 && after.CapturedAtUtc is { } t1 && t1 < t0)
+        if (before.CapturedAfter(after))
         {
             return "New and dead objects need the earlier dump as the baseline: the baseline was captured after the current one. Swap them in Compare (in the CLI, give the earlier dump first; for a dead set, open it in the earlier dump)." + still;
         }
@@ -69,12 +69,19 @@ internal sealed class IdentityMatcher(SnapshotStore snapshots)
     }
 
     /// <summary>
+    /// What to check about a match whose baseline is the later dump going by its file's time only, which refuses nothing; else null.
+    /// </summary>
+    public static string? OrderCaution(ISnapshot baseline, ISnapshot current) => baseline.Info.FileIsLater(current.Info)
+        ? "Going by their files' times, the baseline is the later dump, but copying a file can change its time. Make sure the baseline is the earlier one: if it is not, new objects show as dead and dead ones as new."
+        : null;
+
+    /// <summary>
     /// Why a match says the dumps are not of one run of the process: frozen objects never move or die
     /// in one run, so most of them must be at their addresses. A process id reused by another run (a container's pid 1)
     /// fails here. Null when the match looks like one run.
     /// </summary>
     public static string? WhyNotOneRun(ObjectIdentity identity) =>
-        identity.BaselineFrozen >= 20 && identity.FrozenSurvivors * 2 < identity.BaselineFrozen
+        ObjectIdentity.IsAnotherRun(identity.BaselineFrozen, identity.FrozenSurvivors)
             ? string.Create(CultureInfo.InvariantCulture, $"These dumps do not look like one run of the process: only {identity.FrozenSurvivors:N0} of the baseline's {identity.BaselineFrozen:N0} frozen objects, which never move, are at their addresses (the process id was probably reused). Comparing by type still works.")
             : null;
 

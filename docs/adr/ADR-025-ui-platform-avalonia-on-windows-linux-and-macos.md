@@ -35,7 +35,7 @@
   - Sorting and the filter work through the view models unchanged; the WPF-only part was the render yield, now
     `IUiDispatcher.YieldToRenderAsync`, which the UI implements.
 - A dump is read by a worker of the system and architecture that took it (review): ClrMD loads the DAC into the
-  worker's process, and HeapScope does not search cross-system DACs. So HeapScope ships a worker per runtime identifier
+  worker's process, and HeapScope does not search cross-system DACs (since 5.3 a Linux dump opens on Windows with the one Microsoft has, ADR-017). So HeapScope ships a worker per runtime identifier
   (`win-x64`, `linux-x64`, `osx-arm64`, `osx-x64`); opening a dump of another system or architecture fails with a
   message that says where to open it. Linux arm64 (for example Docker on Apple silicon) is a backlog item.
 - Decision: the UI moves to Avalonia (MIT), on Windows x64, Linux x64 and macOS (arm64 and x64), in a port sprint before

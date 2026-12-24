@@ -42,6 +42,7 @@ internal static class DacRefusals
             $"{Prefix}{Cause(problem)}. Trust it to read them (on the command line, add --trust-dac {sha256}).",
         RuntimeComponentMissingException { RuntimeVersion: not null } =>
             $"{Prefix}{Cause(problem)}. Install that runtime or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line), then close the snapshot and open the dump again.",
+        RuntimeComponentMissingException { OpenStep: { } step } => $"{Prefix}{Cause(problem)}. {step}",
         _ => $"{Prefix}{Cause(problem)}. {problem.Message}",
     });
 
@@ -49,6 +50,7 @@ internal static class DacRefusals
     public static string Cause(Exception problem) => problem switch
     {
         UntrustedDacException => "the DAC (Data Access Component) next to the dump is not trusted",
+        RuntimeComponentMissingException { OpenCause: { } cause } => cause,
         RuntimeComponentMissingException { RuntimeVersion: { } version } =>
             $"the DAC (Data Access Component) of this dump's {Runtime(version)} runtime was not found",
         _ => "the dump's DAC (Data Access Component) cannot be used on this machine",

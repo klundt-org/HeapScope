@@ -45,7 +45,9 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
         options,
         choice => LogDac(logger, choice),
         (dump, reason) => logger.LogWarning("References of {Dump} kept {Reason}; from there on they take 4 bytes each of the worker's memory", dump, reason),
-        symbols => LogSymbols(logger, symbols));
+        symbols => LogSymbols(logger, symbols),
+        missing => logger.LogInformation("{Missing}", missing),
+        note => logger.LogWarning("{DownloadNote}", note));
     private readonly IndexCacheSigner _signer = signer;
     private readonly ReverseIndexBuilder _reverseBuilder = new(logger, signer);
     private SnapshotOpener? _opener;
@@ -232,7 +234,7 @@ internal sealed partial class SnapshotStore(WorkerOptions options, IndexCacheLoc
     {
         if (choice.Downloaded)
         {
-            logger.LogWarning("DAC for {Dump} downloaded from Microsoft's symbol server (no local file matched): looked at {Candidates}", choice.DumpPath, string.Join("; ", choice.Candidates));
+            logger.LogWarning("DAC for {Dump} downloaded from Microsoft's symbol server (no local file matched): {Dac}; looked at {Candidates}", choice.DumpPath, choice.Path, string.Join("; ", choice.Candidates));
         }
         else
         {

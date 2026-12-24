@@ -62,6 +62,12 @@ public sealed class RuntimeComponentMissingException : Exception
 
     public string? RuntimeVersion { get; }
 
+    /// <summary>Why the DAC cannot be used, as a clause for a snapshot that opened without it (from its index cache); null for the usual words.</summary>
+    public string? OpenCause { get; init; }
+
+    /// <summary>What to do for a snapshot that is open already; null when the message itself says it.</summary>
+    public string? OpenStep { get; init; }
+
     public string? FileName { get; }
 
     public IReadOnlyList<string> Searched { get; } = [];

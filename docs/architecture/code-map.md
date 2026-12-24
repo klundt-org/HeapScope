@@ -106,7 +106,9 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   the end of the file; such a core loses CompleteGraph and ExactCounts like a truncated minidump), a core's capture time
   from the file's write time marked `SnapshotFacts.CaptureTimeFromFile` with a note, loader version 3 [2.3.5]; `ClrMdDumpLoader.ProcessNameOf`: the executable's path the dump records, else its modules, and which rule chose it, loader version 4 [3.10]; `HandleTables` and `HeapCountReader`: the GC handles the runtime's walk leaves out, loader version 5 [4.5]; .NET 8's static storage named, thread statics named by their field (struct ones at their box) and `SnapshotFacts.StaticsChecked`, loader version 8 [4.7];
   `UnixLocalPath` (the local path rule on Linux and macOS: the mount holding the path, links resolved) [2.3.5];
-  `DacLocator` and `LocalOnlyFileLocator` (the matching DAC from local folders only, ADR-017, section 6.3) [0.1, 1.2];
+  `DacLocator` and `LocalOnlyFileLocator` (the matching DAC from local folders only, ADR-017, section 6.3) [0.1, 1.2], one downloaded
+  before and the words for a dump of another system, and `SymbolServerLocator` (ClrMD's downloading locator, each request and
+  failure reported from its trace) [5.3];
   a DAC next to the dump only once trusted by its SHA-256 and loaded from a private copy (`BesideDumpDirectories`,
   `UntrustedDacException`, ADR-035) [3.6], searched in every `dac/` folder beside the dump [4.1 review];
   the DAC of the system HeapScope runs on, matched on Linux and macOS by `ImageIdentity` (ELF GNU build id, Mach-O

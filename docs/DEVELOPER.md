@@ -269,7 +269,8 @@ dotnet test --solution HeapScope.sln
 - A Server GC dump that ends the worker while its GC handles are read: `--Worker:SecondHandleWalk false` (UI) or `Worker__SecondHandleWalk=false`
   loads it without the second walk (ADR-010); its handles then count as not checked, also after the walk is on
   again, until `heapscope-cli open <dump> --rebuild`. A ClrMD or runtime upgrade must pass
-  `HandleTablesTests` and `build/check-handles.sh`.
+  `HandleTablesTests` and `build/check-handles.sh`, and a ClrMD one `CrossSystemDacTests` too (it reads ClrMD's trace of downloads; CI runs
+  it on a container's dump, by hand set `HEAPSCOPE_LINUX_DUMP`).
 - Run the worker standalone (for debugging): `dotnet run --project src/HeapScope.Worker -- --pipe <name>`
   (without `--parent-pid` it does not watch a parent; add `--enable-test-hooks` for the crash and hang hooks).
   Attach a client with `dotnet run --project src/HeapScope.Cli -- worker ping --pipe <name>`, or set
@@ -318,7 +319,7 @@ dotnet test --solution HeapScope.sln
   filter text in logs and Include dump values in logs, or changes them (sprint 3.13.2: turning dump values on needs `--yes`,
   and without it nothing changes); `heapscope-cli purge logs` deletes the logs but those running HeapScope processes write
   (this process's own log goes on in a new part first, so all it wrote before goes too); `heapscope-cli purge all` says what
-  it would delete, and with `--yes` deletes the logs, every session of the library and the bookmarks (never a dump of the
+  it would delete, and with `--yes` deletes the logs, every session of the library, the bookmarks and the files downloaded from Microsoft (never a dump of the
   user's own folders). Purge all is refused while a capture, recording or open runs in the same process, and while another
   HeapScope app or command line run is running (by the pid in its log's name); Purge logs keeps the logs running HeapScope
   processes write.
@@ -740,7 +741,11 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     (a publish for a runtime identifier rewrites the lock files, and the tool restores locked). `osx-arm64` and
     `osx-x64` are built on Linux and not run. On manual runs it uploads the archives (`HeapScope-<rid>`, kept 14 days),
     whatever the tests do, and it always uploads HeapScope's logs of the checks (`package-logs-<rid>`).
-  The local gate runs the same tiers. Fixture dumps are never uploaded. The required check ("CI passed") on `develop`
+  Since 5.3, one job on Linux runs the commands of docs/containers.md as written (`build/container-dump.sh`: Docker with
+  Microsoft's default, Alpine and chiseled images, and a pod in a `kind` cluster), and a Windows job opens the first of those dumps
+  (`build/check-linux-dump.sh`: refused, opened with a download, opened again without, purged; and `CrossSystemDacTests`).
+  The local gate runs the same tiers, but not these two jobs. No fixture dump is uploaded but the one handed to that Windows job, from a
+  container that gets nothing of the runner's environment, kept a day (owner, 2026-12-24). The required check ("CI passed") on `develop`
   and `main` is a repository setting the owner applies (the ruleset "Protect main and develop"); confirmed on 2026-11-26
   (sprint 4.8, M14) with `gh api repos/klundt-org/HeapScope/rulesets`, which showed no tag ruleset yet. Check it again after any
   change to the job names in `ci.yml`: a required check that no job reports any more leaves every PR waiting.

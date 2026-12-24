@@ -127,7 +127,7 @@ internal sealed class GrowingStaticCollectionsDetector : IInspection
         var (unnamed, unnamedTypes) = Unnamed(context.Graph, Readers.Of(context), baseline is null ? MinLarge : MinGrowth, ct);
         var note = baseline is null
             ? string.Create(CultureInfo.InvariantCulture, $"No baseline snapshot: these are the application's static collections of at least {MinLarge:N0} elements (the framework's own are left out); whether they grow is unknown. Choose an earlier snapshot of the same process as the baseline (in the CLI, --baseline) to see growth.")
-            : BaselineWarning(context.Info, context.Baseline!.Info);
+            : BaselineWarning(context, context.Baseline!);
         if (unnamed > 0)
         {
             // Statics of closed generic types are in the runtime's storage, but no static field names them.
@@ -156,17 +156,33 @@ internal sealed class GrowingStaticCollectionsDetector : IInspection
             basis, Counts: new(current.Count, skipped.Total, ListsRows: true), Unread: new(unread, countable, "static collections"));
     }
 
-    /// <summary>Why a growth comparison may mislead: a baseline captured later, or from another process.</summary>
-    internal static string? BaselineWarning(SnapshotInfo current, SnapshotInfo baseline)
+    /// <summary>Why a growth comparison may mislead: a baseline captured later, from another process, or from another run with the same process id.</summary>
+    internal static string? BaselineWarning(InspectionContext context, InspectionBaseline baselineContext)
     {
-        if (current.CapturedAtUtc is { } now && baseline.CapturedAtUtc is { } then && then > now)
+        var (current, baseline) = (context.Info, baselineContext.Info);
+        if (baseline.CapturedAfter(current))
         {
             return "The baseline was captured after this snapshot, so what grew shows as shrinking and is not reported. Choose an earlier snapshot as the baseline.";
         }
 
+        // Both can be so: two containers' dumps, copied out in any order.
+        var order = baseline.FileIsLater(current)
+            ? "Going by their files' times, the baseline is the later dump, but copying a file can change its time. Make sure the baseline is the earlier one: if it is not, what grew shows as shrinking."
+            : null;
+        return AnotherProcess(context, baselineContext) is { } another ? order is null ? another : order + " " + another : order;
+    }
+
+    private static string? AnotherProcess(InspectionContext context, InspectionBaseline baselineContext)
+    {
+        var (current, baseline) = (context.Info, baselineContext.Info);
         if (current.ProcessId is { } pid && baseline.ProcessId is { } basePid && (pid != basePid || current.ProcessName != baseline.ProcessName))
         {
             return string.Create(CultureInfo.InvariantCulture, $"The baseline is from another process ({baseline.ProcessName} {basePid}; this one is {current.ProcessName} {pid}): growth compares two runs, not one process over time.");
+        }
+
+        if (current.ProcessId is { } same && ObjectIdentity.IsAnotherRun(baselineContext.Graph, context.Graph))
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"The baseline looks like another run of {current.ProcessName}, though both have process id {same}, as every container's main process does: its frozen objects, which never move, are not at their addresses here. Growth compares two runs, not one process over time.");
         }
 
         return null;

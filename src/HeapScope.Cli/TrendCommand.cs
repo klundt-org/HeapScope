@@ -97,7 +97,9 @@ internal static partial class CliCommands
             var times = handles.Select(h => h.Descriptor.CapturedAtUtc).ToList();
             if (times.All(t => t is not null) && times.Zip(times.Skip(1)).Any(p => p.Second < p.First))
             {
-                await error.WriteLineAsync("Warning: the dumps are not in capture order (oldest first), so growth steps may run backwards.").ConfigureAwait(false);
+                await error.WriteLineAsync(handles.Any(h => h.Descriptor.CaptureTimeFromFile)
+                    ? "Warning: going by their files' times, the dumps are not in capture order (oldest first), but copying a file can change its time. Make sure the oldest is given first."
+                    : "Warning: the dumps are not in capture order (oldest first), so growth steps may run backwards.").ConfigureAwait(false);
             }
 
             var wanted = parseResult.GetValue(all) ? result.Rows.TotalCount : Math.Min(parseResult.GetValue(top), result.Rows.TotalCount);

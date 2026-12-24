@@ -37,3 +37,7 @@
   many methods share one. Measured on 11.0.1, cold and after 120,000 warm-up rounds: a runtime async method that awaits a state machine
   method, directly or through an interface and returning `Task` or `ValueTask`, leaves one box and one continuation, each under its own method, so no
   call counts twice. A type argument that is a reference type reads `T`: the code is shared.
+- Amended in sprint 5.3: a baseline is refused as captured later only when both dumps recorded their time. A Linux core dump does not, so its
+  time is its file's, which a copy changes: `type-growth` (rule version 2) compares then, and says to check the order. Both growth
+  detectors also say when the two dumps are of different runs with the same process id and name, as every container's process 1 is:
+  under half of the baseline's frozen objects are at their addresses (`ObjectIdentity.IsAnotherRun`, ADR-032's rule).

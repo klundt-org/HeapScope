@@ -87,6 +87,6 @@ changes nothing). The other files needed no change.
 
 ## Gate
 
-2,481 tests, 0 warnings. The first run on the final code had one failure, the churn sample's `diff`, whose worker did not start within 30 s:
-another project's job had taken the machine's memory at that moment, and the tests after it slowed the same way (7 s to 168 s).
+2,481 tests, 0 warnings. The first run on the final code had one failure, the churn sample's `diff`, whose worker did not start within 30 s,
+most likely because another project's job had taken the machine's memory at that moment: the tests after it slowed the same way (7 s to 168 s).
 The rerun is in the sprint's pull request.

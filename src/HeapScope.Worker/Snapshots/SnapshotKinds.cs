@@ -131,9 +131,9 @@ internal sealed class SnapshotKinds
 
     private readonly SnapshotKindHandler[] _handlers;
 
-    public SnapshotKinds(WorkerOptions options, Action<DacChoice>? dacChosen = null, Action<string, string>? edgesKeptInMemory = null, Action<WorkerSymbols>? symbolsChanged = null)
+    public SnapshotKinds(WorkerOptions options, Action<DacChoice>? dacChosen = null, Action<string, string>? edgesKeptInMemory = null, Action<WorkerSymbols>? symbolsChanged = null, Action<string>? dacMissing = null, Action<string>? downloadNote = null)
     {
-        _handlers = [new FullDumpKind(options, dacChosen, edgesKeptInMemory, symbolsChanged, _trustedDacs), new GcDumpKind()];
+        _handlers = [new FullDumpKind(options, dacChosen, edgesKeptInMemory, symbolsChanged, _trustedDacs, dacMissing, downloadNote), new GcDumpKind()];
     }
 
     /// <summary>Adds the DACs an open request trusts.</summary>
@@ -159,7 +159,7 @@ internal sealed class SnapshotKinds
     public SnapshotKindHandler ForFile(string path) =>
         SnapshotFileSignature.Detect(path) is { } kind ? For(kind) : throw new SnapshotFormatException(SnapshotFileSignature.DescribeUnknown(path));
 
-    private sealed class FullDumpKind(WorkerOptions options, Action<DacChoice>? dacChosen, Action<string, string>? edgesKeptInMemory, Action<WorkerSymbols>? symbolsChanged, ConcurrentDictionary<string, byte> trustedDacs) : SnapshotKindHandler
+    private sealed class FullDumpKind(WorkerOptions options, Action<DacChoice>? dacChosen, Action<string, string>? edgesKeptInMemory, Action<WorkerSymbols>? symbolsChanged, ConcurrentDictionary<string, byte> trustedDacs, Action<string>? dacMissing, Action<string>? downloadNote) : SnapshotKindHandler
     {
         private readonly Lock _symbolsGate = new();
         private WorkerSymbols? _symbols;
@@ -278,8 +278,11 @@ internal sealed class SnapshotKinds
             AllowMicrosoftSymbolServerNow = () => options.Symbols().AllowMicrosoftSymbolServer,
             SecondHandleWalk = options.SecondHandleWalk,
             DacChosen = dacChosen,
+            DacMissing = dacMissing,
+            DownloadNote = downloadNote,
             IsTrustedDac = trustedDacs.ContainsKey,
             TrustedDacCopyFolder = options.Folders.DacCopies,
+            DownloadFolder = options.Folders.Downloads,
             EdgeFolder = options.Folders.Edges,
             EdgesKeptInMemory = edgesKeptInMemory,
 

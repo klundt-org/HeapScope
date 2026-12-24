@@ -163,27 +163,34 @@ To update, put the new version's file in that folder and run `dotnet tool update
   with `dotnet-dump collect --process-id <pid> --type Full` (`dotnet tool install --global dotnet-dump` installs it) and open
   the file.
 
-HeapScope analyzes dumps of .NET 5 and later. Its answers are checked on every change against dumps of .NET 8 to 11; a
-full dump of another version opens with a note that its answers are not checked, and one older than .NET 5 with a note that
-HeapScope does not analyze it. A heap dump of .NET 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static
+HeapScope analyzes dumps of .NET 8 to 11: its answers are checked on every change against dumps of these versions. A full dump of
+.NET 5, 6 or 7, or of a newer version, opens with a note that its answers are not checked, and one older than .NET 5 with a note
+that HeapScope does not analyze it. A heap dump of .NET 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static
 fields: take a full dump (`--type Full`, or HeapScope's own capture).
 
 ### A missing DAC
 
 To open a dump, HeapScope needs the dumped runtime's data access component (DAC): `mscordaccore.dll` on Windows,
-`libmscordaccore.so` on Linux, `libmscordaccore.dylib` on macOS. It must be the DAC of the exact .NET version the dumped
-process ran on, for the same system and processor as the dump. HeapScope looks for it, in this order:
+`libmscordaccore.so` on Linux, `libmscordaccore.dylib` on macOS. It must be the DAC of the exact .NET build the dumped
+process ran on, for the same system and processor as the dump; for a Linux dump on Windows it is a Windows file that only
+Microsoft's symbol server has ([docs/containers.md](docs/containers.md#open-it-on-windows)). HeapScope looks for it, in this order:
 
 1. in the .NET runtimes installed on this computer (`shared/Microsoft.NETCore.App/<version>` under the dotnet folder);
 2. in the DAC folder: the one on the Settings page, or `--dac-folder <folder>` for one command line run (a `--dac-folder`,
    or `Symbols:DacFolder` in `appsettings.json`, wins over the Settings page);
 3. in HeapScope's own runtime, when its version matches;
-4. next to the dump, in its folder or in `dac/<version>` beside it, where HeapScope's own capture puts the target's DAC. A DAC
+4. among the files it downloaded from Microsoft before (step 6), with downloads on or off;
+5. next to the dump, in its folder or in `dac/<version>` beside it, where HeapScope's own capture puts the target's DAC. A DAC
    HeapScope's capture copied is trusted. Any other DAC there came with the dump and is native code from whoever made it: the
    app asks before using it and remembers a yes, and the CLI uses it only with `--trust-dac <sha256>`, which its refusal names;
-5. on Microsoft's symbol server, only when you turned on **Download missing DACs from Microsoft** on the Settings page (or
+6. on Microsoft's symbol server, only when you turned on **Download missing DACs from Microsoft** on the Settings page (or
    `heapscope-cli settings --symbol-server on --yes`, or `--allow-symbol-server` for one run). Off by default: a download
-   sends the name, time stamp and size of each module it asks for (the runtime's, and any whose image the dump lacks) to Microsoft, never the dump's contents.
+   sends the name and the build id, or time stamp and size, of each module it asks for (the runtime's, and any whose image the dump
+   lacks) to Microsoft, never the dump's contents. What it downloads is kept in the `symbols` folder of HeapScope's data folder, and Purge all deletes it.
+
+**A Linux dump on Windows** uses steps 4 and 6 only: installing .NET on Windows, or choosing a DAC folder, does not help, since those DACs
+read Windows dumps. See [docs/containers.md](docs/containers.md#open-it-on-windows). The rest of this section is about a dump of the system
+HeapScope runs on.
 
 When none matches, the message names the version it needs and the folders it searched. The simplest fix is to install that
 .NET runtime. Otherwise copy the DAC from the machine the dump came from into a folder of your own, and choose that folder
@@ -195,7 +202,7 @@ on the Settings page:
   distributions' packages). On Linux and macOS copy `libcoreclr.so` (`libcoreclr.dylib`) from the same folder too:
   HeapScope checks the two came from the same build.
 - From a self-contained application: the same files are in the application's own folder.
-- From a container: `docker cp <container>:/usr/share/dotnet/shared/Microsoft.NETCore.App/8.0.11/libmscordaccore.so .`, and
+- From a container ([how to take its dump](docs/containers.md)): `docker cp <container>:/usr/share/dotnet/shared/Microsoft.NETCore.App/8.0.11/libmscordaccore.so .`, and
   `libcoreclr.so` the same way.
 
 The folder must be on this computer: HeapScope never searches a network folder for a DAC.
