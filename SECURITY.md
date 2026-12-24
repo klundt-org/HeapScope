@@ -18,7 +18,7 @@ security fixes.
 
 ## Supported versions
 
-HeapScope is in pre-release. Only the latest release receives fixes.
+Only the latest release receives fixes.
 
 ## Verifying a release
 

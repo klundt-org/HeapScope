@@ -25,6 +25,13 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 5.3.1: The first full release, with no warranty said plainly
+
+- **The first full release**: earlier ones were marked pre-release on GitHub. 5.3.0 was tagged but not published, so this one brings its
+  changes too.
+- **No warranty, said plainly**: the About page and the README say that HeapScope comes with no warranty, as its license always has
+  (sections 15 and 16).
+
 ## 5.3.0: Linux dumps on Windows (sprint 5.3)
 
 - **Linux container dumps open on Windows**: turn on "Download missing DACs from Microsoft" on the Settings page, or add

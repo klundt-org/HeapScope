@@ -51,6 +51,8 @@
     </ctl:AttributionText>
     <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Classes="subtle"
                Text="Memory dumps can contain secrets. HeapScope never uploads anything." />
+    <TextBlock x:Name="NoWarranty" Margin="0,4,0,0" TextWrapping="Wrap" Classes="subtle"
+               Text="HeapScope is free under the AGPL and comes with no warranty, to the extent the law allows. See sections 15 and 16 of the license." />
     <!-- The synthetic job exercises the worker, progress and cancellation; it is a support tool, not a way to start. -->
     <StackPanel DataContext="{Binding Diagnostics}" x:DataType="vm:HomeViewModel" Margin="0,16,0,0">
       <TextBlock Text="Diagnostics" FontWeight="SemiBold" Margin="0,0,0,4" />

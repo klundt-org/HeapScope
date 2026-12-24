@@ -127,7 +127,7 @@ test suite checks results against fixture dumps whose answers are known.
 
 ## What to expect
 
-HeapScope is in pre-release. Plainly:
+What works, and what to know first:
 
 - **Windows and Linux: everything.** Capture dumps, record allocations, watch the Live page and analyze the results.
   On Linux, HeapScope captures the processes that run as your user; another user's process needs HeapScope run as that
@@ -170,7 +170,7 @@ Or build it from source:
 - [User guide](docs/USER-GUIDE.md): how each part works, the shortcuts and filters, logs and getting help.
 - [Install](INSTALL.md) and [release notes](RELEASE-NOTES.md).
 - [A dump from a container](docs/containers.md): taking one with Docker or Kubernetes, and opening a Linux dump on Windows.
-- [Trying HeapScope](docs/trial.md): what to try before the first full release, how to report it, and what is known not to work.
+- [Trying HeapScope](docs/trial.md): what to try, how to report it, and what is known not to work.
 - [The command line's JSON output](docs/cli-output.md): what a script can rely on.
 - [Developer guide](docs/DEVELOPER.md), [architecture](docs/ARCHITECTURE.md) and [how to contribute](CONTRIBUTING.md).
 - [Security policy](SECURITY.md).
@@ -198,5 +198,8 @@ HeapScope is licensed under the [GNU Affero General Public License, version 3 on
   processes must credit it in their documentation, and code that an AI system produces from HeapScope is a work based on
   it, carrying the attribution and the same license. Text and data mining rights are reserved.
 - **Commercial licenses** that waive some or all of these requirements are available; see [COMMERCIAL.md](COMMERCIAL.md).
+
+HeapScope is free under the AGPL and comes with no warranty, to the extent the law allows. See sections 15 and 16 of the
+[license](LICENSE).
 
 Third-party components keep their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

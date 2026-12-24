@@ -763,7 +763,7 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   branches do not drift), then the annotated tag `vX.Y.0` on `main` (`git tag -a`, pushed), then
   `gh workflow run release.yml --ref vX.Y.0 -f tag=vX.Y.0 -f publish=true` (since sprint 4.8, peer review 4.5 M1; on the tag, so its
   provenance names the tag's commit), which makes the GitHub
-  Release as a draft, builds and runs it, and publishes it, marked pre-release for now (`-f prerelease=false` when that ends).
+  Release as a draft, builds and runs it, and publishes it, marked pre-release unless `-f prerelease=false` is given (5.3.1 is the first full release).
   Only the owner decides when to release. The CLI's dotnet tool goes to nuget.org from the release's
   attached `HeapScope.Cli.X.Y.Z.nupkg`: the owner uploads it on nuget.org (Upload; a version can be unlisted, never
   replaced). The package's license file is `LICENSE.txt`, which `build/pack-tool.sh` joins from
@@ -827,8 +827,8 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   only ("Release tags: created by admins only"), in Settings, Rules, Rulesets; immutable releases (Settings, General, Releases: "Enable release immutability"), so a published
   release's files and tag cannot change; and the required check "CI passed" on `main` and `develop`, as now. `release.yml`
   refuses to replace files either way; the settings stop a person, or a token, from doing it by hand.
-- **The release checklist** (sprint 4.8; the first full release follows the trial by people outside, `docs/trial.md`, when the owner
-  says). Each step is the owner's or done on the owner's word:
+- **The release checklist** (sprint 4.8; the first full release is 5.3.1, before the trial by people outside, `docs/trial.md`, on the owner's
+  word). Each step is the owner's or done on the owner's word:
   1. The owner says to release, and which version. The trial's reports are read: no open High, and every wrong result explained
      or fixed.
   2. Every text marked draft in `docs/design/info-text.md` is approved or changed by the owner, and its rows say so.
