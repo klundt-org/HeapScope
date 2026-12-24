@@ -27,7 +27,7 @@ All decided autonomously: fix now.
 - M4 (three reviewers) Purge all failed on a DAC HeapScope itself had loaded. Fixed: when there are downloads it closes the open full dumps
   first, and its question says so. Test: `Purge_all_closes_open_dumps_that_may_hold_a_downloaded_file_and_says_so`.
 - M5 (support-engineer) The consent text said name, time stamp and size; a Linux dump's request sends a build id. Fixed everywhere (a
-  draft for the owner).
+  draft for the owner, approved 2026-12-24).
 - M6 (senior-dev) Purge all followed a `symbols` folder that is a link. Fixed: left alone, and said. Test:
   `Purge_all_leaves_a_linked_download_folder_alone_and_says_so`.
 - M7 (senior-dev) Files that could not be listed were reported as deleted. Fixed: the folder is named among what stayed.
