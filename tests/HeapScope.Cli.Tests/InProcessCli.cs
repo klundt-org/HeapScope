@@ -23,6 +23,9 @@
 
 using Microsoft.Extensions.Hosting;
 
+// One run at a time, as in the executable: a run keeps its host's logger in a static of the process.
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]
+
 namespace HeapScope.Cli.Tests;
 
 /// <summary>Runs the CLI in this process with captured output, as the executable would with the same arguments.</summary>

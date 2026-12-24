@@ -10,7 +10,7 @@
 - Amended 2026-10-25 (after 2.2): the repository is published at https://github.com/rklundt/HeapScope. `main` holds
   releases and `develop` collects sprints; each sprint works on `sprint/X.Y` off `develop` and lands by a squash-merged
   PR, tagged `sprint-X.Y` on `develop`. A release is a PR from `develop` to `main` (merge commit), tagged `vX.Y.0`
-  with a GitHub Release (pre-release for now). A ruleset on both branches requires a PR and blocks direct and force
+  with a GitHub Release (pre-releases until 5.3.0, the first full one). A ruleset on both branches requires a PR and blocks direct and force
   pushes and deletion. CI is still a backlog item; `./build/gate.ps1` is the local gate.
 - Amended in sprint 2.3.5: CI runs on GitHub's hosted runners (`.github/workflows/ci.yml`; DEVELOPER.md 7) for every PR
   into `develop` or `main`; it is not yet a required check. The local gate stays the full check before closing a

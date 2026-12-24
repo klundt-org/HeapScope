@@ -1,6 +1,6 @@
 # Trying HeapScope
 
-Thank you for trying HeapScope before its first full release. This page says what to try, how to tell us what you found, and
+Thank you for trying HeapScope. This page says what to try, how to tell us what you found, and
 what is known not to work yet. Your dumps never leave your machine: nothing here asks you to send one.
 
 ## Before you start

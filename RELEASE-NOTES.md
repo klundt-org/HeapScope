@@ -37,6 +37,7 @@ Everything else was built on `develop` and first shipped in the next release abo
   runs apart, and says so. A Linux dump does not record when it was taken, so HeapScope compares such dumps in the order you give and
   asks you to check it, where it could refuse a copied file before.
 - **.NET 8 to 11** is what HeapScope promises to analyze. Older versions from .NET 5 still open, with a note.
+- The About page and the README say that HeapScope comes with no warranty, as its license always has (sections 15 and 16).
 - A module path in a dump can no longer make HeapScope contact a network share.
 
 ## 5.2.0: .NET 11 dumps, and running on .NET 11 (sprint 5.2)

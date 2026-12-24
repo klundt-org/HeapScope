@@ -96,4 +96,15 @@ public class AttributionTests
         Contrast.IsOpaque(brushes["Brush.Surface"]).ShouldBeTrue();
         Contrast.Ratio(brushes["Brush.Text"], brushes["Brush.Surface"]).ShouldBeGreaterThanOrEqualTo(4.5);
     }
+
+    [Fact]
+    public void The_about_page_and_the_readme_say_there_is_no_warranty()
+    {
+        var root = global::HeapScope.Tests.Shared.RepoRoot.Path;
+        var page = XDocument.Load(Path.Combine(root, "src", "HeapScope.UI", "Views", "Pages", "AboutPage.axaml"));
+        var line = page.Descendants().Single(e => (string?)e.Attribute(s_x + "Name") == "NoWarranty");
+        ((string?)line.Attribute("Text")).ShouldBe(
+            "HeapScope is free under the AGPL and comes with no warranty, to the extent the law allows. See sections 15 and 16 of the license.");
+        File.ReadAllText(Path.Combine(root, "README.md")).ShouldContain("comes with no warranty, to the extent the law allows");
+    }
 }
