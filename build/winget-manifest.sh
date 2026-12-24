@@ -39,7 +39,8 @@ url="${4:-$repository/releases/download/v$version/HeapScope-v$version-win-x64.zi
 # The one folder in the zip carries the zip's name (build/archive.sh).
 folder=$(basename "$url" .zip)
 id=RayKlundt.HeapScope
-schema=1.28.0
+# The oldest supported format with every key used here, so an older winget can install it too (GitHub's Windows machines had 1.11).
+schema=1.10.0
 mkdir -p "$out"
 [ -z "$(ls -A "$out")" ] || { echo "Not empty: $out" >&2; exit 1; }
 

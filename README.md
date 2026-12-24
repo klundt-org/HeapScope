@@ -75,7 +75,7 @@ size, or when it has grown by a set amount. Come back to dumps from before and a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/live-dark.png">
-  <img src="docs/images/live-light.png" alt="The Live page: a chart of a running process's heap by generation, growing over 45 seconds">
+  <img src="docs/images/live-light.png" alt="The Live page: a chart of a running process's heap by generation, growing over 45 seconds, and under it what the process allocates, by type">
 </picture>
 
 ### Learn: never profiled memory before?

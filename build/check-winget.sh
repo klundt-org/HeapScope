@@ -49,7 +49,7 @@ for _ in $(seq 1 20); do curl -sfI "$url" > /dev/null && break; sleep 0.5; done
 curl -sfI "$url" > /dev/null || fail "The local web server does not serve $url"
 
 manifests=$(mktemp -d)
-bash "$here/winget-manifest.sh" "$version" "$(sha256sum "$zip" | cut -d' ' -f1)" "$manifests/m" "$url"
+bash "$here/winget-manifest.sh" "$version" "$(sha256sum < "$zip" | cut -d' ' -f1)" "$manifests/m" "$url"
 folder=$(cygpath -w "$manifests/m")
 winget validate --manifest "$folder" --disable-interactivity || fail "winget refuses the manifest files"
 winget settings --enable LocalManifestFiles

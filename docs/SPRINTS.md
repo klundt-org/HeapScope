@@ -127,15 +127,18 @@ Goal in one sentence: someone who has just heard of HeapScope runs it with one l
 their other programs, and sees in the README what it looks like today.
 
 Tasks:
-1. [ ] The one line run: `dnx HeapScope.Cli <command>` (.NET 10 SDK) runs the command line without installing it. Tests:
+1. [x] The one line run: `dnx HeapScope.Cli <command>` (.NET 10 SDK) runs the command line without installing it. Tests:
    `build/check-tool.sh` runs the package that way too, its worker included, on Windows and Linux in CI and in a release.
-2. [ ] winget: `build/winget-manifest.sh` writes the three manifest files for a released version, from its zip's address and checksum.
+2. [x] winget: `build/winget-manifest.sh` writes the three manifest files for a released version, from its zip's address and checksum.
    Tests: `winget validate` on them.
 3. [ ] CI installs HeapScope with winget from those files on Windows, runs both commands and the worker, and removes it
    (`build/check-winget.sh`), so a release that winget cannot install is found before it is out.
-4. [ ] The README's ten pictures captured again: they date from sprint 3.11. By hand: `build/screenshots.sh`, then looked at one by one.
+4. [x] The README's ten pictures captured again: they date from sprint 3.11. By hand: `build/screenshots.sh`, then looked at one by one.
 5. [ ] README "Get started" and INSTALL.md lead with the shortest way for each reader; the wording drafts for the owner.
 6. [ ] Docs: ADR-039 amended, DEVELOPER.md's release checklist gets the winget step, BACKLOG.md.
+7. [x] Found with the pictures: the selected tab's last letter was cut off. Test: `TabTests`.
+8. [x] Found after the 5.3.1 release: `main`'s release table showed a release only with the next one. The row now goes in before the release,
+   and CI refuses a PR into `main` without it.
 
 **Decisions** (decided autonomously, 2026-12-24, unless it says otherwise)
 - Submitting to Microsoft's winget-pkgs is a public pull request from the owner's account, with Microsoft's contributor agreement: the
