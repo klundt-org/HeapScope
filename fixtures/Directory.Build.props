@@ -10,4 +10,15 @@
     -->
     <Optimize>true</Optimize>
   </PropertyGroup>
+  <!--
+    The .NET 11 build of the fixtures (sprint 5.2, build/net11-fixtures.sh): HeapScope is built by the .NET 10 SDK, which
+    cannot build for .NET 11. Its restore has a folder of its own, so the solution's stays as it is, and its lock file is there
+    too, not committed: these projects have no packages.
+  -->
+  <PropertyGroup Condition="'$(HeapScopeFixtureSdk11)' == 'true'">
+    <BaseIntermediateOutputPath>obj/net11/</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**</DefaultItemExcludes>
+    <NuGetLockFilePath>obj/net11/packages.lock.json</NuGetLockFilePath>
+    <RestoreLockedMode>false</RestoreLockedMode>
+  </PropertyGroup>
 </Project>

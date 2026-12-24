@@ -137,10 +137,13 @@ internal abstract class WpfLeakDetector : IInspection
     }
 
     /// <summary>A reference field of a holder: the object, null (let go), or unreadable; never a null read as unreadable.</summary>
-    protected static Held Reference(IObjectReader reader, ulong address, string field, out (ulong Address, string Type) value)
+    protected static Held Reference(IObjectReader reader, ulong address, string field, out (ulong Address, string Type) value) =>
+        Reference(reader.ReadField(address, field), out value);
+
+    protected static Held Reference(ObjectValue? read, out (ulong Address, string Type) value)
     {
         value = default;
-        switch (reader.ReadField(address, field))
+        switch (read)
         {
             case null:
                 return Held.Unreadable;

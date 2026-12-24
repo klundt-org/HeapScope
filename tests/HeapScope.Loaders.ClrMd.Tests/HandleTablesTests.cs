@@ -75,6 +75,30 @@ public sealed class HandleTablesTests
         (found.Doubt, found.Endless, found.Why).ShouldBe((true, true, (string?)null));
     }
 
+    // Sprint 5.2 (.NET 11 walks a table per processor): which of the runtime's numbers is taken for the number of tables.
+    [Fact]
+    public void The_heap_count_is_taken_first_then_a_larger_number_and_never_a_smaller_one()
+    {
+        static HandleTables.Searched Ends(int tables) => new(HandleTables.Found.None, tables, false, false, null);
+        var endless = new HandleTables.Searched(HandleTables.Found.None, 1024, true, true, null);
+        KeyValuePair<ulong, int>[] places = [new(0x10, 1), new(0x20, 4), new(0x30, 4), new(0x40, 24)];
+        List<ulong> Chosen(Dictionary<ulong, HandleTables.Searched> driving) =>
+            [.. HandleTables.Choose(places, 4, (place, _) => driving.ContainsKey(place), p => driving[p.Key]).Select(static c => c.Place)];
+
+        // .NET 10: the heap count ends the walk, and no other number is asked.
+        Chosen(new() { [0x20] = Ends(24), [0x40] = Ends(24) }).ShouldBe([0x20UL]);
+
+        // .NET 11: the processors do, also when a number equal to the heap count only turns the walk on.
+        Chosen(new() { [0x40] = Ends(24) }).ShouldBe([0x40UL]);
+        Chosen(new() { [0x30] = endless, [0x40] = Ends(24) }).ShouldBe([0x40UL]);
+
+        // A flag of 1 that ends the walk at one table would call a walk of one table whole.
+        Chosen(new() { [0x10] = Ends(1) }).ShouldBeEmpty();
+
+        // Nothing ends it: what drives it stays, in doubt.
+        Chosen(new() { [0x30] = endless }).ShouldBe([0x30UL]);
+    }
+
     private static HandleTables.Attempt Works(int handles) =>
         new(HandleTables.AttemptOutcome.Works, new HandleTables.Found([.. Enumerable.Range(1, handles).Select(static i => new LeftOutHandle((ulong)i, ClrHandleKind.Strong, 0, 0, true))], 0, 0));
 }

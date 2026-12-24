@@ -55,7 +55,7 @@ public sealed partial class FixtureProcess : IDisposable
 
     public static Task<FixtureProcess> StartConsoleAsync(params string[] arguments) => StartConsoleOnAsync(TestPaths.FixtureRuntime, arguments);
 
-    /// <summary>Starts LeakyConsole on <paramref name="runtime"/> (net8.0, net9.0 or net10.0) with <paramref name="arguments"/>.</summary>
+    /// <summary>Starts LeakyConsole on <paramref name="runtime"/> (net8.0, net9.0, net10.0 or net11.0) with <paramref name="arguments"/>.</summary>
     public static async Task<FixtureProcess> StartConsoleOnAsync(string runtime, params string[] arguments)
     {
         var child = ChildProcess.Start(TestPaths.LeakyConsoleExeOn(runtime), [.. arguments, "--parent-pid", Environment.ProcessId.ToString(CultureInfo.InvariantCulture)]);

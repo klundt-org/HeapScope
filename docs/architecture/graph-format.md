@@ -189,7 +189,8 @@ Full dump loader (sprint 1.2, `HeapScope.Loaders.ClrMd`: `ClrMdDumpLoader`, `Dac
   1,024 walks (6 to 14 measured). What is added: strong, pinned, async pinned, live ref-counted and sized handles as roots, dependent ones as edges, weak ones as
   weak roots. When it cannot be told (`HandleWalkOutcome.Unknown`) the fact `HandlesChecked` is missing:
   a note says so, the unreachable set is refused, nothing is called garbage, and growth is not measured with it on either side.
-  `Worker:SecondHandleWalk` (default on) turns the second walk off, which is the same (ADR-010).
+  `Worker:SecondHandleWalk` (default on) turns the second walk off, which is the same (ADR-010). .NET 11's library walks a table per
+  processor itself: there the number of processors ends the walk, found among the larger numbers when no heap count does (5.2).
 - Modules compiled as debuggable code are recorded (cache metadata `DebuggableModules`) and shown as a note.
 - The snapshot's capture time is the minidump header's time stamp.
 

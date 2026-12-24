@@ -39,21 +39,26 @@ public sealed class HeapCountReaderTests
         var memory = new byte[64];
         MemoryMarshal.Write(memory.AsSpan(16), 4);
         MemoryMarshal.Write(memory.AsSpan(32), 4);
+        MemoryMarshal.Write(memory.AsSpan(40), 24);
+        MemoryMarshal.Write(memory.AsSpan(48), 5_000);
         _reader = new HeapCountReader(new Memory(memory));
     }
 
     [Fact]
-    public void Places_where_the_watched_number_is_read_as_one_are_recorded()
+    public void Places_where_a_watched_number_is_read_as_one_are_recorded_with_it()
     {
         _reader.Read<int>(Start + 32).ShouldBe(4);
-        _reader.Watch(4);
+        _reader.Watch(1, 1024);
         _reader.Read<int>(Start + 16);
         _reader.Read<int>(Start + 20);
+        _reader.Read<int>(Start + 40);
+        _reader.Read<int>(Start + 48);
         _reader.Read<long>(Start + 32);
 
-        _reader.Seen().ShouldBe([Start + 16]);
+        var expected = new Dictionary<ulong, int> { [Start + 16] = 4, [Start + 40] = 24 };
+        _reader.Seen().ShouldBe(expected, ignoreOrder: true, "not a zero, one past the range, or a part of a larger read");
         _reader.Read<int>(Start + 32);
-        _reader.Seen().ShouldBe([Start + 16], "watching has ended");
+        _reader.Seen().ShouldBe(expected, ignoreOrder: true, "watching has ended");
     }
 
     [Fact]

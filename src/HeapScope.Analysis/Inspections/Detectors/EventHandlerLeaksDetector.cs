@@ -65,6 +65,9 @@ internal sealed class EventHandlerLeaksDetector : IInspection
 
     public InspectionKind Kind => InspectionKind.Leak;
 
+    // 2: .NET 11's invocation lists are read, and a delegate whose list cannot be is unread, not a subscriber.
+    public int Version => 2;
+
     public bool UsesReachable => true;
 
     public bool UsesReferrers => true;
@@ -111,13 +114,20 @@ internal sealed class EventHandlerLeaksDetector : IInspection
         var pending = new Dictionary<int, List<Pending>>();
         var holders = new List<(int Value, int Publisher, bool Multicast)>();
         long read = 0;
+        var layouts = new DelegateLayouts();
         var skipped = new Exclusions();
         foreach (var obj in DetectorGraph.ReachableOf(graph, reachable, candidates, context, "Finding event subscribers"))
         {
             var address = graph.Addresses[obj];
 
+            var invoked = Fields.InvocationList(reader, address, layouts);
+            if (Fields.IsUnread(invoked))
+            {
+                continue;
+            }
+
             // A multicast delegate holding an invocation list is the event's value, not a subscriber.
-            if (Fields.IsMulticast(reader, address))
+            if (Fields.IsMulticast(invoked))
             {
                 continue;
             }
@@ -248,7 +258,7 @@ internal sealed class EventHandlerLeaksDetector : IInspection
             DetectorGraph.Listed(list.Select(e => string.Create(CultureInfo.InvariantCulture, $"{graph.Types.GetName(e.Key.Publisher)}.{e.Key.Field} {e.Value.Subscribers} subscribers on {e.Value.Publishers.Count} publishers")));
         var basis = string.Create(
             CultureInfo.InvariantCulture,
-            $"{candidates.Count(c => c)} delegate types with {MinSubscribers}+ objects, {read} subscribers read, {pending.Count} publishers, {events.Count} events; {skipped}; reported: {Describe(events.Where(e => e.Value.Subscribers >= MinSubscribers).OrderByDescending(e => e.Value.Subscribers))}; largest below the threshold: {Describe(events.Where(e => e.Value.Subscribers < MinSubscribers).OrderByDescending(e => e.Value.Subscribers).Take(5))}");
+            $"{candidates.Count(c => c)} delegate types with {MinSubscribers}+ objects, {read} subscribers read, {pending.Count} publishers, {events.Count} events; {layouts}; {skipped}; reported: {Describe(events.Where(e => e.Value.Subscribers >= MinSubscribers).OrderByDescending(e => e.Value.Subscribers))}; largest below the threshold: {Describe(events.Where(e => e.Value.Subscribers < MinSubscribers).OrderByDescending(e => e.Value.Subscribers).Take(5))}");
         return new InspectionResult(
             rows.Length,
             rows.Sum(r => r.Bytes),
@@ -266,7 +276,7 @@ internal sealed class EventHandlerLeaksDetector : IInspection
                 cells[7] = InspectionScopes.Reachable;
             },
             row => row.Members),
-            basis, Counts: new(read, skipped.Total, ListsRows: true));
+            basis, Counts: new(read + layouts.Unread, skipped.Total + layouts.Unread, ListsRows: true), Unread: new(layouts.Unread, read + layouts.Unread, "delegates"));
     }
 
     /// <summary>

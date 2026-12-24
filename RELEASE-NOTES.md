@@ -25,6 +25,22 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 5.2.0: .NET 11 dumps, and running on .NET 11 (sprint 5.2)
+
+- **.NET 11 dumps**: HeapScope's answers are now checked on every change against dumps of .NET 11, as they are for .NET 8, 9 and 10.
+- **Async calls of .NET 11**: a project can have its async methods compiled the new way (runtime async), which leaves no state machine in
+  the dump. The "Async methods that never complete" detector counts these calls too, by method. Those it cannot name are said as not
+  checked, never as "0 found".
+- **Event handlers**: .NET 11 keeps the subscribers of an event elsewhere, so 5.1 did not see those of an event with more than one, and its
+  WPF value-changed detector stopped with an error. Both read .NET 11 now. If a later .NET moves them again, the detectors say what they did
+  not check.
+- **Server GC processes on .NET 11**: 5.1 always said it could not check all their GC handles, and refused the unreachable objects and
+  type growth. Now it can. A dump first opened with an older version keeps the old answer until you run
+  `heapscope-cli open <dump> --rebuild`; its note says so.
+- **The dotnet tool on .NET 11**: `heapscope-cli` runs on a newer .NET when .NET 10 is not installed. It still uses .NET 10 where it is there.
+- **Show in dominator tree** is off for a row that names no type or object, where it did nothing.
+- Limited: a runtime async method of a generic type shows T for a type argument that is a class, since the dump does not say which.
+
 ## 5.1.0: Steady CI: the recording start and the churn test (sprint 5.1)
 
 - **Where a recording's start went**: an allocation recording's start (in a monitoring run, on the Allocations page or with the

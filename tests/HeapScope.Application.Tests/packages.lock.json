@@ -269,9 +269,9 @@
       "heapscope.application": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Capture": "[5.1.0, )",
-          "HeapScope.Contracts": "[5.1.0, )",
-          "HeapScope.Core": "[5.1.0, )",
+          "HeapScope.Capture": "[5.2.0, )",
+          "HeapScope.Contracts": "[5.2.0, )",
+          "HeapScope.Core": "[5.2.0, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[10.0.16, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
           "Microsoft.Extensions.Options": "[10.0.16, )",
@@ -281,8 +281,8 @@
       "heapscope.capture": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Core": "[5.1.0, )",
-          "HeapScope.ThirdParty.GcDump": "[5.1.0, )",
+          "HeapScope.Core": "[5.2.0, )",
+          "HeapScope.ThirdParty.GcDump": "[5.2.0, )",
           "Microsoft.Diagnostics.NETCore.Client": "[0.2.750501, )",
           "Microsoft.Diagnostics.Tracing.TraceEvent": "[4.0.2, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"

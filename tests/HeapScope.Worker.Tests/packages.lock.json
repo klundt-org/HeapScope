@@ -530,7 +530,7 @@
       "heapscope.analysis": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Core": "[5.1.0, )",
+          "HeapScope.Core": "[5.2.0, )",
           "System.IO.Hashing": "[10.0.16, )"
         }
       },
@@ -543,29 +543,29 @@
       "heapscope.loaders.clrmd": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Core": "[5.1.0, )",
+          "HeapScope.Core": "[5.2.0, )",
           "Microsoft.Diagnostics.Runtime": "[4.2.751201, )"
         }
       },
       "heapscope.loaders.gcdump": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Core": "[5.1.0, )",
-          "HeapScope.ThirdParty.GcDump": "[5.1.0, )",
+          "HeapScope.Core": "[5.2.0, )",
+          "HeapScope.ThirdParty.GcDump": "[5.2.0, )",
           "Microsoft.Diagnostics.Tracing.TraceEvent": "[4.0.2, )"
         }
       },
       "heapscope.loaders.trace": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Core": "[5.1.0, )",
+          "HeapScope.Core": "[5.2.0, )",
           "Microsoft.Diagnostics.Tracing.TraceEvent": "[4.0.2, )"
         }
       },
       "heapscope.storage": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Core": "[5.1.0, )",
+          "HeapScope.Core": "[5.2.0, )",
           "System.IO.Hashing": "[10.0.16, )"
         }
       },
@@ -579,13 +579,13 @@
       "heapscope.worker": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Analysis": "[5.1.0, )",
-          "HeapScope.Contracts": "[5.1.0, )",
-          "HeapScope.Core": "[5.1.0, )",
-          "HeapScope.Loaders.ClrMd": "[5.1.0, )",
-          "HeapScope.Loaders.GcDump": "[5.1.0, )",
-          "HeapScope.Loaders.Trace": "[5.1.0, )",
-          "HeapScope.Storage": "[5.1.0, )",
+          "HeapScope.Analysis": "[5.2.0, )",
+          "HeapScope.Contracts": "[5.2.0, )",
+          "HeapScope.Core": "[5.2.0, )",
+          "HeapScope.Loaders.ClrMd": "[5.2.0, )",
+          "HeapScope.Loaders.GcDump": "[5.2.0, )",
+          "HeapScope.Loaders.Trace": "[5.2.0, )",
+          "HeapScope.Storage": "[5.2.0, )",
           "Microsoft.Extensions.Hosting": "[10.0.16, )",
           "StreamJsonRpc": "[2.26.154, )"
         }

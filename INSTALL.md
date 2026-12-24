@@ -8,7 +8,7 @@ release has:
 | `HeapScope-vX.Y.Z-win-x64.zip` | The app (`HeapScope.exe`) and the CLI (`heapscope-cli.exe`) for Windows. No .NET install needed. |
 | `HeapScope-vX.Y.Z-linux-x64.tar.gz` | The app (`HeapScope`) and the CLI (`heapscope-cli`) for Linux. No .NET install needed. |
 | `HeapScope-vX.Y.Z-osx-arm64.tar.gz`, `HeapScope-vX.Y.Z-osx-x64.tar.gz` | The app and the CLI for macOS (Apple silicon, Intel). **Built and checked on Linux, awaiting validation on a Mac.** See [macOS](#macos-awaiting-validation-on-a-mac). |
-| `HeapScope.Cli.X.Y.Z.nupkg` | The CLI alone as a `dotnet tool`, for systems with the .NET 10 SDK. |
+| `HeapScope.Cli.X.Y.Z.nupkg` | The CLI alone as a `dotnet tool`, for systems with the .NET SDK, 10 or later. |
 | `HeapScope-vX.Y.Z-sbom-*.cdx.json` | Software bills of materials (CycloneDX) of the app, the CLI, the worker and the tutorial's sample. |
 | `SHA256SUMS` | The SHA-256 checksum of every file above. |
 
@@ -96,9 +96,9 @@ of the repository. That build awaits validation on a Mac too.
 
 ## The CLI as a dotnet tool
 
-If you have the .NET 10 SDK, the CLI also installs as a `dotnet tool` on Windows and Linux (x64; it reads dumps of its
-own architecture). Installing needs the SDK (`dotnet tool` is an SDK command); running it needs the .NET 10 runtime,
-which the SDK includes. Without the .NET 10 runtime, `heapscope-cli` stops with .NET's own "You must install or update
+If you have the .NET SDK, version 10 or later, the CLI also installs as a `dotnet tool` on Windows and Linux (x64; it reads dumps of its
+own architecture). Installing needs the SDK (`dotnet tool` is an SDK command); running it needs the .NET runtime,
+10 or later, which the SDK includes. Without one, `heapscope-cli` stops with .NET's own "You must install or update
 .NET" message and a download link. Without the SDK, use the archive for your system instead: it needs no .NET.
 
 Install it by name from nuget.org (since 3.13.1), then run `heapscope-cli --help`:
@@ -163,7 +163,7 @@ To update, put the new version's file in that folder and run `dotnet tool update
   with `dotnet-dump collect --process-id <pid> --type Full` (`dotnet tool install --global dotnet-dump` installs it) and open
   the file.
 
-HeapScope analyzes dumps of .NET 5 and later. Its answers are checked on every change against dumps of .NET 8, 9 and 10; a
+HeapScope analyzes dumps of .NET 5 and later. Its answers are checked on every change against dumps of .NET 8 to 11; a
 full dump of another version opens with a note that its answers are not checked, and one older than .NET 5 with a note that
 HeapScope does not analyze it. A heap dump of .NET 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static
 fields: take a full dump (`--type Full`, or HeapScope's own capture).
@@ -251,7 +251,7 @@ release, so copy it across; for the dotnet tool, use environment variables, sinc
 - macOS: see [If macOS refuses it](#if-macos-refuses-it).
 - Linux, a message about ICU ("Couldn't find a valid ICU package"): install ICU (see the Linux steps above).
 - Linux, the app stops while starting its display (SkiaSharp cannot load `libSkiaSharp`): install fontconfig.
-- The dotnet tool, "You must install or update .NET": install the .NET 10 runtime, or use the archive.
+- The dotnet tool, "You must install or update .NET": install the .NET runtime, version 10 or later, or use the archive.
 
 ## Getting help
 

@@ -68,6 +68,9 @@ internal sealed class TimerLeaksDetector : IInspection
 
     public InspectionKind Kind => InspectionKind.Leak;
 
+    // 2: .NET 11's invocation lists are read (a timer with several Elapsed handlers), and a timer whose list cannot be is unread.
+    public int Version => 2;
+
     public bool UsesReachable => true;
 
     public string Parameters => string.Create(CultureInfo.InvariantCulture, $"MinTimers={MinTimers};Timers=periodic,queued");
@@ -80,6 +83,7 @@ internal sealed class TimerLeaksDetector : IInspection
         var reachable = DetectorGraph.Reachable(context);
         var targets = new Dictionary<string, Target>(StringComparer.Ordinal);
         long active = 0, canceled = 0, paused = 0, oneShot = 0, unreadable = 0;
+        var layouts = new DelegateLayouts();
         var owners = new HashSet<string>(StringComparer.Ordinal);
         foreach (var obj in DetectorGraph.ReachableOf(graph, reachable, DetectorGraph.TypesNamed(graph, "System.Threading.TimerQueueTimer"), context, "Reading timers"))
         {
@@ -109,7 +113,6 @@ internal sealed class TimerLeaksDetector : IInspection
                 continue;
             }
 
-            active++;
             var bytes = (long)graph.GetSize(obj);
             var callback = Fields.Reference(reader, address, RuntimeLayouts.Timers.TimerCallback) is { } c ? Fields.DelegateTarget(reader, c.Address) : null;
             string kind;
@@ -118,7 +121,14 @@ internal sealed class TimerLeaksDetector : IInspection
             if (callback is { Type: "System.Timers.Timer" } timer)
             {
                 kind = "System.Timers.Timer";
-                found = Fields.Reference(reader, timer.Address, RuntimeLayouts.Timers.OnIntervalElapsed) is { } elapsed ? Fields.DelegateTargets(reader, elapsed.Address, 64, ct) : [];
+                var handlers = Fields.Reference(reader, timer.Address, RuntimeLayouts.Timers.OnIntervalElapsed);
+                if (handlers is { } elapsed && Fields.IsUnread(Fields.InvocationList(reader, elapsed.Address, layouts)))
+                {
+                    unreadable++;
+                    continue;
+                }
+
+                found = handlers is { } readable ? Fields.DelegateTargets(reader, readable.Address, 64, ct) : [];
                 if (graph.TryGetIndex(timer.Address, out var outer))
                 {
                     bytes += (long)graph.GetSize(outer);
@@ -131,6 +141,8 @@ internal sealed class TimerLeaksDetector : IInspection
                 kind = "System.Threading.Timer";
                 found = [callback is { } own && !DetectorGraph.IsCompilerGenerated(own.Type) ? own : Fields.Reference(reader, address, RuntimeLayouts.Timers.State) ?? callback];
             }
+
+            active++;
 
             // Each timer once per owner type, however many handlers it has.
             owners.Clear();
@@ -161,7 +173,7 @@ internal sealed class TimerLeaksDetector : IInspection
             .ToArray();
         var basis = string.Create(
             CultureInfo.InvariantCulture,
-            $"{active} periodic timers in the queue, {canceled} canceled, {paused} paused or fired, {oneShot} one-shot, {unreadable} unreadable; by callback owner: {DetectorGraph.Listed(targets.OrderByDescending(t => t.Value.Timers).Select(t => $"{t.Key} {t.Value.Timers} ({t.Value.Kind})"))}");
+            $"{active} periodic timers in the queue, {canceled} canceled, {paused} paused or fired, {oneShot} one-shot, {unreadable} unreadable; Elapsed {layouts}; by callback owner: {DetectorGraph.Listed(targets.OrderByDescending(t => t.Value.Timers).Select(t => $"{t.Key} {t.Value.Timers} ({t.Value.Kind})"))}");
         return new InspectionResult(
             rows.Length,
             rows.Sum(r => r.Bytes),

@@ -56,7 +56,7 @@ What we most want to hear:
 - **Nothing is signed.** Windows SmartScreen may warn before the first start, and the download may need unblocking (INSTALL.md
   says how). Check a download against the release's `SHA256SUMS` or its attestation instead.
 - **x64 only on Windows and Linux.** There are no Arm64 builds for them.
-- **.NET 5 and later only.** Older runtimes are refused with a note. Answers are checked against known results on .NET 8, 9 and 10;
+- **.NET 5 and later only.** Older runtimes are refused with a note. Answers are checked against known results on .NET 8 to 11;
   a dump of another version opens with a note that its answers are not checked.
 - **A .NET 8 heap dump taken on Windows** (`dotnet-dump collect --type Heap`) lacks the static fields, so what statics hold can look
   unreachable; HeapScope says so. Take a full dump instead.

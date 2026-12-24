@@ -36,7 +36,7 @@ export HEAPSCOPE_DATA_FOLDER="${HEAPSCOPE_DATA_FOLDER:-$(dirname "$dump")/data}"
 configuration="${3:-Release}"
 log="$(dirname "$dump")/fixture.log"
 cd "$(dirname "$0")/.."
-# The runtime the fixture runs on: net8.0, net9.0 or net10.0 (sprint 4.7, peer review 4.5 H1).
+# The runtime the fixture runs on: net8.0, net9.0, net10.0 or net11.0 (sprint 4.7, peer review 4.5 H1; build/net11-fixtures.sh builds net11.0's).
 runtime="${HEAPSCOPE_FIXTURE_RUNTIME:-net10.0}"
 fixture="fixtures/LeakyConsole/bin/$configuration/$runtime/LeakyConsole.dll"
 # --parent-pid: the fixture exits with this script even when the script is killed (review). Git Bash's $$ is its own

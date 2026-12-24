@@ -3,6 +3,8 @@
     <!-- Built for each runtime the known answers are checked on (sprint 4.7, peer review 4.5 H1). -->
     <TargetFramework></TargetFramework>
     <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <!-- .NET 11 apart, by its own SDK (build/net11-fixtures.sh). -->
+    <TargetFrameworks Condition="'$(HeapScopeFixtureSdk11)' == 'true'">net11.0</TargetFrameworks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Leaks\Leaks.csproj" />

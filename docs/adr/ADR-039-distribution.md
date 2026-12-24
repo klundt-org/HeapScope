@@ -39,3 +39,7 @@
 - Consequences: a user verifies a download by its checksum and attestation, not a signature. The worker has two ways
   to start (its executable in a self-contained build, its assembly through `dotnet` in the tool), both covered by CI.
   Adding a channel later (nuget.org, winget) repackages these files and keeps the license files and checks.
+- Amended in 5.2: the tool's programs (the CLI, its worker and the sample) roll forward to a newer major .NET (`RollForward` `Major`)
+  where .NET 10 is not installed, so a machine with only .NET 11 runs it. .NET 10 is still used where it is there, and is what CI's
+  tests run on; `build/check-tool.sh` checks that the package's three runtime settings say it, and `build/check-roll-forward.sh` runs the
+  CLI and its worker on .NET 11 on a fixture's dump, on Windows and Linux. A later major is not checked until CI installs it. Self-contained builds are unaffected.

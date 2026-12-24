@@ -36,6 +36,15 @@ internal static class RuntimeLayouts
         public const string MethodPtrAux = "_methodPtrAux";
         public const string InvocationList = "_invocationList";
         public const string InvocationCount = "_invocationCount";
+
+        /// <summary>.NET 11's one field for the invocation list and for what .NET 10 kept in others (a cached method, a collectible assembly's allocator).</summary>
+        public const string HelperObject = "_helperObject";
+
+        /// <summary>.NET 11's count of the invocation list; a method or a marker for a single delegate.</summary>
+        public const string ExtraData = "_extraData";
+
+        /// <summary>The type of .NET 11's invocation list, an array of structs with one delegate each; any other helper object is no list.</summary>
+        public const string WrapperArray = "System.Delegate+Wrapper[]";
     }
 
     /// <summary><c>List</c>, <c>Queue</c>, <c>Stack</c>, <c>Dictionary</c> and <c>HashSet</c> of System.Collections.Generic.</summary>

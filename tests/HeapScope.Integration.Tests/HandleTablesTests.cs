@@ -111,8 +111,10 @@ public sealed class HandleTablesTests(ITestOutputHelper output)
 
         if (server == "1" && heaps != "0" && Environment.ProcessorCount > 2)
         {
-            // Handles of more threads than tables walked: the case is real on this machine.
-            walk.Added.ShouldBeGreaterThan(0);
+            // Handles of more threads than tables walked: the case is real on this machine. .NET 11 walks them all itself, and
+            // the second walk shows it did, past the last table.
+            (walk.Added > 0).ShouldBe(TestPaths.FixtureRuntimeMajor < 11, walk.How);
+            walk.Tables.ShouldBeGreaterThan(2, walk.How);
         }
 
         // Handles the runtime's own walk lacks are only ever found by the second one.

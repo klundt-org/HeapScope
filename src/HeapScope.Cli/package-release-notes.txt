@@ -1,7 +1,10 @@
-5.1.0: A recording's start, logged step by step.
+5.2.0: .NET 11 dumps, and running on .NET 11.
 
-- trace logs each step of its start with its time in HeapScope's log, whether it starts, fails, gives up or is stopped; a start
-  that gives up adds whether the process was alive and how busy the CLI was (5.1.0).
-- The package lists the project's GitHub topics as its tags (5.1.0).
+- Answers are checked against dumps of .NET 8 to 11 on every change (5.2.0).
+- inspect: the async, event handler and WPF value-changed detectors read .NET 11, runtime async methods included; what they cannot read
+  is said as not checked (5.2.0).
+- Server GC dumps of .NET 11: all GC handles are checked, so the unreachable set and type growth work. For a dump first opened with an
+  older version, run heapscope-cli open <dump> --rebuild (5.2.0).
+- The tool runs on a newer .NET when .NET 10 is not installed (5.2.0).
 
 All release notes: https://github.com/klundt-org/HeapScope/blob/main/RELEASE-NOTES.md

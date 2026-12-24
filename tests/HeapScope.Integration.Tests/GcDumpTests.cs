@@ -128,7 +128,7 @@ public sealed class GcDumpTests(AllLeaksGcDump shared) : IClassFixture<AllLeaksG
                 actual.ShouldBeGreaterThanOrEqualTo(expected, $"{leak}: {name}; similar names: {Similar(counts, name)}");
             }
 
-            if (entry.ShallowBytes is { } bytes)
+            if (entry.Bytes is { } bytes)
             {
                 Graph.GetSize(GraphQueries.Instances(Graph, name).First()).ShouldBe((ulong)bytes, name);
             }

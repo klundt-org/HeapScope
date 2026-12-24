@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "name": "PendingRuntimeAsync",
+  "kind": "detected",
+  "description": "As PendingAsync, with a method compiled as .NET 11's runtime async on .NET 11 (sprint 5.2).",
+  "types": [
+    { "type": "Fixtures.Leaks.QueuedWork", "perItem": 1 }
+  ],
+  "roots": [ { "kind": "StaticField", "declaringType": "Fixtures.Leaks.PendingRuntimeAsyncLeak", "field": "s_signals", "itemType": "Fixtures.Leaks.QueuedWork" } ],
+  "detections": [
+    { "detector": "pending-async-methods", "key": "Fixtures.Leaks.PendingRuntimeAsyncLeak.WaitForTurnAsync", "perItem": 1 },
+    { "detector": "type-growth", "key": "Fixtures.Leaks.QueuedWork", "perItem": 1 }
+  ],
+  "notes": "On .NET 11 the waiting method has no state machine: each suspended call is a continuation object (Continuation_<layout>), and the detector names its method from the object's ResumeInfo. On .NET 8 to 10 the compiler builds the usual state machine, so the answer is the same on every runtime."
+}

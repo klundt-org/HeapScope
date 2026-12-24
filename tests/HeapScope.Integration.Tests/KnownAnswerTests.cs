@@ -336,9 +336,9 @@ public sealed class KnownAnswerTests(AllLeaksDump shared) : IClassFixture<AllLea
     {
         foreach (var leak in LeakCatalog.All)
         {
-            foreach (var entry in KnownAnswer.Load(leak.Name).Census!.Where(c => c.ShallowBytes is not null))
+            foreach (var entry in KnownAnswer.Load(leak.Name).Census!.Where(c => c.Bytes is not null))
             {
-                Dump.Instances(entry.Type).First().Size.ShouldBe((ulong)entry.ShallowBytes!.Value, entry.Type);
+                Dump.Instances(entry.Type).First().Size.ShouldBe((ulong)entry.Bytes!.Value, entry.Type);
             }
         }
     }

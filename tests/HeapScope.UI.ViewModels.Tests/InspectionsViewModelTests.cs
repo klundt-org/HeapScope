@@ -294,10 +294,27 @@ public sealed class InspectionsViewModelTests : IDisposable
         Inspections.RetainedBySetCommand.Execute(scoped);
         _snapshots.Retainers.Set.SetQuery.ShouldNotBeNull().Spec.Kind.ShouldBe(ObjectSetKind.InspectionRow, "the row's strings, not every string");
         _snapshots.Tab = SnapshotTabs.Inspections;
+        Inspections.ShowInRetainersCommand.CanExecute(scoped).ShouldBeTrue();
         Inspections.ShowInRetainersCommand.Execute(scoped);
 
         _snapshots.Tab.ShouldBe(SnapshotTabs.Retainers);
         _snapshots.Retainers.FocusAddress.ShouldBe(0x10UL, "the row names an object, so the tree shows it");
+    }
+
+    // Sprint 5.2 review: a runtime async method's calls are of a type many methods share, so there is no type to find in the tree.
+    [Fact]
+    public async Task A_row_of_no_type_or_object_cannot_be_shown_in_the_tree()
+    {
+        _worker.Service.ColumnsOfInspection = _ => [new("Method", ResultColumnKind.Text, true), new("Objects", ResultColumnKind.Integer), new("Bytes", ResultColumnKind.Bytes)];
+        await _snapshots.OpenPathAsync(Dump("a.dmp"));
+        _snapshots.Tab = SnapshotTabs.Inspections;
+        await Inspections.RunTask;
+        var row = Inspections.Rows.GetRow(0);
+        await Inspections.Rows.WhenLoadedAsync();
+
+        row.IsLoaded.ShouldBeTrue();
+        Inspections.ShowInRetainersCommand.CanExecute(row).ShouldBeFalse();
+        Inspections.ShowInRetainersCommand.CanExecute(null).ShouldBeFalse();
     }
 
     [Fact]

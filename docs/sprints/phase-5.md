@@ -81,3 +81,46 @@ in-process mode and leaves no busy process behind. Deferred to the Backlog: a st
 patient start), the worker's start under twice as many busy threads as processors (every diff failed there, with "did not open
 its pipe within 30 s"). Measured: a frozen target gives up in 45 s with "names given up" and "recording session given up (target
 alive; ...)".
+
+## Sprint 5.2: .NET 11, staying on .NET 10
+
+Closed 2026-12-24 (started 2026-12-23, on the owner's word), tag `sprint-5.2`. Goal in one sentence: HeapScope, still built on .NET 10, gives checked answers on .NET 11
+dumps, runs where only .NET 11 is installed, and never says "0 found" about async calls it did not look at.
+
+Tasks:
+1. [x] The dotnet tool rolls forward to a newer major .NET when .NET 10 is missing: the CLI, its worker and the sample. Test:
+   `build/check-tool.sh` checks the packed runtime settings, and `build/check-roll-forward.sh` runs the CLI and its worker on .NET 11
+   in CI; a run by hand with only .NET 11.
+2. [x] The pending async detector counts runtime async's waiting calls and says it cannot name them, instead of "0 found".
+   Tests: graph tests in `LeakDetectorTests`.
+3. [x] The fixtures on .NET 11: built by the .NET 11 SDK in a step of its own, HeapScope and its lock files staying on the .NET 10
+   SDK; a waiting method compiled as runtime async beside the compiler's. Tests: the known answer classes and the command line's
+   check on net11.0, on Windows and Linux in CI.
+4. [x] .NET 11 is a tested runtime: the open note and the docs say so. Tests: `TestedRuntimesTests`.
+5. [x] The detector names the methods waiting in runtime async, read from the dump. Tests: the known answer of task 3 by method
+   name. If three different attempts fail, it goes to the backlog and task 2's note stays.
+6. [x] CI's Linux integration tests print each test as it ends, so a runner that shuts down says where (4 of 10 runs from
+   2026-12-07 to 2026-12-18 did, about two minutes in; not memory or disk, measured on claude-dev-3).
+7. [x] A script that brings THIRD-PARTY-NOTICES.md and ARCHITECTURE.md to the versions shipped, for Dependabot's updates. Test: it changes
+   nothing on a current checkout, and restores a version set back by hand.
+8. [x] Docs, and the backlog's list of what follows the trial.
+9. [x] Found by task 3, what else .NET 11 changed: a delegate keeps its invocation list elsewhere, so an event's subscribers were not
+   seen and the WPF value-changed detector stopped; and Server GC dumps always said their GC handles could not be checked, which
+   refused the unreachable set and growth. Tests: `DelegateLayoutTests`, `HeapCountReaderTests`, `HandleTablesTests` and the known
+   answers on net11.0.
+
+**Decisions**
+- Owner, 2026-12-23 (the recommended defaults): the .NET 11 SDK is installed beside .NET 10 on the development machine; the detector
+  first says it cannot check, then names the methods if that can be done; .NET 8 and 9 stay checked; tasks 6 and 7 are in this sprint; 5.3 to
+  5.5 and the order after the trial are recorded; the sprint runs on its own through to its merge into `develop`. Wording,
+  releases and anything costly or hard to undo still go to the owner.
+- HeapScope is still built with the .NET 10 SDK, and only the .NET 11 fixtures with the newer one: .NET 10 is the long-term
+  support release, and the runtime a release carries is that of the SDK that built it (DEVELOPER.md 7).
+- Task 5 worked at the first attempt, so task 2's note for calls that cannot be named is the existing "not checked" count.
+- No new loader version for the handle walk (ADR-010): it would rebuild every user's index caches for the sake of .NET 11 dumps
+  opened before 5.2, whose note already says how to check them again.
+
+**Review summary:** [reviews/sprint-5.2.md](../reviews/sprint-5.2.md). Two High: H1, why a waiting call could not be named, is logged and
+confirmed; H2, a call counted twice, was refuted by measurement. Eleven Moderate (M1 to M11), all fixed and confirmed by the reviewers that raised
+them; 17 Low listed. Nothing deferred. Measured on .NET 11.0.1: the known answers pass on it as on .NET 10 (112 tests on each), and the CLI
+and its worker run on it.

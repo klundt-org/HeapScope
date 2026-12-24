@@ -100,7 +100,11 @@ internal sealed record KnownAnswer(
     }
 }
 
-internal sealed record KnownType(string Type, int PerItem, bool Exact = true, int? ShallowBytes = null);
+internal sealed record KnownType(string Type, int PerItem, bool Exact = true, int? ShallowBytes = null, int? ShallowBytesNet11 = null)
+{
+    /// <summary>The size on the runtime the fixtures run on: a type .NET 11 laid out anew has both.</summary>
+    public int? Bytes => TestPaths.FixtureRuntimeMajor >= 11 ? ShallowBytesNet11 ?? ShallowBytes : ShallowBytes;
+}
 
 internal sealed record KnownRoot(string Kind, string DeclaringType, string Field, string? ItemType = null);
 

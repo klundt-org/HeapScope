@@ -286,7 +286,7 @@ public sealed class WpfLeakDetectorTests
 
         // The rule's provenance, logged with every run.
         var inspection = InspectionCatalog.Find("wpf-value-changed-handlers").ShouldNotBeNull();
-        (inspection.Version, inspection.Parameters).ShouldBe((2, "MinObjects=10;MinPerElement=10;MaxHandlers=1024;Holder=" + RuntimeLayouts.Wpf.PropertyChangeTracker + ";Counted=kept only by WPF"));
+        (inspection.Version, inspection.Parameters).ShouldBe((3, "MinObjects=10;MinPerElement=10;MaxHandlers=1024;Holder=" + RuntimeLayouts.Wpf.PropertyChangeTracker + ";Counted=kept only by WPF"));
     }
 
     [Fact]

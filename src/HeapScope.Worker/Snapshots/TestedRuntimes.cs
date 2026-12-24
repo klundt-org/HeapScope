@@ -31,7 +31,7 @@ namespace HeapScope.Worker.Snapshots;
 internal static class TestedRuntimes
 {
     /// <summary>The major versions tested: keep in step with the fixtures' TargetFrameworks and CI's runtimes.</summary>
-    public static readonly IReadOnlyList<int> Majors = [8, 9, 10];
+    public static readonly IReadOnlyList<int> Majors = [8, 9, 10, 11];
 
     /// <summary>The open note for a dump of <paramref name="runtimeVersion"/>, or null for a tested or unknown version.</summary>
     public static string? Note(string? runtimeVersion)
