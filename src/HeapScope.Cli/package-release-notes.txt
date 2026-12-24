@@ -1,14 +1,6 @@
-5.3.1: Linux dumps on Windows, and .NET 11.
+5.4.0: An easy first run.
 
-- A dump from a Linux container opens on Windows with --allow-symbol-server: one file comes from Microsoft, the dump's contents are never
-  sent. It is kept, and used again without the option (5.3.0).
-- inspect, diff and trend: two containers' dumps are told apart although both are process 1, and dumps that do not record their time are
-  compared with a note to check their order (5.3.0).
-- Answers are checked against dumps of .NET 8 to 11 on every change (5.2.0).
-- inspect: the async, event handler and WPF value-changed detectors read .NET 11, runtime async methods included; what they cannot read
-  is said as not checked (5.2.0).
-- Server GC dumps of .NET 11: all GC handles are checked, so the unreachable set and type growth work. For a dump first opened with an
-  older version, run heapscope-cli open <dump> --rebuild (5.2.0).
-- The tool runs on a newer .NET when .NET 10 is not installed (5.2.0).
+- Run it without installing it, with the .NET 10 SDK: dnx HeapScope.Cli -- list. The -- keeps options such as --yes for HeapScope.
+- The log and the crash reports say when the tool was run that way; they said a build from source.
 
 All release notes: https://github.com/klundt-org/HeapScope/blob/main/RELEASE-NOTES.md

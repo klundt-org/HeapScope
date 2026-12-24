@@ -594,6 +594,20 @@ Approved by the owner, 2026-12-24 (sprint 5.3, Linux dumps on Windows).
 | README, SECURITY.md, docs/trial.md | The sentences that said "pre-release" or "before the first full release" | What works, and what to know first: / what to try, how to report it, and what is known not to work / Only the latest release receives fixes. / Thank you for trying HeapScope. | approved 2026-12-24 |
 | docs/containers.md | A new page | The guide to taking a dump in a container and opening it | approved 2026-12-24 |
 
+## Sprint 5.4 additions
+
+Draft for the owner (sprint 5.4, An easy first run).
+
+| Page | Where | Text | Status |
+|---|---|---|---|
+| README | Get started, a new start | The quickest look, on Windows or Linux (x64), with the .NET 10 SDK and nothing to install. HeapScope's own sample leaks on purpose, and the command line finds the leak: (four commands: `dnx HeapScope.Cli --` with `sample start`, `capture`, `inspect` and `sample stop`) `inspect` answers `Event handler leaks: 1 found`, with the cause, the fix, and the 2,000 subscribers the event `Changed` keeps alive. `dnx` downloads the command line from nuget.org the first time and may ask you to confirm. Where HeapScope says `heapscope-cli`, use `dnx HeapScope.Cli --`. | draft |
+| INSTALL.md | The CLI as a dotnet tool, before installing by name | To run it once without installing it, use `dnx`, which the SDK has: `dnx HeapScope.Cli -- <command>` ... Keep the `--`: without it, `dnx` takes options it has too, such as `--yes` and `--version`, for itself. | draft |
+| INSTALL.md | If HeapScope does not start | `dnx` is not found: it comes with the .NET SDK, version 10 or later. Install that, or use the archive, which needs no .NET. | draft |
+| nuget.org page | Install | Or run it once without installing it, with the .NET 10 SDK: `dnx HeapScope.Cli -- list`. Where this page and HeapScope's messages say `heapscope-cli`, use `dnx HeapScope.Cli --`. | draft |
+| winget | Name, publisher, short description | HeapScope, Ray Klundt (`RayKlundt.HeapScope`): A free, open source memory profiler for .NET 8 to 11, as a desktop app and a command line tool. | draft |
+| winget | Description | See what is filling your .NET heap, why it is still there, and what grew. HeapScope captures and opens memory dumps, and your dumps never leave your machine. | draft |
+| README, INSTALL.md | Windows, only once Microsoft has accepted the package | On Windows: `winget install RayKlundt.HeapScope`, then run `heapscope` for the app and `heapscope-cli` for the command line in a new terminal. To update: `winget upgrade RayKlundt.HeapScope`; an update replaces the programs' folder, so keep settings in environment variables, not in an `appsettings.json` there. To remove it: `winget uninstall RayKlundt.HeapScope`; your data folder stays, dumps included, so run `heapscope-cli purge all --yes` first if you want it gone. If Windows blocks it, see "If HeapScope does not start". (INSTALL.md's "There is no installer and nothing in the registry" then needs an exception for winget.) | draft, not in the docs yet |
+
 ## Evidence: the per-setting drafts
 
 Tables 2 and 3 were merged from these 117 rows, which keep the citations. This table is not itself for approval, and its drafts

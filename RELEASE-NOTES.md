@@ -26,6 +26,15 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 5.4.0: An easy first run (sprint 5.4)
+
+- **Try it with one line**: with the .NET 10 SDK, `dnx HeapScope.Cli -- <command>` runs the command line without installing it. The
+  README's "Get started" finds a leak that way, in HeapScope's own sample.
+- **Tabs show their whole name**: the last letter of the selected tab was cut off since 5.2.0, and choosing a tab moved the others.
+- **A log says when `dnx` ran HeapScope**, where it said a build from source.
+- **README**: new pictures of today's app.
+- "Why alive" says "1 path", not "1 paths".
+
 ## 5.3.1: The first full release, with no warranty said plainly
 
 - **The first full release**: earlier ones were marked pre-release on GitHub. 5.3.0 was tagged but not published, so this one brings its

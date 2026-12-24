@@ -67,7 +67,7 @@ in [sprints/](sprints/): [Phase 0](sprints/phase-0.md), [Phase 1](sprints/phase-
 | 5.1 | Steady CI: the recording start and the churn test | Closed | 2026-12-06 | sprint-5.1 |
 | 5.2 | .NET 11, staying on .NET 10 | Closed | 2026-12-24 | sprint-5.2 |
 | 5.3 | Linux dumps on Windows | Closed | 2026-12-24 | sprint-5.3 |
-| 5.4 | An easy first run | Planned | | |
+| 5.4 | An easy first run | Closed | 2026-12-24 | sprint-5.4 |
 | 5.5 | Memory checks in builds | Planned | | |
 
 ---
@@ -118,6 +118,11 @@ Owner decisions, 2026-12-03:
 Owner, 2026-12-23: 5.2 to 5.5 come from the owner's review of the market, before the outside trial, because they decide whether a
 tester gets a right answer at all. Each still starts on the owner's word. What follows the trial is in BACKLOG.md ("After the
 outside trial"), in the order to consider it.
+
+## Sprint 5.4: An easy first run
+
+Closed 2026-12-24; its section is in [sprints/phase-5.md](sprints/phase-5.md) and its review in
+[reviews/sprint-5.4.md](reviews/sprint-5.4.md). ADR-039 is amended for it.
 
 ## Sprint 5.3: Linux dumps on Windows
 

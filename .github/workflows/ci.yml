@@ -8,7 +8,8 @@
 # - Packages: self-contained builds per runtime identifier with their license files (checked), in their release archives,
 #   built beside the tests and uploaded as artifacts on manual runs. The Windows and Linux ones are unpacked
 #   and run as a user gets them, without .NET (Linux in a plain Ubuntu container), on a fixture dump, and the CLI's
-#   dotnet tool is packed and installed from its file (sprint 3.9, ADR-039).
+#   dotnet tool is packed, installed from its file and run by dnx (sprint 3.9, ADR-039). winget installs, upgrades and
+#   removes the Windows one (sprint 5.4).
 # - No macOS runners (owner, 2026-10-31: their minutes cost about ten times Linux's). The macOS packages are built on
 #   Linux and not run; nothing here tests on macOS.
 # - Once per change (2026-11-17): on PRs (which test the merge of the change into its target, what lands) and by hand,
@@ -212,6 +213,14 @@ jobs:
         # No token is left in the checkout for later steps (sprint 3.7, peer review P16).
         with:
           persist-credentials: false
+      - name: The release notes' table has the version
+        # A PR into main is a release, and GitHub shows main's RELEASE-NOTES.md: a row added after the release would show only
+        # with the next one (owner, 2026-12-24).
+        if: ${{ github.base_ref == 'main' }}
+        shell: bash
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          grep -qF "| $version | " RELEASE-NOTES.md || { echo "RELEASE-NOTES.md's table has no row for $version: add it on develop before the release."; exit 1; }
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         # .NET 8, 9 and 11 too: the fixtures run on each, and their known answers are checked (sprint 4.7, peer review 4.5 H1;
         # .NET 11 since 5.2). HeapScope is still built by the .NET 10 SDK of global.json.
@@ -462,6 +471,11 @@ jobs:
         if: ${{ matrix.runs }}
         shell: bash
         run: bash build/check-tool.sh "$RUNNER_TEMP/tool" "$RUNNER_TEMP/dump/leaky.dmp"
+      - name: Install the archive with winget
+        # From the manifest files a release's pull request to Microsoft's winget-pkgs will hold (sprint 5.4, build/check-winget.sh).
+        if: ${{ matrix.rid == 'win-x64' }}
+        shell: bash
+        run: bash build/check-winget.sh "$RUNNER_TEMP/out/HeapScope-win-x64.zip" "$RUNNER_TEMP/dump/leaky.dmp"
       - name: Keep HeapScope's logs
         # So a failed check above can be explained (3.9 review M7). Logs hold paths and type names, never dump values.
         if: ${{ always() && matrix.runs }}

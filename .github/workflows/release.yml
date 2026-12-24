@@ -9,8 +9,8 @@
 #    .tar.gz, the macOS ones built on Linux, never run and marked on the release as awaiting validation on a Mac), the CLI's dotnet tool, and an SBOM
 #    (CycloneDX) of the app, the CLI, the worker and the sample. Each archive that can run here (win-x64, linux-x64) is unpacked
 #    and run as a user gets it: `--version`, its worker, a summary of a fixture dump it captured, and the app without a display
-#    (build/check-install.sh; Linux in a plain Ubuntu container, also run as root by sudo). The tool file is installed on
-#    Windows and Linux. Builds are deterministic (ContinuousIntegrationBuild in CI).
+#    (build/check-install.sh; Linux in a plain Ubuntu container, also run as root by sudo). winget installs the Windows one (a
+#    failure there only warns). The tool file is installed on Windows and Linux. Builds are deterministic (ContinuousIntegrationBuild in CI).
 # 3. Attest: each file the release will hold, named one by one, gets a build provenance attestation; nothing else does.
 # 4. Publish: the files are attached without replacing any (an upload of a name that is there fails), the macOS note goes at
 #    the top of the notes, and the draft is published.
@@ -177,6 +177,16 @@ jobs:
               && bash /build/check-install.sh /heapscope /dump/leaky.dmp; code=$?; \
               chown -R "$OWNER" /dump; exit $code'
           fi
+      - name: Install the archive with winget
+        # The zip this release attaches, before it is public (sprint 5.4, build/check-winget.sh). A warning only: winget is a later,
+        # separate step, and a fault of winget or of this machine must not hold up a release. CI, before the tag, does fail.
+        if: ${{ matrix.rid == 'win-x64' }}
+        timeout-minutes: 10
+        continue-on-error: true
+        shell: bash
+        run: |
+          bash build/check-winget.sh "$RUNNER_TEMP/out/$NAME.zip" "$RUNNER_TEMP/dump/leaky.dmp" \
+            || echo "::warning title=winget::winget did not install, upgrade or remove this archive. Do not send its manifest files before this is explained."
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archive-${{ matrix.rid }}

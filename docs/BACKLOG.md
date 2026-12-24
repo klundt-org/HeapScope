@@ -108,6 +108,8 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   the user's rights (security-privacy.md). A worker for untrusted dumps that runs with fewer rights (a restricted token or
   AppContainer on Windows, a user namespace with seccomp on Linux) would contain a dump made to attack it. 4.8 documents it and
   notes an elevated open.
+- Growing static collections without a baseline (5.4 review M10): a plain array in a static field cannot grow in place, yet a large one is
+  listed as "1 found". Leave plain arrays out when there is no baseline, or word them apart, with a test on the fixture's publishers.
 - The WPF detectors' follow-ups (sprint 4.12): an x:Name detector (deferred: the name scope's map holds the element for certain, but
   an element taken out of the tree to be shown again looks the same as a leaked one; it needs both `_parent` fields, logical and
   visual, and a rule for the scope's owner); the binding rows naming the bound property (the descriptor's name, a string read from
@@ -399,7 +401,8 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   dotnet tool, ADR-039; product owner, 2026-10-31):
   - nuget.org for the dotnet tool: since 3.13.1 the owner uploads the release's package by hand (ADR-039). Next: publish
     from a manual workflow with Trusted Publishing (no stored API key), run with the owner's OK per release.
-  - winget: a manifest per release in Microsoft's winget-pkgs repository, pointing at the release's zip.
+  - winget: the files are made and tested (5.4); the first pull request to Microsoft's winget-pkgs waits for the owner. Once it is
+    accepted, README and INSTALL.md say `winget install RayKlundt.HeapScope` (info-text.md, "Sprint 5.4 additions", has the text).
   - Linux packages: rpm first, then deb or AppImage; and an `install.sh` that links the commands into `~/.local/bin` and
     adds a desktop menu entry.
   - A single-file Windows build (the app as one exe, the worker beside it) instead of the folder.

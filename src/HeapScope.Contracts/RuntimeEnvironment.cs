@@ -52,7 +52,8 @@ public static class RuntimeEnvironment
 
     /// <summary>
     /// The build form: a self-contained build (a release archive or a publish), the CLI's dotnet tool (installed under a
-    /// <c>.store</c> folder by <c>dotnet tool install</c>), or a framework-dependent build (from source).
+    /// <c>.store</c> folder by <c>dotnet tool install</c>), the same tool run from NuGet's package folder (by <c>dnx</c>, or as a
+    /// local tool), or a framework-dependent build (from source).
     /// </summary>
     public static string DescribeBuild(bool selfContained, string folder)
     {
@@ -63,7 +64,16 @@ public static class RuntimeEnvironment
         }
 
         var segments = folder.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
-        return segments.Contains(".store", StringComparer.OrdinalIgnoreCase) ? "dotnet tool" : "framework-dependent build";
+        if (segments.Contains(".store", StringComparer.OrdinalIgnoreCase))
+        {
+            return "dotnet tool";
+        }
+
+        // <packages>/heapscope.cli/<version>/tools/..., with the worker in a folder below.
+        var package = Array.FindIndex(segments, static s => s.Equals("heapscope.cli", StringComparison.OrdinalIgnoreCase));
+        return package >= 0 && package + 2 < segments.Length && segments[package + 2].Equals("tools", StringComparison.OrdinalIgnoreCase)
+            ? "dotnet tool run from the package folder (dnx or a local tool)"
+            : "framework-dependent build";
     }
 
     private static bool IsSelfContained()

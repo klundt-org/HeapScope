@@ -50,7 +50,8 @@ rm -f "$out"/[0-9][0-9]-*-light.png "$out"/[0-9][0-9]-*-dark.png
 dotnet build fixtures/LeakyApi -c "$configuration" -v quiet -nologo || exit 1
 url=http://127.0.0.1:5198
 log="$demo/live-fixture.log"
-dotnet "fixtures/LeakyApi/bin/$configuration/net10.0/LeakyApi.dll" --urls "$url" --Leaks:Detected all --Clean:Enabled true > "$log" 2>&1 &
+# Without the finalizer backlog, which forces a full collection on every request: the chart shows the runtime's own.
+dotnet "fixtures/LeakyApi/bin/$configuration/net10.0/LeakyApi.dll" --urls "$url" --Leaks:Detected Timer,DisposedReferenced,PendingAsync,PendingRuntimeAsync --Clean:Enabled true > "$log" 2>&1 &
 fixture_pid=$!
 ( while kill -0 "$fixture_pid" 2>/dev/null; do curl -s -o /dev/null -X POST "$url/work"; sleep 0.05; done ) &
 traffic_pid=$!

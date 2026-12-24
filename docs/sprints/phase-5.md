@@ -163,3 +163,42 @@ Tasks:
 **Review summary:** [reviews/sprint-5.3.md](../reviews/sprint-5.3.md). One High (H1, the log could not back up a refused Linux dump) and 20
 Moderate (M1 to M20, four of them from the second round), all fixed; 20 Low listed. Nothing deferred. Measured by hand on Windows: container
 dumps of .NET 8.0.34, 9.0.23, 10.0.16 (Alpine and Server GC too) and 11.0.1 open with the known count.
+
+## Sprint 5.4: An easy first run
+
+Closed 2026-12-24 (started the same day, on the owner's word, with 5.3's autonomy), tag `sprint-5.4`.
+
+Goal in one sentence: someone who has just heard of HeapScope runs it with one line, on Windows gets the app the way they get
+their other programs, and sees in the README what it looks like today.
+
+Tasks:
+1. [x] The one line run: `dnx HeapScope.Cli -- <command>` (.NET 10 SDK) runs the command line without installing it. Tests:
+   `build/check-tool.sh` runs the package that way too, its worker included, on Windows and Linux in CI and in a release.
+2. [x] winget: `build/winget-manifest.sh` writes the three manifest files for a released version, from its zip's address and checksum.
+   Tests: `winget validate` on them.
+3. [x] CI installs HeapScope with winget from those files on Windows, upgrades it, runs both commands and the worker, and removes it
+   (`build/check-winget.sh`), so a release that winget cannot install is found before it is out.
+4. [x] The README's ten pictures captured again: they date from sprint 3.11. By hand: `build/screenshots.sh`, then looked at one by one.
+5. [x] README "Get started" and INSTALL.md lead with the shortest way for each reader; the wording drafts for the owner.
+6. [x] Docs: ADR-039 amended, DEVELOPER.md's release checklist gets the winget step, BACKLOG.md.
+7. [x] Found with the pictures: the selected tab's last letter was cut off. Test: `TabTests`.
+8. [x] Found after the 5.3.1 release: `main`'s release table showed a release only with the next one. The row now goes in before the release,
+   and CI refuses a PR into `main` without it.
+
+**Decisions** (decided autonomously, 2026-12-24, unless it says otherwise)
+- Submitting to Microsoft's winget-pkgs is a public pull request from the owner's account, with Microsoft's contributor agreement: the
+  owner's step, on the owner's word. The sprint ends with the files ready and tested.
+- The docs name winget only once Microsoft has accepted the package: a command that fails is worse than none.
+- The package is `RayKlundt.HeapScope`: the publisher the license names. It cannot be renamed easily later, so the owner confirms it.
+- winget installs the release's own zip as portable programs and puts its folder on the PATH (`ArchiveBinariesDependOnPath`), since the
+  app and the command line need the files beside them. No installer, so nothing new to build or sign.
+- The README keeps the same five pictures, in both themes. A recording belongs to the marketing plan.
+- Signing: not yet (owner, 2026-12-23).
+- An upgrade by winget removes the old version first: winget 1.11 to 1.29 otherwise leaves the programs off the PATH (found by the check).
+- In a release run a winget failure only warns; in CI it fails.
+- The docs give one form of the one line run, with `--`, so every option reaches HeapScope.
+
+**Review summary:** [reviews/sprint-5.4.md](../reviews/sprint-5.4.md). One High (a sprint number in a comment, which a test refuses) and 11 Moderate,
+all fixed and confirmed, but the detector part of M10 (plain arrays under "Growing static collections"), which is in the backlog; 10 Low listed.
+Tried on GitHub's Windows Server 2025 with winget 1.11.510: install, upgrade, both programs, a fixture dump and removal, with the 5.3.1 zip.
+Open for the owner: the wording drafts (info-text.md, "Sprint 5.4 additions"), the package id, and sending the files to Microsoft.

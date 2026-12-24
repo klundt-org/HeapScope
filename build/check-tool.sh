@@ -24,7 +24,7 @@
 
 # Installs the CLI's dotnet tool from a folder holding its package, as a user would from a downloaded release file, into
 # a folder of its own (never globally), and runs it: its version, its worker (started through the dotnet host) and a
-# summary of the fixture dump (sprint 3.9, ADR-039). Without a dump (the release's check of the file it attaches) it
+# summary of the fixture dump (sprint 3.9, ADR-039); and runs it once without installing it (dnx, sprint 5.4). Without a dump (the release's check of the file it attaches) it
 # stops after the worker.
 # Usage: check-tool.sh <folder with HeapScope.Cli.<version>.nupkg> [fixture dump]
 set -euo pipefail
@@ -61,6 +61,15 @@ info=$("$cli" worker info 2>&1 | tr -d '\r') || { echo "$info" >&2; fail "heapsc
 echo "$info"
 grep -qE "^Version: +$version$" <<< "$info" || fail "The tool's worker is not version $version"
 grep -qE '^Server GC: +True$' <<< "$info" || fail "The tool's worker does not run Server GC"
+# The one line run (sprint 5.4): dnx runs the package without installing it, its worker included. Its packages go to a folder of
+# their own, so this build never stands in for the released one of the same version in the user's.
+dnx=$(command -v dnx || command -v dnx.cmd) || fail "dnx, which the .NET 10 SDK has, is not on the path"
+packages=$(mktemp -d)
+[ "$(command -v cygpath)" ] && packages=$(cygpath -w "$packages")
+once=$(cd "$tools" && NUGET_PACKAGES="$packages" "$dnx" "HeapScope.Cli@$version" --yes --configfile "$feed/nuget.config" -- worker info 2>&1 | tr -d '\r') \
+  || { echo "$once" >&2; fail "dnx HeapScope.Cli worker info failed"; }
+grep -qE "^Version: +$version$" <<< "$once" || { echo "$once" >&2; fail "dnx did not run version $version and its worker"; }
+grep -qs "dotnet tool run from the package folder" "${Logging__File__Directory:-$HEAPSCOPE_DATA_FOLDER/logs}"/*.log || fail "The log does not say that dnx ran the tool"
 if [ $# -eq 1 ]; then
   echo "The dotnet tool $version installs from its package and runs: its worker answered with Server GC."
   exit 0
