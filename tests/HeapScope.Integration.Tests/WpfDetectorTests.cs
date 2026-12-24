@@ -91,7 +91,7 @@ public sealed class WpfDetectorTests : IClassFixture<WpfRuns>, IAsyncDisposable
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
-    // The holders the leaks are kept by, the same in the WPF of .NET 8, 9 and 10.
+    // The holders the leaks are kept by, the same in the WPF of .NET 8 to 11.
     private const string BindingRecord = "MS.Internal.Data.ValueChangedEventManager+ValueChangedRecord";
     private const string ViewRecord = "MS.Internal.Data.ViewRecord";
     private const string ChangeTracker = "MS.Internal.ComponentModel.PropertyChangeTracker";

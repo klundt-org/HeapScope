@@ -289,7 +289,7 @@ public sealed partial class InspectionsViewModel : ObservableObject
     }
 
     /// <summary>A row's object (when it names one), or its type's group, in the dominator tree.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasTarget))]
     private void ShowInRetainers(CellRowItem? row)
     {
         if (row is { IsLoaded: true } && Snapshot is { } snapshot && TargetOf(row) is { } target)
@@ -321,6 +321,10 @@ public sealed partial class InspectionsViewModel : ObservableObject
             _navigator?.Navigate(NavigationTarget.RetainedBySet(snapshot, set.Query, set.Title));
         }
     }
+
+    // Without a type of its own or an object there is nothing to find in the tree (a timer's static method, a runtime async method,
+    // whose calls are of a type many methods share).
+    private static bool HasTarget(CellRowItem? row) => row is { IsLoaded: true } && TargetOf(row) is not null;
 
     // A detector's row with no type or address still has members, as opening it does.
     private bool HasObjects(CellRowItem? row) => row is { IsLoaded: true } && (TargetOf(row) is not null || Selected is { IsDetector: true });

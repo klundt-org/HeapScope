@@ -184,4 +184,15 @@ public interface IObjectReader
     /// included, in ordinal order (interface grouping); null when the reader cannot tell.
     /// </summary>
     IReadOnlyList<string>? ReadInterfaces(ulong address) => null;
+
+    /// <summary>
+    /// The method a suspended runtime async call (.NET 11) resumes in, read from its continuation object at
+    /// <paramref name="address"/>, whose type names only its layout; null when the reader cannot tell.
+    /// </summary>
+    /// <param name="unread">Why the method is not known, in words for the log (what was not there, never what the dump holds); null when it is.</param>
+    SuspendedMethod? ReadSuspendedMethod(ulong address, out string? unread)
+    {
+        unread = "not read by this reader";
+        return null;
+    }
 }

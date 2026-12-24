@@ -17,7 +17,8 @@
 #   the jobs and is the one check the ruleset requires, so a skipped job never leaves a required check waiting.
 # Tests run through build/test.sh and the fixture dump through build/fixture-dump.sh, as in the local gate (build/gate.sh).
 # Test results (TRX: test names, outcomes and messages) are kept 14 days to track tests that fail now and then.
-# Fixture dumps hold fixture data only and are never uploaded (ARCHITECTURE.md 12). Nothing here sends telemetry.
+# Fixture dumps hold fixture data only and are never uploaded (ARCHITECTURE.md 12), but the one of the job linux-dump, for a day.
+# Nothing here sends telemetry.
 # Actions are pinned to the commit of a release (sprint 3.7, peer review P16); Dependabot proposes updates as PRs. CI
 # restores packages in locked mode (Directory.Build.props: packages.lock.json in every project).
 name: CI
@@ -69,7 +70,8 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
           count=$(printf '%s\n' "$files" | grep -c . || true)
-          other=$(printf '%s\n' "$files" | grep -vE '(\.md$|^docs/)' || true)
+          # docs/containers.md is run by a job of its own (build/container-dump.sh), so it counts as code.
+          other=$(printf '%s\n' "$files" | grep -vE '(\.md$|^docs/)' || true; printf '%s\n' "$files" | grep -x 'docs/containers.md' || true)
           if [ "$count" -eq 0 ] || [ "$count" -ge 3000 ] || [ -n "$other" ]; then
             echo "$count files; not only docs, so every job runs. For example:"
             printf '%s\n' "$other" | head -5
@@ -91,12 +93,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        # .NET 8 and 9 too: the fixtures run on each, and their known answers are checked (sprint 4.7, peer review 4.5 H1).
+        # .NET 8, 9 and 11 too: the fixtures run on each, and their known answers are checked (sprint 4.7, peer review 4.5 H1;
+        # .NET 11 since 5.2). HeapScope is still built by the .NET 10 SDK of global.json.
         with:
           global-json-file: global.json
           dotnet-version: |
             8.0.x
             9.0.x
+            11.0.x
       - name: Build
         id: build
         run: dotnet build HeapScope.sln -c Release
@@ -122,22 +126,27 @@ jobs:
           bash build/check-known-answers.sh "$cli" "$RUNNER_TEMP/leaky.dmp"
           # A missing DAC and the symbol server's download rule on a real dump (sprint 3.12, the review of task 9).
           HEAPSCOPE_FIXTURE_DUMP="$RUNNER_TEMP/leaky.dmp" HEAPSCOPE_REQUIRE_FIXTURE=1 dotnet test --project tests/HeapScope.Loaders.ClrMd.Tests -c Release --no-build --filter-class "*MissingDacTests" --filter-class "*WalkComparisonTests"
-      - name: The known answers on .NET 8 and 9
-        # Sprint 4.7 (peer review 4.5 H1): the fixtures on each older runtime HeapScope says it was tested on, through the CLI and
+      - name: The known answers on .NET 8, 9 and 11
+        # Sprint 4.7 (peer review 4.5 H1): the fixtures on each other runtime HeapScope says it was tested on, through the CLI and
         # through the known answer classes (HeapScope itself runs on .NET 10). The WPF detectors' too since 4.13 (review of 4.12 M16),
-        # on this Windows runner only: setup-dotnet's SDKs bring each runtime's WPF.
+        # on this Windows runner only: setup-dotnet's SDKs bring each runtime's WPF. .NET 11's fixtures are built by its own SDK, and
+        # its GC handles are checked whole (5.2): its own walk of them changed.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 25
         shell: bash
         run: |
           cli=src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli.exe
-          for runtime in net8.0 net9.0; do
+          bash build/net11-fixtures.sh Release
+          for runtime in net8.0 net9.0 net11.0; do
             echo "::group::$runtime"
+            handles=(); [ "$runtime" = net11.0 ] && handles=(--filter-class "HeapScope.Integration.Tests.HandleTablesTests")
             HEAPSCOPE_FIXTURE_RUNTIME=$runtime bash build/fixture-dump.sh "$RUNNER_TEMP/$runtime/leaky.dmp" "cli=$cli"
             bash build/check-known-answers.sh "$cli" "$RUNNER_TEMP/$runtime/leaky.dmp"
-            HEAPSCOPE_FIXTURE_RUNTIME=$runtime dotnet test --project tests/HeapScope.Integration.Tests -c Release --no-build --results-directory "$RUNNER_TEMP/test-results/$runtime" --filter-class "*.KnownAnswerTests" --filter-class "*.LoaderKnownAnswerTests" --filter-class "*.DetectorTests" --filter-class "*.WpfDetectorTests"
+            HEAPSCOPE_FIXTURE_RUNTIME=$runtime dotnet test --project tests/HeapScope.Integration.Tests -c Release --no-build --results-directory "$RUNNER_TEMP/test-results/$runtime" --filter-class "*.KnownAnswerTests" --filter-class "*.LoaderKnownAnswerTests" --filter-class "*.DetectorTests" --filter-class "*.WpfDetectorTests" "${handles[@]}"
             echo "::endgroup::"
           done
+          # HeapScope itself on .NET 11, which the dotnet tool runs on where .NET 10 is missing (5.2).
+          bash build/check-roll-forward.sh "$cli" "$RUNNER_TEMP/net11.0/leaky.dmp" 11
       - name: Keep the test results and HeapScope's logs
         # Always, so a step that timed out still leaves its results (review).
         if: ${{ always() }}
@@ -204,12 +213,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        # .NET 8 and 9 too: the fixtures run on each, and their known answers are checked (sprint 4.7, peer review 4.5 H1).
+        # .NET 8, 9 and 11 too: the fixtures run on each, and their known answers are checked (sprint 4.7, peer review 4.5 H1;
+        # .NET 11 since 5.2). HeapScope is still built by the .NET 10 SDK of global.json.
         with:
           global-json-file: global.json
           dotnet-version: |
             8.0.x
             9.0.x
+            11.0.x
       - name: Build the CLI and the app (with the worker) and the fixture
         id: build
         run: |
@@ -237,14 +248,18 @@ jobs:
           dump="$RUNNER_TEMP/leaky.dmp"
           bash build/fixture-dump.sh "$dump" cli=src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli
           bash build/check-known-answers.sh src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli "$dump"
-          # The same on .NET 8 and 9 (sprint 4.7, peer review 4.5 H1).
-          for runtime in net8.0 net9.0; do
+          # The same on .NET 8 and 9 (sprint 4.7, peer review 4.5 H1), and on .NET 11 (5.2), whose fixtures its own SDK builds.
+          bash build/net11-fixtures.sh Release
+          for runtime in net8.0 net9.0 net11.0; do
             HEAPSCOPE_FIXTURE_RUNTIME=$runtime bash build/fixture-dump.sh "$RUNNER_TEMP/$runtime/leaky.dmp" cli=src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli
             bash build/check-known-answers.sh src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli "$RUNNER_TEMP/$runtime/leaky.dmp"
             HEAPSCOPE_FIXTURE_RUNTIME=$runtime dotnet test --project tests/HeapScope.Integration.Tests -c Release --no-build --results-directory "$RUNNER_TEMP/test-results/$runtime" --filter-class "*.KnownAnswerTests" --filter-class "*.LoaderKnownAnswerTests" --filter-class "*.DetectorTests"
           done
+          # HeapScope itself on .NET 11, which the dotnet tool runs on where .NET 10 is missing (5.2).
+          bash build/check-roll-forward.sh src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli "$RUNNER_TEMP/net11.0/leaky.dmp" 11
           # GC handles of a Server GC process with fewer heaps than processors (peer review 4.5).
           bash build/check-handles.sh "$PWD/src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli" "$RUNNER_TEMP/handles"
+          HEAPSCOPE_FIXTURE_RUNTIME=net11.0 bash build/check-handles.sh "$PWD/src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli" "$RUNNER_TEMP/handles-net11"
           # The trust of a DAC next to a dump, where no signature check backs it (sprint 3.7, 3.6 review M19), and a missing
           # DAC with the symbol server's download rule (sprint 3.12), and the loader's object walk against ClrMD's on a core dump
           # (sprint 3.12 review M1).
@@ -286,6 +301,80 @@ jobs:
             ${{ github.workspace }}/artifacts/heapscope-logs
           if-no-files-found: warn
           retention-days: 14
+
+  linux-dump:
+    # Sprint 5.3: docs/containers.md's commands as written. A job of its own, so the long Linux job has no more to do.
+    name: Dumps from containers (docs/containers.md)
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build the fixture and the CLI
+        run: |
+          dotnet build fixtures/LeakyConsole -c Release
+          dotnet build src/HeapScope.Cli -c Release
+      - name: Docker, Microsoft's default image
+        run: bash build/container-dump.sh docker "$RUNNER_TEMP/container/linux.dmp"
+      - name: Docker, Alpine, not as root
+        run: bash build/container-dump.sh docker-alpine "$RUNNER_TEMP/alpine.dmp"
+      - name: Docker, an image without a shell
+        run: bash build/container-dump.sh docker-chiseled "$RUNNER_TEMP/chiseled.dmp"
+      - name: Kubernetes
+        run: bash build/container-dump.sh kubernetes "$RUNNER_TEMP/pod.dmp"
+      - name: The dumps open on Linux with the known count
+        # Not Alpine's: its DAC loads on no other Linux system, and docs/containers.md says so. The DAC of the image's exact version comes from
+        # Microsoft when this runner has another.
+        run: |
+          export HEAPSCOPE_DATA_FOLDER="$RUNNER_TEMP/dumps-data"
+          for dump in container/linux chiseled pod; do
+            summary=$(src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli summary "$RUNNER_TEMP/$dump.dmp" --filter StaticCacheEntry --allow-symbol-server)
+            grep -qE "^ +2,000 .* Fixtures\.Leaks\.StaticCacheEntry$" <<< "$summary" || { echo "$summary"; echo "Known answer failed for $dump"; exit 1; }
+          done
+      - name: Hand the first dump to the Windows job
+        # The one dump CI uploads (owner, 2026-12-24): the fixture's, from a container that got nothing of this runner's environment
+        # (container-dump.sh checks it), kept for a day. No other dump is ever uploaded.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fixture-linux-dump
+          path: ${{ runner.temp }}/container/linux.dmp
+          if-no-files-found: error
+          retention-days: 1
+
+  linux-dump-on-windows:
+    # Sprint 5.3: a Linux dump opened on Windows, with the DAC Microsoft's symbol server has for it (ADR-017).
+    name: A Linux dump on Windows
+    needs: [changes, linux-dump]
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build the CLI and the loader's tests
+        run: |
+          dotnet build src/HeapScope.Cli -c Release
+          dotnet build tests/HeapScope.Loaders.ClrMd.Tests -c Release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fixture-linux-dump
+          path: ${{ runner.temp }}/linux-dump
+      - name: Refused, opened with a download, opened again without, purged
+        shell: bash
+        run: bash build/check-linux-dump.sh "$PWD/src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli.exe" "$(cygpath -u "$RUNNER_TEMP")/linux-dump/linux.dmp"
+      - name: The messages and what the symbol server is asked for
+        shell: bash
+        run: HEAPSCOPE_LINUX_DUMP="$RUNNER_TEMP/linux-dump/linux.dmp" dotnet test --project tests/HeapScope.Loaders.ClrMd.Tests -c Release --no-build --filter-class "*.CrossSystemDacTests"
 
   package:
     name: Package ${{ matrix.rid }}
@@ -398,7 +487,7 @@ jobs:
     # a docs-only change, when the jobs it does not need were skipped. A skipped matrix job never creates its named checks,
     # so requiring those directly would leave a docs-only PR waiting.
     name: CI passed
-    needs: [changes, windows, windows-heavy, unix, package]
+    needs: [changes, windows, windows-heavy, unix, linux-dump, linux-dump-on-windows, package]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -57,8 +57,8 @@ internal sealed class WpfValueChangedHandlersDetector : WpfLeakDetector
     /// <summary>The interface every WPF input element implements: a subscriber holding a live one serves that element.</summary>
     private const string InputElement = "System.Windows.IInputElement";
 
-    /// <summary>Version 2: handlers piling up on an element the app still reaches count too (<see cref="MinPerElement"/>).</summary>
-    public override int Version => 2;
+    /// <summary>Version 2: handlers piling up on an element the app still reaches count too (<see cref="MinPerElement"/>). 3: .NET 11's invocation lists are read.</summary>
+    public override int Version => 3;
 
     public override string Name => "wpf-value-changed-handlers";
 
@@ -92,6 +92,7 @@ internal sealed class WpfValueChangedHandlersDetector : WpfLeakDetector
 
         var handlers = new List<(int Tracker, int Element, int Subscriber)>();
         long trackers = 0, unreadable = 0, partly = 0, stopped = 0, cut = 0, notRead = 0, unreadTargets = 0, statics = 0;
+        var layouts = new DelegateLayouts();
         var targets = new List<(Held Kind, (ulong Address, string Type) Target)>();
         foreach (var tracker in DetectorGraph.ReachableOf(graph, reachable, holderTypes, context, "Reading WPF value-changed handlers"))
         {
@@ -117,7 +118,7 @@ internal sealed class WpfValueChangedHandlersDetector : WpfLeakDetector
             }
 
             targets.Clear();
-            var listed = Targets(reader, handler.Address, targets, ct);
+            var listed = Targets(reader, handler.Address, targets, layouts, ct);
             if (listed > MaxHandlers)
             {
                 cut++;
@@ -284,7 +285,7 @@ internal sealed class WpfValueChangedHandlersDetector : WpfLeakDetector
         var reported = kept.HoldersReported(MinObjects);
         var basis = string.Create(
             CultureInfo.InvariantCulture,
-            $"{trackers} reachable change trackers ({Census(graph, holderTypes, RuntimeLayouts.Wpf.PropertyChangeTracker, trackers)}), {unreadable} unreadable, {partly} read in part, {stopped} closed (no element or handlers, left out); {tables} descriptor tables avoided; {handlers.Count} handlers read, {statics} on a static method or cached lambda (counted by their element), {unreadTargets} whose target could not be read or is not in the snapshot (unread), {cut} lists cut at {MaxHandlers} with {notRead} handlers not read, {byApp} whose element the app still reaches with its subscriber or a static method (live, left out); on elements still in use, handlers whose subscriber only WPF keeps: {ownerUnread} whose closure or delegate could not be traced to its object and {heldUnread} whose object holds a type whose interfaces could not be read (unread; WPF's interfaces {(probed.Known ? "read" : "not readable in this dump")}, {probed.Probed} watched elements asked), live and left out: closures or delegates whose object the app reaches {Reason("object live")}, holding another WPF element the app reaches {Reason("serving")}, closures made without an object or delegates to a static method {Reason("no object")}; {piledSubscribers} subscribers ({piledHandlers} handlers) piled up in {piles.Count} groups on {piledElements.Count} elements ({MinPerElement}+ of one type on one element): {(piles.Count == 0 ? "none" : DetectorGraph.Listed(piles.OrderByDescending(p => p.Subscribers).ThenBy(p => p.Text, StringComparer.Ordinal).Select(p => p.Text)))}, {fewerHandlers} handlers in {under.Count} groups under {MinPerElement} (live, left out), largest first: {(under.Count == 0 ? "none" : largestUnder)}; {kept.Objects} objects kept only by WPF: {kept.Listed(MinObjects)}; {Reachability.Describe(reachable)}");
+            $"{trackers} reachable change trackers ({Census(graph, holderTypes, RuntimeLayouts.Wpf.PropertyChangeTracker, trackers)}), {unreadable} unreadable, {partly} read in part, {stopped} closed (no element or handlers, left out); {tables} descriptor tables avoided; {handlers.Count} handlers read, {layouts}, {statics} on a static method or cached lambda (counted by their element), {unreadTargets} whose target could not be read or is not in the snapshot (unread), {cut} lists cut at {MaxHandlers} with {notRead} handlers not read, {byApp} whose element the app still reaches with its subscriber or a static method (live, left out); on elements still in use, handlers whose subscriber only WPF keeps: {ownerUnread} whose closure or delegate could not be traced to its object and {heldUnread} whose object holds a type whose interfaces could not be read (unread; WPF's interfaces {(probed.Known ? "read" : "not readable in this dump")}, {probed.Probed} watched elements asked), live and left out: closures or delegates whose object the app reaches {Reason("object live")}, holding another WPF element the app reaches {Reason("serving")}, closures made without an object or delegates to a static method {Reason("no object")}; {piledSubscribers} subscribers ({piledHandlers} handlers) piled up in {piles.Count} groups on {piledElements.Count} elements ({MinPerElement}+ of one type on one element): {(piles.Count == 0 ? "none" : DetectorGraph.Listed(piles.OrderByDescending(p => p.Subscribers).ThenBy(p => p.Text, StringComparer.Ordinal).Select(p => p.Text)))}, {fewerHandlers} handlers in {under.Count} groups under {MinPerElement} (live, left out), largest first: {(under.Count == 0 ? "none" : largestUnder)}; {kept.Objects} objects kept only by WPF: {kept.Listed(MinObjects)}; {Reachability.Describe(reachable)}");
         var notes = new List<string>();
         if (cut > 0)
         {
@@ -482,15 +483,15 @@ internal sealed class WpfValueChangedHandlersDetector : WpfLeakDetector
     /// says them: a target that could not be read is never taken for a static method. Reads at most <see cref="MaxHandlers"/> of
     /// a multicast delegate's list and answers how many it has.
     /// </summary>
-    private static long Targets(IObjectReader reader, ulong address, List<(Held Kind, (ulong Address, string Type) Target)> targets, CancellationToken ct)
+    private static long Targets(IObjectReader reader, ulong address, List<(Held Kind, (ulong Address, string Type) Target)> targets, DelegateLayouts layouts, CancellationToken ct)
     {
-        switch (Reference(reader, address, RuntimeLayouts.Delegates.InvocationList, out var list))
+        switch (Reference(Fields.InvocationList(reader, address, layouts), out var list))
         {
             case Held.Null:
                 targets.Add(Target(reader, address));
                 return 1;
             case Held.Object when list.Type.EndsWith("[]", StringComparison.Ordinal):
-                if (Fields.Integer(reader, address, RuntimeLayouts.Delegates.InvocationCount) is not { } count)
+                if (Fields.InvocationCount(reader, address) is not { } count)
                 {
                     targets.Add((Held.Unreadable, default));
                     return 1;
@@ -499,7 +500,7 @@ internal sealed class WpfValueChangedHandlersDetector : WpfLeakDetector
                 var items = reader.ReadFields(list.Address, (int)Math.Min(count, MaxHandlers), 0, ct);
                 foreach (var item in items)
                 {
-                    targets.Add(item.Value is { Kind: ObjectValueKind.Reference, Address: not 0 } single ? Target(reader, single.Address) : (Held.Unreadable, default));
+                    targets.Add(Fields.Invoked(item) is { } single ? Target(reader, single.Address) : (Held.Unreadable, default));
                 }
 
                 // Items the list should hold but did not give are unread too.

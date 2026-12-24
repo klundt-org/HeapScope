@@ -34,7 +34,7 @@ namespace HeapScope.Analysis.Inspections;
 /// baseline's. Types are matched by name and module (ADR-018); the framework's own types (by namespace or module) are left
 /// out, so a steady service's pools and caches stay quiet (the growing static collections detector covers those). Full
 /// dumps with their complete graph only: a gcdump names nested types differently and may be sampled. A
-/// baseline captured after this snapshot is not compared.
+/// baseline that recorded a later time than this snapshot is not compared; one whose file is only newer is, with a note.
 /// </summary>
 internal sealed class TypeGrowthDetector : IInspection
 {
@@ -54,6 +54,9 @@ internal sealed class TypeGrowthDetector : IInspection
     ];
 
     public string Name => "type-growth";
+
+    // 2: a baseline that is later only by its file's time is compared (5.3).
+    public int Version => 2;
 
     public string Title => "Growing types";
 
@@ -84,7 +87,7 @@ internal sealed class TypeGrowthDetector : IInspection
             return new InspectionResult(0, 0, null, "Growth by type compares two full dumps: a gcdump names nested types differently and holds survivors without their roots. Choose a full dump of the same process as the baseline.", Table([]), string.Create(CultureInfo.InvariantCulture, $"baseline {baseline.Info.Kind} against {context.Info.Kind}: not compared"), Counts: new(0, 0));
         }
 
-        if (context.Info.CapturedAtUtc is { } now && baseline.Info.CapturedAtUtc is { } then && then > now)
+        if (baseline.Info.CapturedAfter(context.Info))
         {
             return new InspectionResult(0, 0, null, "The baseline was captured after this snapshot, so growth is not compared. Choose an earlier snapshot as the baseline.", Table([]), "baseline captured later: not compared", Counts: new(0, 0));
         }
@@ -163,7 +166,7 @@ internal sealed class TypeGrowthDetector : IInspection
             notes.Add("Each row's bytes and set are all of the type's reachable objects now, the baseline's included; Compare's new objects (by address) narrow them down. A cache filling up after a start grows by design.");
         }
 
-        if (GrowingStaticCollectionsDetector.BaselineWarning(context.Info, baseline.Info) is { } warning)
+        if (GrowingStaticCollectionsDetector.BaselineWarning(context, baseline) is { } warning)
         {
             notes.Add(warning);
         }

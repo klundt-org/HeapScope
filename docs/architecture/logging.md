@@ -98,7 +98,12 @@ references such as "ARCHITECTURE.md 11" still name the right section.
     and the open under the same handle.
   - Each DAC choice (`DacChoice`): the file, the rule that accepted it (time stamp and size, file version, own build
     id, runtime build id with the installed-folder or version-string pairing), every file looked at with why it was not
-    used; a symbol-server download is a warning. Kept in the cache metadata, so a reopen still says it.
+    used; a symbol-server download is a warning that names the file (3.12 to 5.2 logged it as information), and a DAC downloaded before is
+    "accepted by downloaded before from Microsoft's symbol server" (5.3). Each request to the symbol server is a warning with its address and
+    answer (`SymbolServerLocator`, from ClrMD's trace: OK, NotFound, or why it failed), and so is a kept download that was cut short. A dump
+    refused for want of a DAC logs the runtime's version and build id, the file and build id wanted, the download folder, what was not
+    searched and why, and whether downloads were off, the server had none or the request failed (`ClrMdLoaderOptions.DacMissing`) (5.3).
+    Purge all logs the open dumps it closes first, how many downloaded files go, and the folder it leaves with why (5.3). Kept in the cache metadata, so a reopen still says it.
   - Each answered query: `WorkerErrors.GuardAsync` logs the operation, the request and the result (`Provenance`), with
     page reads and probes at Debug. Inspections add their version, thresholds (`IInspection.Parameters`) and basis (what
     was scanned or skipped; since 3.12 every inspection first in the same terms, "scanned N, left out M, rows listed at most
@@ -367,10 +372,16 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   name; a refusal has the same line with what it refused. Compare also logs a refused or unread trace as said, what it sorted by
   instead, that a closed trace unticked the box, and the row and interval behind "Show where it was allocated".
 - GC handles (peer review 4.5): a load's and an open's line say how they were read (`GC handles Recovered: 8 heaps, 24 tables walked, 24
-  processors, 6549 handles added (2725 by the runtime's own walk, walked again at 0x... (3 places, 1 drive the walk, 1 can be the heap
-  count), ending at 25 tables; added ... by kind; ... not used; 9 walks, 0.1 s)`), `Complete`, or `Unknown` with the reason: the first doubt with
+  processors, 6549 handles added (2725 by the runtime's own walk, walked again at 0x... (3 places, 1 can be the number of
+  tables, this one the heap count), ending at 25 tables; added ... by kind; ... not used; 9 walks, 0.1 s)`), `Complete`, or `Unknown` with the reason: the first doubt with
   the count tried and what it gave, or an exception with the method it came from. Caches from before say "not recorded". A detector over
   reachable objects logs its note, and a refused baseline is logged as every refusal is. The walk is a phase of its own, "handles".
+  Since 5.2 the line says whether the number found is the heap count or another (.NET 11's processors), and an `Unknown` for a walk
+  that ended before the processors says so ("in doubt: ended at 4 tables, fewer than the 8 processors").
+- .NET 11 (sprint 5.2): the pending async basis has the runtime async calls apart ("runtime async: 2 continuation types, 4239 suspended
+  calls, 40 whose method could not be read (38 whose resume info is not in the dump, 2 whose address is in no method), left out as
+  another module's: none"); the event, timer and WPF value-changed bases say which runtime's field the delegates' lists were read from
+  ("delegates read: 1200 by _invocationList, 0 by _helperObject, 0 of neither or damaged").
 - Runtimes, Linux and large heaps (sprint 4.7): a dump of a runtime the known answers are not checked on logs "The dump {path} is of
   .NET {version}, which the known answers are not checked on"; a first load of a full dump logs its estimate against the worker's peak
   ("First load of {path}: ... estimated peak ... (reserved), worker peak commit ... ({ratio} of the estimate)"), and one that did not

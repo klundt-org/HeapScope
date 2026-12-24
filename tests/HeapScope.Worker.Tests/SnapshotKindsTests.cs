@@ -96,6 +96,25 @@ public sealed class SnapshotKindsTests : IDisposable
         ElevationTexts.ElevatedDumpNoteOn(HostSystem.Linux).ShouldContain("runs as root too");
     }
 
+    // Sprint 5.2: a cache of a .NET 11 Server GC dump from an older version keeps its caution, and says a rebuild is worth it.
+    [Theory]
+    [InlineData("11.0.1", "5.1.0", true)]
+    [InlineData("11.0.1", "5.2.0", false)]
+    [InlineData("11.0.1", "5.2.0-rc.1", false)]
+    [InlineData("10.0.5", "5.1.0", false)]
+    [InlineData(null, "5.1.0", false)]
+    public void Handles_an_older_version_could_not_check_on_net11_are_said_to_be_worth_a_rebuild(string? runtime, string writer, bool says)
+    {
+        var metadata = new IndexCacheMetadata(new SnapshotInfo(SnapshotKind.FullDump, "x", RuntimeVersion: runtime), SnapshotCapabilities.FullDump, writer, Handles: new Core.Loading.HandleWalk(Core.Loading.HandleWalkOutcome.Unknown, 4, 4, 8, 0, "made up"));
+        var notes = new List<string>();
+
+        _kinds.For(SnapshotKind.FullDump).AddNotes(metadata, notes);
+
+        var note = notes.Where(n => n.StartsWith("HeapScope could not check all GC handles", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        note.Contains("An older version of HeapScope read this dump", StringComparison.Ordinal).ShouldBe(says);
+        note.ShouldEndWith("To check again, run heapscope-cli open with --rebuild on this dump.");
+    }
+
     [Fact]
     public void Missing_facts_and_cross_kind_names_are_explained_per_kind()
     {

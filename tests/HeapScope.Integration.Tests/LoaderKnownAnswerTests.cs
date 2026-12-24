@@ -282,7 +282,7 @@ public sealed class LoaderKnownAnswerTests(LoadedAllLeaksDump shared) : IClassFi
                 counts.GetValueOrDefault(entry.Type).ShouldBeGreaterThanOrEqualTo(expected, $"{leak}: {entry.Type}");
             }
 
-            if (entry.ShallowBytes is { } bytes)
+            if (entry.Bytes is { } bytes)
             {
                 Graph.GetSize(GraphQueries.Instances(Graph, entry.Type).First()).ShouldBe((ulong)bytes, entry.Type);
             }

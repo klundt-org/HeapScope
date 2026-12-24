@@ -49,3 +49,13 @@
   worker logs the lookup the first time a load uses it and whenever it changes, with where each value came from, as a
   warning when downloads are on; the client logs the warning at the worker's start too (the CLI's stderr). A saved folder
   must be a full path to a folder that exists, and never a network folder (which the locator would not search anyway).
+- Amended in sprint 5.3 (owner, 2026-12-24): downloads go to `symbols` in HeapScope's data folder (`HeapScopeFolders.Downloads`; root's under
+  sudo, as the trusted DAC copies are), not ClrMD's shared folder, and Purge all deletes them. A DAC downloaded before is used with
+  downloads off too, since nothing is asked for: found by the build id its folder is named after, or by its time stamp and size
+  (`DacLocator.FindDownloaded`), after the local folders and before one beside the dump. A Linux dump on Windows can be read this way
+  only, with the Windows DAC Microsoft archives under the Linux runtime's build id, so its refusal names the opt-in; when Microsoft has none,
+  as for a distribution's own .NET build, the message says that and to open the dump on Linux.
+  Downloads go to a fixed disk of this computer only. A kept download that is shorter than its own headers say is not used, and is replaced
+  when downloads are on (`DacLocator.IsWholeImage`): ClrMD writes a download straight to its place. ClrMD answers the same for a file the
+  server does not have and for a server it cannot reach, and tells them apart only in its trace, so `SymbolServerLocator` reads that trace:
+  a ClrMD update that rewords it must change `SymbolServerLocator.Read` (`CrossSystemDacTests` asks the real server and fails).

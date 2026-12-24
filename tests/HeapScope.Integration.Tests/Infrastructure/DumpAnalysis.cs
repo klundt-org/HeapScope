@@ -288,9 +288,10 @@ public sealed class DumpAnalysis : IDisposable
     }
 
     /// <summary>
-    /// The value of every thread static field that holds a reference on every live thread: .NET 8, and .NET 10 on Linux, report no
-    /// thread static root, and the loader roots them by their field, so the reference walk must too. Not independent of the loader: it
-    /// reads them through the same ClrMD calls. A struct thread static is checked by its own known answer instead.
+    /// The value of every thread static field that holds a reference on every live thread, and the box of every one whose struct
+    /// does: .NET 8, and .NET 10 on Linux, report no thread static root, and the loader roots them by their field, so the reference
+    /// walk must too. Not independent of the loader: it reads them through the same ClrMD calls. The structs' since sprint 5.2:
+    /// .NET 11 keeps one per thread that awaited (AsyncHelpers.RuntimeAsyncAwaitState).
     /// </summary>
     public IEnumerable<ClrObject> ThreadStaticValues()
     {
@@ -298,11 +299,11 @@ public sealed class DumpAnalysis : IDisposable
         {
             foreach (var type in module.EnumerateTypesWithStaticFields())
             {
-                foreach (var field in type.ThreadStaticFields.Where(static f => f.IsObjectReference))
+                foreach (var field in type.ThreadStaticFields.Where(static f => f.IsObjectReference || f.Type is { ContainsPointers: true }))
                 {
                     foreach (var thread in Runtime.Threads.Where(static t => t.IsAlive))
                     {
-                        var value = field.ReadObject(thread);
+                        var value = field.IsObjectReference ? field.ReadObject(thread) : StructBox(field.GetAddress(thread), field.Type!);
                         if (!value.IsNull && value.IsValid)
                         {
                             yield return value;
@@ -311,6 +312,18 @@ public sealed class DumpAnalysis : IDisposable
                 }
             }
         }
+    }
+
+    /// <summary>A struct static's box: its data lies one method table after the box's start, or its slot points to the box.</summary>
+    private ClrObject StructBox(ulong data, ClrType type)
+    {
+        if (data == 0)
+        {
+            return default;
+        }
+
+        ulong[] candidates = [data - (ulong)_target.DataReader.PointerSize, _target.DataReader.ReadPointer(data)];
+        return candidates.Where(static a => a != 0).Select(a => Heap.GetObject(a)).FirstOrDefault(o => o.IsValid && o.Type?.MethodTable == type.MethodTable);
     }
 
     /// <summary>

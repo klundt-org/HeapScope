@@ -84,6 +84,12 @@ public sealed class HeapScopeFolders
     public string DacCopies => Path.Combine(InvokingUser.TrustFolder ?? Root, "dac");
 
     /// <summary>
+    /// Files downloaded from Microsoft's symbol server when the user allows it (ADR-017), in the server's own layout. Where
+    /// <see cref="DacCopies"/> is, for the same reason: a DAC in it is native code the worker loads.
+    /// </summary>
+    public string Downloads => Path.Combine(InvokingUser.TrustFolder ?? Root, "symbols");
+
+    /// <summary>
     /// TraceEvent's <c>.etlx</c> files while a trace is read: the user's own temporary folder on Windows, HeapScope's
     /// data folder elsewhere, where the temporary folder is shared by every user; under another root,
     /// that root.

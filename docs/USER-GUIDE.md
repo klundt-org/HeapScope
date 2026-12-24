@@ -156,8 +156,10 @@ notes who can capture whom.
 - **A missing DAC.** A dump from a .NET version not installed here needs that runtime's DAC. Install the runtime, or copy
   its DAC into a folder of yours and choose it as the DAC folder on the Settings page (`heapscope-cli settings
   --saved-dac-folder <folder>`, or `--dac-folder` for one run). Download missing DACs from Microsoft, on the same page, gets
-  it from Microsoft's symbol server instead; it is off by default and asks first, since a download sends the name, time stamp and
-  size of each module it asks for (the runtime's, and any whose image the dump lacks). [INSTALL](../INSTALL.md#a-missing-dac) says where HeapScope looks and how to copy one.
+  it from Microsoft's symbol server instead; it is off by default and asks first, since a download sends the name and the build id, or time stamp and
+  size, of each module it asks for (the runtime's, and any whose image the dump lacks). [INSTALL](../INSTALL.md#a-missing-dac) says where HeapScope looks and how to copy one.
+- **A Linux dump on Windows.** It opens once Download missing DACs from Microsoft is on, when its .NET is one Microsoft built, as in
+  Microsoft's container images. [A dump from a container](containers.md) shows how to take one and open it.
 
 ## Logs and getting help
 
@@ -175,7 +177,7 @@ lines around the message (SUPPORT.md says how). Purge logs on the Settings page
 (or `heapscope-cli purge logs`) deletes them, but the ones other running HeapScope processes write (the app's own log goes
 on in a new file, so all it wrote before goes too; after you turn dump values off, it waits two seconds so the last values
 go with it); Purge all deletes the logs,
-every session of the library and the bookmarks, never a dump you opened from your own folders.
+every session of the library, the bookmarks and the files downloaded from Microsoft, never a dump you opened from your own folders.
 
 If HeapScope closes unexpectedly, it writes a crash report beside its logs and offers it at its next start; its error and first lines
 of stack can go into an issue. To get help, open an issue on [HeapScope's issues](https://github.com/klundt-org/HeapScope/issues) with the details Copy details

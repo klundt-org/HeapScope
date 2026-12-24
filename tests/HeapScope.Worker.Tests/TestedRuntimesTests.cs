@@ -32,6 +32,7 @@ public sealed class TestedRuntimesTests
     [InlineData("8.0.3426.52217")]
     [InlineData("9.0.23")]
     [InlineData("10.0.1526.53008")]
+    [InlineData("11.0.126.57004")]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("unknown")]
@@ -40,12 +41,12 @@ public sealed class TestedRuntimesTests
     [Theory]
     [InlineData("6.0.36")]
     [InlineData("5.0.17")]
-    [InlineData("11.0.0")]
+    [InlineData("12.0.0")]
     public void Another_runtime_is_said_untested_with_its_version(string version)
     {
         var note = TestedRuntimes.Note(version).ShouldNotBeNull();
         note.ShouldContain($".NET {version}.");
-        note.ShouldContain(".NET 8 to 10");
+        note.ShouldContain(".NET 8 to 11");
     }
 
     [Theory]
@@ -59,6 +60,7 @@ public sealed class TestedRuntimesTests
     public void The_tested_runtimes_are_the_fixtures_runtimes()
     {
         var project = File.ReadAllText(Path.Combine(HeapScope.Tests.Shared.RepoRoot.Path, "fixtures", "LeakyConsole", "LeakyConsole.csproj"));
-        project.ShouldContain($"<TargetFrameworks>{string.Join(';', TestedRuntimes.Majors.Select(m => $"net{m}.0"))}</TargetFrameworks>");
+        var built = System.Text.RegularExpressions.Regex.Matches(project, "<TargetFrameworks[^>]*>(?<list>[^<]+)<").SelectMany(m => m.Groups["list"].Value.Split(';'));
+        built.ShouldBe(TestedRuntimes.Majors.Select(m => $"net{m}.0"));
     }
 }

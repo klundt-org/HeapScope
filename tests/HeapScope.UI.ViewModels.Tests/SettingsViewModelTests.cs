@@ -415,6 +415,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var outsideCache = Write("cache/mine.dmp.hsidx");
         var trusted = Write("trusted-dacs.json");
         var key = Write("index-cache.key");
+        var downloaded = Write("symbols/mscordaccore.dll/elf-buildid-coreclr-0a1b/mscordaccore.dll");
         var page = new SettingsViewModel(_service, _interaction);
         var purged = 0;
         page.Purged += (_, _) => purged++;
@@ -427,9 +428,50 @@ public sealed class SettingsViewModelTests : IDisposable
         File.Exists(_bookmarks.Path).ShouldBeFalse();
         Directory.GetFiles(Folders.Logs).ShouldBe([_log.CurrentPath.ShouldNotBeNull()], "only the part started for the purge");
         File.Exists(writtenNow).ShouldBeFalse();
+        File.Exists(downloaded).ShouldBeFalse("a file downloaded from Microsoft is HeapScope's to delete (sprint 5.3)");
+        Directory.Exists(Folders.Downloads).ShouldBeFalse("nor are its empty folders left");
         new[] { outside, outsideCache, trusted, key }.ShouldAllBe(f => File.Exists(f));
         _library.HasCurrent.ShouldBeFalse("the next capture starts a new session");
         page.Status.ShouldNotBeNull().ShouldStartWith("Deleted everything HeapScope keeps: 2 sessions, ");
+    }
+
+    [Fact]
+    public async Task Purge_all_closes_open_dumps_that_may_hold_a_downloaded_file_and_says_so()
+    {
+        // Sprint 5.3 review: Windows deletes no DAC the worker has loaded.
+        Library();
+        var mine = await _snapshots.StartOpen(Write("outside/mine.dmp")).Result;
+        var gcdump = await _snapshots.StartOpen(Write("outside/mine.gcdump")).Result;
+        var page = new SettingsViewModel(_service, _interaction);
+        (await page.PurgeAllQuestionAsync()).ShouldNotBeNull().ShouldNotContain("are closed", customMessage: "nothing was downloaded");
+        Write("symbols/mscordaccore.dll/1/mscordaccore.dll");
+
+        await page.PurgeAllCommand.ExecuteAsync(null);
+
+        _interaction.Questions[0].ShouldContain("stay; those open now are closed. ");
+        _snapshots.Snapshots.ShouldBe([gcdump]);
+        File.Exists(mine.Path).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Purge_all_leaves_a_linked_download_folder_alone_and_says_so()
+    {
+        Library();
+        var others = Write("somebody-elses/keep.dll");
+        try
+        {
+            Directory.CreateSymbolicLink(Folders.Downloads, Path.GetDirectoryName(others)!);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("This user may not make links: " + ex.Message);
+        }
+
+        var page = new SettingsViewModel(_service, _interaction);
+        await page.PurgeAllCommand.ExecuteAsync(null);
+
+        File.Exists(others).ShouldBeTrue();
+        page.Status.ShouldNotBeNull().ShouldContain("it is a link to another folder");
     }
 
     [Fact]

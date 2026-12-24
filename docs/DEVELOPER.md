@@ -9,7 +9,8 @@ Status: living document, updated by every sprint.
   its parsers and rules are tested on every system (`MacFactsTests`), its calls to the system are not. The integration tests run on Windows and, since sprint 4.7, Linux (light tier; the tests of what only Windows has skip there and say why; the heavy collection stays on Windows). The build scripts are bash (Git Bash on Windows); the sample dump scripts in `fixtures/scripts` are
   PowerShell.
 - .NET 10 SDK (10.0.100 or later). `global.json` sets the minimum SDK (10.0.100) and rolls forward to the latest
-  installed feature band.
+  installed feature band. The .NET 11 SDK beside it only for the .NET 11 fixtures (`build/net11-fixtures.sh`, sprint 5.2); run that
+  script again after changing a fixture, since the solution's build does not refresh them.
 - An IDE supporting .NET 10: Visual Studio 2026, JetBrains Rider 2025.3+, or VS Code with C# Dev Kit.
 - RAM: 16 GB is the baseline (Medium snapshots open in mapped mode when memory is tight); 32 GB lets Medium
   snapshots open fully in memory. Generating the Medium sample dump needs about 6 GB free RAM and 5 GB disk.
@@ -35,7 +36,7 @@ dotnet test --solution HeapScope.sln
 - One tier (sprint 3.6): `bash build/test.sh fast|integration [Release|Debug] [results folder]`. `fast` runs every test
   project that runs on this system but the Integration project, found rather than listed, without the Integration and
   Slow traits; a project left with no tests fails. `integration` runs the Integration project (Windows and, since 4.7, Linux, where the tests of what only Windows has skip and say
-  why). `HEAPSCOPE_FIXTURE_RUNTIME` (net8.0, net9.0, or net10.0, the default) picks the runtime the fixtures run on; the known answer classes run
+  why). `HEAPSCOPE_FIXTURE_RUNTIME` (net8.0, net9.0, net10.0, the default, or net11.0, built by `build/net11-fixtures.sh`) picks the runtime the fixtures run on; the known answer classes run
   on each in CI (`bash build/fixture-dump.sh` takes it too). Integration and
   Slow tests belong in that project only; the script fails when one is elsewhere. Results are TRX files. Off CI it runs
   tests on half the CPU threads at once (xunit's default, one per thread, pinned a 24-thread machine and made timed tests
@@ -58,7 +59,7 @@ dotnet test --solution HeapScope.sln
   starts inherit it, so no test writes into the user's sessions, logs, index cache key, trusted DACs or bookmarks. Set it
   by hand to run the app or the CLI against a scratch profile; the build scripts that drive the CLI set it to a scratch
   folder too (`check-install.sh`, `check-tool.sh`, since the 4.1 review `capture-check.sh`; since 4.7 `check-known-answers.sh`,
-  `check-handles.sh` and `fixture-dump.sh` when it is not set). The worker also takes `--data-folder` (from
+  `check-handles.sh` and `fixture-dump.sh` when it is not set; `check-roll-forward.sh` always). The worker also takes `--data-folder` (from
   `Worker:DataFolder` on the client), which wins over the variable.
 - Temp folders (sprint 4.7, `tests/Shared/TestFolders.cs`): a test's folder is deleted with retries, and one that stays is said
   on the error stream, never swallowed. Every test assembly's start sweeps what a killed or failed run left more than a day ago:
@@ -268,7 +269,8 @@ dotnet test --solution HeapScope.sln
 - A Server GC dump that ends the worker while its GC handles are read: `--Worker:SecondHandleWalk false` (UI) or `Worker__SecondHandleWalk=false`
   loads it without the second walk (ADR-010); its handles then count as not checked, also after the walk is on
   again, until `heapscope-cli open <dump> --rebuild`. A ClrMD or runtime upgrade must pass
-  `HandleTablesTests` and `build/check-handles.sh`.
+  `HandleTablesTests` and `build/check-handles.sh`, and a ClrMD one `CrossSystemDacTests` too (it reads ClrMD's trace of downloads; CI runs
+  it on a container's dump, by hand set `HEAPSCOPE_LINUX_DUMP`).
 - Run the worker standalone (for debugging): `dotnet run --project src/HeapScope.Worker -- --pipe <name>`
   (without `--parent-pid` it does not watch a parent; add `--enable-test-hooks` for the crash and hang hooks).
   Attach a client with `dotnet run --project src/HeapScope.Cli -- worker ping --pipe <name>`, or set
@@ -317,7 +319,7 @@ dotnet test --solution HeapScope.sln
   filter text in logs and Include dump values in logs, or changes them (sprint 3.13.2: turning dump values on needs `--yes`,
   and without it nothing changes); `heapscope-cli purge logs` deletes the logs but those running HeapScope processes write
   (this process's own log goes on in a new part first, so all it wrote before goes too); `heapscope-cli purge all` says what
-  it would delete, and with `--yes` deletes the logs, every session of the library and the bookmarks (never a dump of the
+  it would delete, and with `--yes` deletes the logs, every session of the library, the bookmarks and the files downloaded from Microsoft (never a dump of the
   user's own folders). Purge all is refused while a capture, recording or open runs in the same process, and while another
   HeapScope app or command line run is running (by the pid in its log's name); Purge logs keeps the logs running HeapScope
   processes write.
@@ -447,9 +449,9 @@ projects are always compiled optimized (they stand in for production apps; see A
 of debuggable code) and exit when the process given as parent exits.
 - `fixtures/LeakyApi`: `dotnet run --project fixtures/LeakyApi -- --urls http://127.0.0.1:5080
   --Leaks:Enabled=all --Leaks:ItemsPerRequest=100 --Leaks:PayloadBytes=64 [--Leaks:Publishers=N]
-  [--Leaks:Detected=all|none|Timer,DisposedReferenced,PendingAsync,FinalizerBacklog] [--Clean:Enabled=true] [--ParentPid=P]`.
+  [--Leaks:Detected=all|none|Timer,DisposedReferenced,PendingAsync,PendingRuntimeAsync,FinalizerBacklog] [--Clean:Enabled=true] [--ParentPid=P]`.
   `Leaks:Detected` adds the sprint 2.6 detector leaks (a started timer never disposed, disposed objects in a static list)
-  and sprint 3.5's (async calls awaiting tasks nothing completes; finalizable items behind a finalizer that blocks the
+  and sprint 3.5's (async calls awaiting tasks nothing completes, since 5.2 also of a method compiled as runtime async on .NET 11; finalizable items behind a finalizer that blocks the
   finalizer thread for good, so use it only in a process you will kill); `Clean:Enabled` runs the clean workload on each
   `POST /work` (a bounded cache, unsubscribed handlers, disposed timers and objects, finished async calls kept).
   Prints `READY pid=<pid> url=<url>` when listening (use port 0 for a free port). `POST /work` grows every enabled
@@ -457,7 +459,7 @@ of debuggable code) and exit when the process given as parent exits.
   `POST /leaks/{name}/grow?count=N` grows one enabled leak (404 unknown, 409 disabled, 400 negative); `GET /health`;
   `POST /gc` runs one blocking full collection (sprint 3.6: tests of after-GC sizes ask for it rather than wait).
 - `fixtures/LeakyConsole`: `dotnet run --project fixtures/LeakyConsole -- --leak all|none|Name1,Name2
-  [--detected all|none|Timer,DisposedReferenced,PendingAsync,FinalizerBacklog] --count N --payload BYTES [--publishers N]
+  [--detected all|none|Timer,DisposedReferenced,PendingAsync,PendingRuntimeAsync,FinalizerBacklog] --count N --payload BYTES [--publishers N]
   [--semantics N] [--runtime-semantics N] [--late-garbage N] [--inspection] [--waste] [--retention-patterns N]
   [--parent-pid P]`;
   prints `READY pid=<pid>` and waits to be dumped and killed. `--semantics` adds the conditional weak table and
@@ -484,13 +486,15 @@ of debuggable code) and exit when the process given as parent exits.
   `DisabledLeakTests`, `LeakyApiGrowthTests`). Test harness: `FixtureProcess` (start LeakyConsole or LeakyApi,
   drive, capture any number of dumps, always killed), `DumpAnalysis` (ClrMD checks), `TempFolder` (deleted through
   `TestFolders` since 4.7). The fixtures (Leaks, LeakyConsole, LeakyApi) build for net8.0, net9.0 and net10.0 since 4.7, and
-  `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests run (net10.0 when unset); the tests take full dumps of .NET 8, whose heap
+  for net11.0 since 5.2: by the .NET 11 SDK in a step of its own (`bash build/net11-fixtures.sh`, after the solution's build), since
+  HeapScope is built by the .NET 10 SDK, which cannot; its restore and lock files are under `obj/net11`, so the solution's stay as
+  they are. `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests run (net10.0 when unset); the tests take full dumps of .NET 8, whose heap
   dumps on Windows leave out the statics.
 - `fixtures/LeakyWpf` (sprint 4.12): `LeakyWpf --leak all|none|binding,collection,dp,xname,pileup --count N [--clean] [--live]`, a WPF app
   in code only (no window shown) on its own dispatcher thread: each WPF leak N times, `--clean` the same work done right, `--live` the
   same patterns N times still in use, and N helpers per shown element that only their handler keeps, and a shell in use watched by N open views' view models, 5
   behaviors and 12 lambdas of a live toolbar, and a grid with 12 column helpers (look-alikes no detector may count); `pileup` (4.13) is N closed views' view models still watching one shell in use.
-  Built for net8.0-windows, net9.0-windows and net10.0-windows (4.13) with Windows targeting, run on `HEAPSCOPE_FIXTURE_RUNTIME`; the
+  Built for net8.0-windows, net9.0-windows and net10.0-windows (4.13), and net11.0-windows (5.2), with Windows targeting, run on `HEAPSCOPE_FIXTURE_RUNTIME`; the
   integration project builds it on Windows only (`FixtureProcess.StartWpfAsync`, `WpfDetectorTests`, `Wpf.json`), and its tests skip
   elsewhere and say why.
 
@@ -707,7 +711,9 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     runs the heavy collection (classes with the `Run=Heavy` trait: gigabyte heaps and dumps, the Ctrl+C capture, what counts the process's memory, run one
     at a time) beside it (`test.sh integration-heavy`; the first job runs `integration-light`), which halves the wait
     for a PR. The local gate still runs the whole `integration` tier.
-  - Both run the known answers on .NET 8 and 9 as well (since 4.7): the CLI's check and the known answer classes.
+  - Both run the known answers on .NET 8 and 9 as well (since 4.7), and on .NET 11 (since 5.2, when
+    `build/check-roll-forward.sh` also runs the CLI and its worker on .NET 11, and the Linux job began to print each integration test as it
+    ends): the CLI's check and the known answer classes.
   - Linux builds the engine, the worker, the CLI and the Avalonia app, runs their tests (the view model and headless UI
     tests included, and since sprint 4.1 the capture tests) and (since 4.7) the light integration tier, shows the app's window
     under a virtual display (`xvfb-run`; exit 3, the dispatcher over its budget there, is a warning), captures the fixture with the CLI (`dotnet-dump` before
@@ -735,7 +741,11 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     (a publish for a runtime identifier rewrites the lock files, and the tool restores locked). `osx-arm64` and
     `osx-x64` are built on Linux and not run. On manual runs it uploads the archives (`HeapScope-<rid>`, kept 14 days),
     whatever the tests do, and it always uploads HeapScope's logs of the checks (`package-logs-<rid>`).
-  The local gate runs the same tiers. Fixture dumps are never uploaded. The required check ("CI passed") on `develop`
+  Since 5.3, one job on Linux runs the commands of docs/containers.md as written (`build/container-dump.sh`: Docker with
+  Microsoft's default, Alpine and chiseled images, and a pod in a `kind` cluster), and a Windows job opens the first of those dumps
+  (`build/check-linux-dump.sh`: refused, opened with a download, opened again without, purged; and `CrossSystemDacTests`).
+  The local gate runs the same tiers, but not these two jobs. No fixture dump is uploaded but the one handed to that Windows job, from a
+  container that gets nothing of the runner's environment, kept a day (owner, 2026-12-24). The required check ("CI passed") on `develop`
   and `main` is a repository setting the owner applies (the ruleset "Protect main and develop"); confirmed on 2026-11-26
   (sprint 4.8, M14) with `gh api repos/klundt-org/HeapScope/rulesets`, which showed no tag ruleset yet. Check it again after any
   change to the job names in `ci.yml`: a required check that no job reports any more leaves every PR waiting.
@@ -786,12 +796,13 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   attaches nothing (`publish` is off by default). The architecture test `ReleaseWorkflowTests` holds the workflow to these
   rules. Security reports: `SECURITY.md`.
 - .NET servicing (sprint 4.8, peer review 4.5 M14). The released builds are self-contained, so they carry the .NET runtime of the SDK
-  that built them, and the CLI's dotnet tool runs on the user's installed .NET 10. Each monthly .NET servicing release (usually the
+  that built them, and the CLI's dotnet tool runs on the user's installed .NET 10, or a newer one when .NET 10 is missing (5.2). Each monthly .NET servicing release (usually the
   second Tuesday) is taken within two weeks: the SDK is updated on the development machines and CI's `setup-dotnet` follows
   `global.json`; Dependabot's updates of the `Microsoft.Extensions.*` and `System.*` packages are merged once CI passes, with
-  THIRD-PARTY-NOTICES.md updated in the same PR (`ThirdPartyNoticesTests` fails until it is). When a servicing release fixes a
+  THIRD-PARTY-NOTICES.md updated in the same PR (`ThirdPartyNoticesTests` fails until it is): `dotnet run build/update-notices.cs` brings
+  its versions, and those of ARCHITECTURE.md 14, to the ones restored (5.2). When a servicing release fixes a
   security issue in a part HeapScope ships, the next release follows within two weeks, whatever the sprint, and its notes name
-  the runtime it carries. The dumps HeapScope analyzes are another matter: the known answers are checked on .NET 8, 9 and 10
+  the runtime it carries. The dumps HeapScope analyzes are another matter: the known answers are checked on .NET 8 to 11
   (`TestedRuntimes`), kept after Microsoft's end of support for as long as the fixtures can be captured, since services run old
   runtimes; a new major version opens with the note that its answers are not checked until a sprint adds its known answers.
 - Single points of failure, and what the owner holds (sprint 4.8, M14). Written down so a lost account or machine is a known

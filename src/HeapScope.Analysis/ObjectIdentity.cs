@@ -87,6 +87,39 @@ public sealed class ObjectIdentity
 
     public bool SurvivedInBaseline(int objectIndex) => (_survivedInBaseline[objectIndex >> 6] & (1UL << (objectIndex & 63))) != 0;
 
+    /// <summary>Whether so few frozen objects are at their addresses that the snapshots are of two runs (under 20 say nothing).</summary>
+    public static bool IsAnotherRun(long baselineFrozen, long frozenSurvivors) => baselineFrozen >= 20 && frozenSurvivors * 2 < baselineFrozen;
+
+    /// <summary>As <see cref="IsAnotherRun(long, long)"/>, from the frozen objects alone: no match of the whole heaps and no memory for one.</summary>
+    public static bool IsAnotherRun(HeapGraph baseline, HeapGraph current)
+    {
+        ArgumentNullException.ThrowIfNull(baseline);
+        ArgumentNullException.ThrowIfNull(current);
+        var kinds = baseline.HeapKinds.Span;
+        var addresses = baseline.Addresses.Span;
+        var types = baseline.TypeIndices.Span;
+        var currentAddresses = current.Addresses.Span;
+        long frozen = 0, kept = 0;
+        for (var o = 0; o < kinds.Length; o++)
+        {
+            if (kinds[o] != HeapKind.Frozen)
+            {
+                continue;
+            }
+
+            frozen++;
+            var at = currentAddresses.BinarySearch(addresses[o]);
+            if (at >= 0 && current.HeapKinds.Span[at] == HeapKind.Frozen
+                && current.Types.MethodTables.Span[current.TypeIndices.Span[at]] == baseline.Types.MethodTables.Span[types[o]]
+                && current.GetSize(at) == baseline.GetSize(o))
+            {
+                kept++;
+            }
+        }
+
+        return IsAnotherRun(frozen, kept);
+    }
+
     /// <summary>Matches the objects of <paramref name="baseline"/> and <paramref name="current"/>.</summary>
     public static ObjectIdentity Match(HeapGraph baseline, HeapGraph current, CancellationToken cancellationToken = default)
     {

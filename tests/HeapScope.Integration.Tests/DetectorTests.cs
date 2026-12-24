@@ -119,6 +119,14 @@ public sealed class DetectorTests : IClassFixture<DetectorRuns>, IAsyncDisposabl
 
         // Sprint 3.5: every waiting call's work is reachable, and every finalizable item waits on the finalizer queue.
         dump.Instances("Fixtures.Leaks.PendingWork").Count(o => reachable.Contains(o.Address)).ShouldBe(items);
+
+        // Sprint 5.2: the same for the method compiled as runtime async, and on .NET 11 it really is one. Its known answer is the same
+        // on every runtime, so a compiler that stopped honoring the attribute would leave the feature untested.
+        dump.Instances("Fixtures.Leaks.QueuedWork").Count(o => reachable.Contains(o.Address)).ShouldBe(items);
+        var waiting = dump.Heap.EnumerateObjects().Where(o => reachable.Contains(o.Address) && o.Type?.Name is not null).ToList();
+        var runtimeAsync = TestPaths.FixtureRuntimeMajor >= 11;
+        waiting.Exists(o => o.Type!.Name!.Contains("<WaitForTurnAsync>d__", StringComparison.Ordinal)).ShouldBe(!runtimeAsync);
+        (waiting.Count(o => o.Type!.Name!.StartsWith("Continuation_", StringComparison.Ordinal)) >= items).ShouldBe(runtimeAsync);
         dump.Heap.EnumerateFinalizerRoots().Count(r => r.Object.Type?.Name == "Fixtures.Leaks.FinalizableItem").ShouldBe(items);
     }
 

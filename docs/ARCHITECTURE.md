@@ -4,7 +4,7 @@ Status: living document. Every sprint updates it to match what was actually buil
 
 ## 1. Purpose, scope, non-goals
 
-**Purpose.** HeapScope is a desktop memory profiler for .NET applications (.NET 5 and later, ADR-002) on Windows,
+**Purpose.** HeapScope is a desktop memory profiler for .NET applications (.NET 8 to 11; 5 to 7 open unchecked, ADR-002) on Windows,
 Linux and macOS (ADR-025; capture on Windows, Linux and, untested, macOS). It replaces the core of JetBrains dotMemory for one primary
 workflow: a memory leak is suspected in an ASP.NET Core API, the developer runs the API locally, replays representative
 traffic, takes snapshots over time, and uses HeapScope to find what is growing and why it is retained.
@@ -23,7 +23,7 @@ traffic, takes snapshots over time, and uses HeapScope to find what is growing a
 
 **Non-goals (for now).**
 - .NET Framework targets (backlog).
-- Reading a dump on another system than the one that took it, containers' own tooling, remote machines (backlog).
+- Reading a dump on another system than the one that took it (but a Linux dump on Windows, ADR-017), containers' own tooling, remote machines (backlog).
 - Native memory analysis beyond an overview (backlog).
 - Uploading anything. HeapScope never sends data off the machine; a shared result is a file the user passes on.
 - Dumps larger than the Medium tier (see section 10). The Large tier is a backlog item.
@@ -201,14 +201,15 @@ perf/
 fixtures/
   Leaks                        Shared leak implementations and semantic fixtures (namespace Fixtures.Leaks).
                                Leaks, LeakyApi and LeakyConsole build for net8.0, net9.0 and net10.0 (sprint 4.7;
-                               HEAPSCOPE_FIXTURE_RUNTIME picks the one the tests run).
+                               HEAPSCOPE_FIXTURE_RUNTIME picks the one the tests run), and for net11.0 by its own SDK
+                               (build/net11-fixtures.sh, sprint 5.2).
   LeakyApi                     ASP.NET Core API with switchable, scalable leaks.
   LeakyConsole                 Minimal console leaker for fast tests.
   LoadGen                      Load generator for LeakyApi; also captures dumps for the scripts.
   DenseHeap                    Grows a dense heap of real Roslyn compiler objects (about 3 references per object)
                                to a target size and waits to be dumped (sprint 1.2).
   LeakyWpf                     A WPF app in code only (no window shown) that makes the WPF leaks and their live look-alikes
-                               (sprint 4.12); net8.0, net9.0 and net10.0-windows (4.13) with Windows targeting, run on Windows only.
+                               (sprint 4.12); net8.0, net9.0, net10.0 (4.13) and net11.0-windows (5.2) with Windows targeting, run on Windows only.
   KnownAnswers                 One JSON file per leak: what the analysis must find.
   scripts/                     Scripts producing Small and Medium sample dumps.
 ```
@@ -382,19 +383,19 @@ The table matches `Directory.Packages.props`, the authoritative list.
 
 | Package | Version | License | Used by |
 |---|---|---|---|
-| Microsoft.Extensions.Hosting (+ Abstractions, Logging.Abstractions, Options) | 10.0.15 | MIT | Worker, Application, Capture, Cli, UI |
-| System.IO.Hashing | 10.0.15 | MIT | Storage, Analysis |
-| StreamJsonRpc | 2.26.150 | MIT | Worker, Application |
+| Microsoft.Extensions.Hosting (+ Abstractions, Logging.Abstractions, Options) | 10.0.16 | MIT | Worker, Application, Capture, Cli, UI |
+| System.IO.Hashing | 10.0.16 | MIT | Storage, Analysis |
+| StreamJsonRpc | 2.26.154 | MIT | Worker, Application |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | UI.ViewModels, UI |
-| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless | 12.2.0 | MIT (natives: ANGLE BSD-3, SkiaSharp and HarfBuzzSharp MIT; SkiaSharp's native library in published builds is HeapScope's own build without the DNG SDK and piex, ADR-038) | UI, UI tests (2.3.6) |
-| Avalonia.Fonts.Inter | 12.2.0 | MIT (the Inter typeface in it is SIL OFL 1.1, allowed for fonts; ADR-040) | UI (shipped since 3.10) |
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Headless | 12.2.2 | MIT (natives: ANGLE BSD-3, SkiaSharp and HarfBuzzSharp MIT; SkiaSharp's native library in published builds is HeapScope's own build without the DNG SDK and piex, ADR-038) | UI, UI tests (2.3.6) |
+| Avalonia.Fonts.Inter | 12.2.2 | MIT (the Inter typeface in it is SIL OFL 1.1, allowed for fonts; ADR-040) | UI (shipped since 3.10) |
 | Avalonia.Controls.DataGrid | 12.1.2 | MIT | UI (2.3.6) |
-| System.CommandLine | 2.0.15 | MIT | Cli |
+| System.CommandLine | 2.0.16 | MIT | Cli |
 | Microsoft.Diagnostics.Runtime (ClrMD) | 4.2.751201 | MIT | Loaders.ClrMd |
 | Microsoft.Diagnostics.NETCore.Client | 0.2.750501 | MIT | Capture |
 | Microsoft.Diagnostics.Tracing.TraceEvent | 4.0.2 | MIT | Capture (Loaders.GcDump in 1.8, Loaders.Trace in 2.5) |
-| Microsoft.CodeAnalysis.CSharp | 5.12.0 | MIT | DenseHeap fixture |
-| xunit.v3 | 4.0.3 | Apache 2.0 | tests |
+| Microsoft.CodeAnalysis.CSharp | 5.13.0 | MIT | DenseHeap fixture |
+| xunit.v3 | 4.0.4 | Apache 2.0 | tests |
 | Shouldly | 4.3.0 | BSD 3-Clause | tests |
 
 Tests run on Microsoft.Testing.Platform (`global.json` opts in), which xunit.v3 4.x requires with the .NET 10

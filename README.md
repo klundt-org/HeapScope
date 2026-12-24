@@ -6,7 +6,7 @@
 
 Powered by [HeapScope](https://github.com/klundt-org/HeapScope) by Ray Klundt.
 
-A free, open source memory profiler for .NET 5 and later, as a desktop app and a command line tool. It runs on Windows and
+A free, open source memory profiler for .NET 8 to 11, as a desktop app and a command line tool. It runs on Windows and
 Linux, with macOS packages built and checked on Linux and awaiting validation on a Mac, and your memory dumps never leave your machine.
 
 [Install it](INSTALL.md) | [User guide](docs/USER-GUIDE.md) | [Release notes](RELEASE-NOTES.md)
@@ -138,8 +138,8 @@ HeapScope is in pre-release. Plainly:
   which awaits validation on a Mac too.
 - **Unsigned builds.** Windows SmartScreen will warn you. [INSTALL.md](INSTALL.md) shows how to check a download against its
   checksums and build provenance.
-- **Modern .NET only.** It analyzes .NET 5 and later, not .NET Framework. Its answers are checked on every change against
-  dumps of .NET 8, 9 and 10; a full dump of another version opens with a note that its answers are not checked. A heap dump of
+- **.NET 8 to 11.** Its answers are checked on every change against dumps of these versions. A full dump of .NET 5, 6 or 7, or of
+  a newer version, opens with a note that its answers are not checked. .NET Framework and .NET Core are not supported. A heap dump of
   .NET 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static fields: take a full dump.
 - **A size limit.** It is built for dumps up to about 8 GB and 50 million objects, and measured so far up to 4.4 GB and 58
   million objects. Larger ones are not a target yet.
@@ -169,6 +169,7 @@ Or build it from source:
 
 - [User guide](docs/USER-GUIDE.md): how each part works, the shortcuts and filters, logs and getting help.
 - [Install](INSTALL.md) and [release notes](RELEASE-NOTES.md).
+- [A dump from a container](docs/containers.md): taking one with Docker or Kubernetes, and opening a Linux dump on Windows.
 - [Trying HeapScope](docs/trial.md): what to try before the first full release, how to report it, and what is known not to work.
 - [The command line's JSON output](docs/cli-output.md): what a script can rely on.
 - [Developer guide](docs/DEVELOPER.md), [architecture](docs/ARCHITECTURE.md) and [how to contribute](CONTRIBUTING.md).

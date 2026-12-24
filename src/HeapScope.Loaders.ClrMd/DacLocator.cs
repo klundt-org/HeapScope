@@ -21,6 +21,7 @@
 //
 // Commercial licenses are available. See COMMERCIAL.md.
 
+using System.Buffers.Binary;
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using HeapScope.Core;
@@ -423,21 +424,114 @@ public static class DacLocator
     }
 
     /// <summary>
-    /// Why a dump of <paramref name="dumpPlatform"/> and <paramref name="dumpArchitecture"/> cannot be read by this process,
-    /// or null: the DAC runs inside the worker, so it must match the worker's architecture; another system's dump needs a
-    /// cross-platform DAC, which only the symbol server provides.
+    /// Why a dump of <paramref name="dumpArchitecture"/> cannot be read by this process, or null: the DAC runs inside the worker,
+    /// so it must match the worker's architecture, wherever it comes from.
     /// </summary>
-    public static string? Mismatch(OSPlatform dumpPlatform, Architecture dumpArchitecture, OSPlatform platform, Architecture host, bool symbolServerAllowed)
+    public static string? OtherArchitecture(Architecture dumpArchitecture, Architecture host) =>
+        // HeapScope's releases are x64 only (ADR-039); the dotnet tool runs as its machine's architecture.
+        dumpArchitecture == host
+            ? null
+            : $"This dump comes from an {dumpArchitecture} process and HeapScope runs as {host}: open it on an {dumpArchitecture} machine with HeapScope's dotnet tool, or with a build of HeapScope from source for {dumpArchitecture}.";
+
+    /// <summary>
+    /// Why a dump of another system is not opened when nothing was downloaded for it and nothing may be. Microsoft's symbol server has a
+    /// DAC that runs on Windows and reads a Linux dump, so that refusal names the opt-in; no other pair has one.
+    /// </summary>
+    public static string OtherSystem(OSPlatform dumpPlatform, OSPlatform platform) =>
+        dumpPlatform == OSPlatform.Linux && platform == OSPlatform.Windows
+            ? "This dump comes from Linux and HeapScope runs on Windows. To open it here, HeapScope needs a file from Microsoft (the DAC for this dump's .NET): turn on Download missing DACs from Microsoft on the Settings page, or add --allow-symbol-server on the command line, then open the dump again. "
+                + "Microsoft is asked for files by name and build id; the dump's contents are never sent. Or open it with HeapScope or heapscope-cli on Linux."
+            : $"This dump comes from {SystemName(dumpPlatform)} and HeapScope runs on {SystemName(platform)}: open it with HeapScope or heapscope-cli on {SystemName(dumpPlatform)}.";
+
+    /// <summary>
+    /// Why a dump of another system is not opened although downloads are on: the server gave nothing, which is how it answers for a .NET
+    /// that Microsoft did not build, or it could not be asked (<paramref name="failure"/>).
+    /// </summary>
+    public static string OtherSystemNotDownloaded(OSPlatform dumpPlatform, OSPlatform platform, string? failure)
     {
-        if (dumpArchitecture != host)
+        var there = $"open the dump with HeapScope or heapscope-cli on {SystemName(dumpPlatform)}";
+        return failure is not null
+            ? $"The file HeapScope needs to read this {SystemName(dumpPlatform)} dump on {SystemName(platform)} could not be downloaded from Microsoft: {failure.TrimEnd('.')}. Check the network and open the dump again, or {there}."
+            : $"Microsoft has no file for reading this {SystemName(dumpPlatform)} dump on {SystemName(platform)}. "
+                + (dumpPlatform == OSPlatform.Linux ? "That is usual for a .NET built by a Linux distribution, such as Ubuntu's own package. " : string.Empty)
+                + $"Please {there}. If this computer cannot reach msdl.microsoft.com, that can be the reason too.";
+    }
+
+    /// <summary>Why nothing can be downloaded: HeapScope's own folder for it cannot be used, which no network fixes.</summary>
+    public static string NoDownloadFolder(string folder, string why) =>
+        $"HeapScope cannot download the file it needs to read this dump (the DAC), because its folder for downloads cannot be used: {folder}: {why.TrimEnd('.')}. "
+        + "Make that folder usable, then open the dump again.";
+
+    /// <summary>
+    /// A DAC downloaded before into <paramref name="folder"/>, laid out as the symbol server is (<c>name/key/name</c>), or null: its key ends
+    /// with <paramref name="buildId"/>, the identity it is archived under, or, without one, its PE time stamp and size are the dump's.
+    /// </summary>
+    /// <param name="damaged">A file of that identity that is cut short, as a download that was stopped leaves it; never returned.</param>
+    public static string? FindDownloaded(string folder, string fileName, byte[]? buildId, int timeStamp, int imageSize, out string? damaged)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        damaged = null;
+        var name = RecordedPath.FileName(fileName);
+        if (name.Length == 0 || !IsLocalFixedPath(folder) || (buildId is not { Length: > 0 } && timeStamp == 0 && imageSize == 0))
         {
-            // HeapScope's releases are x64 only (ADR-039); the dotnet tool runs as its machine's architecture.
-            return $"This dump comes from an {dumpArchitecture} process and HeapScope runs as {host}: open it on an {dumpArchitecture} machine with HeapScope's dotnet tool, or with a build of HeapScope from source for {dumpArchitecture}.";
+            return null;
         }
 
-        return dumpPlatform != platform && !symbolServerAllowed
-            ? $"This dump comes from {SystemName(dumpPlatform)} and HeapScope runs on {SystemName(platform)}: open it with HeapScope or heapscope-cli on {SystemName(dumpPlatform)}."
-            : null;
+        var id = buildId is { Length: > 0 } ? Convert.ToHexStringLower(buildId) : null;
+        foreach (var directory in EnumerateDirectories(Path.Combine(folder, name)))
+        {
+            var candidate = Path.Combine(directory, name);
+            if (id is not null ? Path.GetFileName(directory).EndsWith(id, StringComparison.OrdinalIgnoreCase) && File.Exists(candidate) : IsReadableImage(candidate) && Matches(candidate, timeStamp, imageSize))
+            {
+                switch (IsWholeImage(candidate))
+                {
+                    case true: return candidate;
+                    case false: damaged = candidate; break;
+                    default: break; // In use, perhaps by the HeapScope that is downloading it now.
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// True when the file is as long as its own headers say: a PE image's sections and signature, a 64-bit ELF image's section headers, which
+    /// are its last part. A Mach-O image is taken as it is. Null when the file cannot be opened, which says nothing about it.
+    /// </summary>
+    public static bool? IsWholeImage(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Span<byte> header = stackalloc byte[64];
+            stream.ReadExactly(header);
+            if (header[..2].SequenceEqual("MZ"u8))
+            {
+                stream.Position = 0;
+                using var reader = new PEReader(stream);
+                var signature = reader.PEHeaders.PEHeader?.CertificateTableDirectory ?? default;
+                return reader.PEHeaders.SectionHeaders.All(s => (long)s.PointerToRawData + s.SizeOfRawData <= stream.Length)
+                    && (long)signature.RelativeVirtualAddress + signature.Size <= stream.Length;
+            }
+
+            if (header[..4].SequenceEqual("\x7fELF"u8))
+            {
+                var sections = BinaryPrimitives.ReadUInt64LittleEndian(header[40..]);
+                var size = (ulong)BinaryPrimitives.ReadUInt16LittleEndian(header[58..]) * BinaryPrimitives.ReadUInt16LittleEndian(header[60..]);
+                return sections <= (ulong)stream.Length && size <= (ulong)stream.Length - sections;
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is EndOfStreamException or BadImageFormatException)
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static string SystemName(OSPlatform platform) =>

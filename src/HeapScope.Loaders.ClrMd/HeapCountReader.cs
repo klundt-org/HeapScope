@@ -33,8 +33,8 @@ namespace HeapScope.Loaders.ClrMd;
 /// </summary>
 internal sealed class HeapCountReader(IDataReader reader) : IDataReader
 {
-    private readonly HashSet<ulong> _seen = [];
-    private int _watched;
+    private readonly Dictionary<ulong, int> _seen = [];
+    private (int Least, int Most) _watched;
     private ulong _shownAt;
     private int _shown;
 
@@ -50,14 +50,19 @@ internal sealed class HeapCountReader(IDataReader reader) : IDataReader
 
     public int PointerSize => reader.PointerSize;
 
-    /// <summary>Records from now on where <paramref name="value"/> is read as a 32-bit number.</summary>
-    public void Watch(int value) => _watched = value;
-
-    /// <summary>The addresses recorded since <see cref="Watch"/>, which ends.</summary>
-    public IReadOnlyCollection<ulong> Seen()
+    /// <summary>Records from now on where a 32-bit number from <paramref name="least"/> (over 0) to <paramref name="most"/> is read.</summary>
+    public void Watch(int least, int most)
     {
-        _watched = 0;
-        return [.. _seen];
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(least);
+        _seen.Clear();
+        _watched = (least, most);
+    }
+
+    /// <summary>The addresses recorded since <see cref="Watch"/>, which ends, with the number read at each.</summary>
+    public IReadOnlyDictionary<ulong, int> Seen()
+    {
+        _watched = default;
+        return new Dictionary<ulong, int>(_seen);
     }
 
     /// <summary>Shows <paramref name="value"/> at <paramref name="address"/> from now on.</summary>
@@ -77,9 +82,10 @@ internal sealed class HeapCountReader(IDataReader reader) : IDataReader
     public int Read(ulong address, Span<byte> buffer)
     {
         var read = reader.Read(address, buffer);
-        if (_watched != 0 && read == sizeof(int) && buffer.Length == sizeof(int) && MemoryMarshal.Read<int>(buffer) == _watched)
+        if (_watched.Most != 0 && read == sizeof(int) && buffer.Length == sizeof(int)
+            && MemoryMarshal.Read<int>(buffer) is var number && number >= _watched.Least && number <= _watched.Most)
         {
-            _seen.Add(address);
+            _seen[address] = number;
         }
 
         if (_shownAt >= address && _shownAt != 0 && read >= sizeof(int) && _shownAt - address <= (ulong)(read - sizeof(int)))

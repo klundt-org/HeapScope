@@ -94,6 +94,17 @@ public sealed record ClrMdLoaderOptions
     public Action<DacChoice>? DacChosen { get; init; }
 
     /// <summary>
+    /// Told why no DAC was used, with the version, the identity looked for and where: the refusal itself is short. The worker logs it.
+    /// </summary>
+    public Action<string>? DacMissing { get; init; }
+
+    /// <summary>
+    /// Told each request to Microsoft's symbol server and its outcome, and anything that kept downloads or a file downloaded before from
+    /// being used. The worker logs it as a warning.
+    /// </summary>
+    public Action<string>? DownloadNote { get; init; }
+
+    /// <summary>
     /// Whether the DAC with this SHA-256 (lower-case hex) may be loaded from next to the dump. A DAC there
     /// came with the dump, so it is native code from whoever made the dump: it is loaded only when the user trusted it or
     /// HeapScope's own capture copied it. Null trusts none.
@@ -105,6 +116,12 @@ public sealed record ClrMdLoaderOptions
     /// the file hashed. Null: <c>HeapScope/dac</c> in the user's local application data.
     /// </summary>
     public string? TrustedDacCopyFolder { get; init; }
+
+    /// <summary>
+    /// The folder downloads go to, and where a DAC downloaded before is found, with downloads on or off. Null:
+    /// <see cref="HeapScope.Core.HeapScopeFolders.Downloads"/> of the default folders.
+    /// </summary>
+    public string? DownloadFolder { get; init; }
 
     /// <summary>
     /// Whether the GC handles of a Server GC process are walked a second time (configuration <c>Worker:SecondHandleWalk</c>, default on). Off, they count as not checked: for a dump the walk cannot get through.

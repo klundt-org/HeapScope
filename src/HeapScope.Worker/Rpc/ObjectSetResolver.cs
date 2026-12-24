@@ -351,7 +351,7 @@ internal sealed class ObjectSetResolver(
         };
         var graph = snapshot.Graph;
         var set = await Task.Run(() => Reserved(snapshotId, graph, () => ObjectSet.OfIndices(graph, identity.Select(inner, kind).AsSpan())), cancellationToken).ConfigureAwait(false);
-        return (set, string.Create(CultureInfo.InvariantCulture, $"{set.Count} of the inner set's {inner.Count} objects are {change.ToString().ToLowerInvariant()} against snapshot {otherId} ({identity.Survivors} objects matched by address in all)"));
+        return (set, string.Create(CultureInfo.InvariantCulture, $"{set.Count} of the inner set's {inner.Count} objects are {change.ToString().ToLowerInvariant()} against snapshot {otherId} ({identity.Survivors} objects matched by address in all){(IdentityMatcher.OrderCaution(baseline, current) is { } order ? ". " + order : string.Empty)}"));
     }
 
     /// <summary>The members of a Similar Retention group: the inner set grouped again, then the group at the spec's rank.</summary>

@@ -40,6 +40,8 @@ internal readonly record struct LeftOutHandle(ulong Address, ClrHandleKind Kind,
 /// it holds (a quarter of 12,000, measured at 18 of 24 heaps). The walk is repeated with a reader that shows a larger heap count for
 /// its length. That number is found by what it does: shown as none it leaves no handle. A count past the tables fails and is not used, and
 /// a handle whose objects are none of the heap's is dropped. Complete is said only of a walk that reached the last table.
+/// .NET 11 walks one table per processor itself, so no heap count drives its walk: there the number that does is looked for among
+/// the larger ones it reads, and the same search from it shows that the walk ended where the tables do.
 /// </summary>
 internal static class HandleTables
 {
@@ -92,36 +94,31 @@ internal static class HandleTables
 
         // The file the first runtime was created with, which accepted it: the version check was done, or skipped for a build id, there.
         using var second = clr.CreateRuntime(dacPath, ignoreMismatch: true);
-        reader.Watch(heaps);
+        reader.Watch(1, MostHeaps);
         ulong[] known = [.. Handles().Select(static h => h.Address).Distinct().Order()];
 
-        // The heap count is a number of the runtime's own module, or of its GC's, that the walk reads.
+        // The number of tables walked is one of the runtime's own module, or of its GC's, that the walk reads: the heap count, or
+        // since .NET 11 the processors, which any other number is tried for.
         var modules = target.DataReader.EnumerateModules().Where(static m => Path.GetFileName(m.FileName) is { } name
             && (name.Contains("coreclr", StringComparison.OrdinalIgnoreCase) || name.Contains("clrgc", StringComparison.OrdinalIgnoreCase))).Append(clr.ModuleInfo).ToList();
-        var places = reader.Seen().Where(a => modules.Any(m => a >= m.ImageBase && a < m.ImageBase + (ulong)Math.Max(0, m.ImageSize))).Order().ToList();
-        var driving = places.Where(Drives).ToList();
-        if (known.Length == 0 || driving.Count == 0)
+        var places = reader.Seen().Where(p => modules.Any(m => p.Key >= m.ImageBase && p.Key < m.ImageBase + (ulong)Math.Max(0, m.ImageSize))).OrderBy(static p => p.Key).ToList();
+        var searches = Choose(places, heaps, Drives, p => Search(p.Value, processors, count => At(p.Key, count)));
+        if (known.Length == 0 || searches.Count == 0)
         {
-            return new Result([], new HandleWalk(HandleWalkOutcome.Unknown, heaps, heaps, processors, 0, string.Create(CultureInfo.InvariantCulture, $"none of {places.Count} places is the heap count ({known.Length} handles by the runtime's own walk, {walks} walks, {clock.Elapsed.TotalSeconds:N1} s)")));
+            return new Result([], new HandleWalk(HandleWalkOutcome.Unknown, heaps, heaps, processors, 0, string.Create(CultureInfo.InvariantCulture, $"none of {places.Count} places is the number of tables walked ({known.Length} handles by the runtime's own walk, {walks} walks, {clock.Elapsed.TotalSeconds:N1} s)")));
         }
 
-        // A place no count ends and that adds nothing (a number that only turns the walk on) is not the heap count when another can be.
-        var searches = driving.ConvertAll(a => (Place: a, Search: Search(heaps, processors, count => At(a, count))));
-        if (searches.Exists(static s => !s.Search.Endless))
-        {
-            searches.RemoveAll(static s => s.Search.Endless && s.Search.Best.LeftOut.Count == 0);
-        }
-
-        var (counted, search) = searches.MaxBy(static s => s.Search.Best.LeftOut.Count);
+        var (counted, walked, search) = searches.MaxBy(static s => s.Search.Best.LeftOut.Count);
         var leftOut = search.Best.LeftOut;
         var several = leftOut.Count == 0 && searches.Count > 1;
         var outcome = Judge(search.Tables, processors, leftOut.Count, search.Doubt || several);
-        var doubt = search.Doubt ? ", in doubt: " + (search.Why ?? "no count ends the walk") : several ? ", in doubt: more than one place can be the heap count" : string.Empty;
+        var doubt = search.Doubt ? ", in doubt: " + (search.Why ?? "no count ends the walk") : several ? ", in doubt: more than one place can be the number of tables"
+            : search.Tables < processors ? string.Create(CultureInfo.InvariantCulture, $", in doubt: ended at {search.Tables} tables, fewer than the {processors} processors") : string.Empty;
         return new Result(
             leftOut,
             new HandleWalk(outcome, heaps, search.Tables, processors, leftOut.Count, string.Create(
                 CultureInfo.InvariantCulture,
-                $"{known.Length} by the runtime's own walk, walked again at 0x{counted:x} ({places.Count} places, {driving.Count} drive the walk, {searches.Count} can be the heap count), ending at {search.Tables} tables{doubt}; added {Kinds(leftOut)}; {search.Best.Unnamed} of a kind without a name and {search.Best.Dropped} of no object not used; {walks} walks, {clock.Elapsed.TotalSeconds:N1} s")));
+                $"{known.Length} by the runtime's own walk, which walks {walked} tables, walked again at 0x{counted:x} ({places.Count} places, {searches.Count} can be the number of tables, this one {(walked == heaps ? "the heap count" : "another number, and no heap count ends the walk")}), ending at {search.Tables} tables{doubt}; added {Kinds(leftOut)}; {search.Best.Unnamed} of a kind without a name and {search.Best.Dropped} of no object not used; {walks} walks, {clock.Elapsed.TotalSeconds:N1} s")));
 
         // Every handle by the count shown, the walk and the token counted.
         IEnumerable<ClrHandle> Handles()
@@ -145,8 +142,8 @@ internal static class HandleTables
             }
         }
 
-        // Shown as none, the heap count leaves no handle; shown as one of several, it leaves some.
-        bool Drives(ulong place) => Count(place, 0, most: 1) == 0 && (heaps == 1 || Count(place, 1, most: int.MaxValue) is > 0 and var some && some <= known.Length);
+        // Shown as none, the number of tables leaves no handle; shown as one of several, it leaves some.
+        bool Drives(ulong place, int value) => Count(place, 0, most: 1) == 0 && (value == 1 || Count(place, 1, most: int.MaxValue) is > 0 and var some && some <= known.Length);
 
         int Count(ulong place, int shown, int most)
         {
@@ -212,6 +209,31 @@ internal static class HandleTables
         }
 
         bool IsObject(ulong address) => address == 0 || runtime.Heap.GetObject(address) is { IsValid: true };
+    }
+
+    /// <summary>
+    /// The places that can be the number of tables, with their searches: those equal to the heap count, and when no count ends any of
+    /// theirs, the larger numbers too (.NET 11 walks a table per processor). Never a smaller one: a process has a table for each heap,
+    /// so a small number that ends the walk would call one that left handles out whole.
+    /// </summary>
+    internal static List<(ulong Place, int Walked, Searched Search)> Choose(IReadOnlyList<KeyValuePair<ulong, int>> places, int heaps, Func<ulong, int, bool> drives, Func<KeyValuePair<ulong, int>, Searched> search)
+    {
+        var found = Of(p => p == heaps);
+        if (found.TrueForAll(static s => s.Search.Endless))
+        {
+            found.AddRange(Of(p => p > heaps));
+        }
+
+        // A place no count ends and that adds nothing (a number that only turns the walk on) is not the number when another can be.
+        if (found.Exists(static s => !s.Search.Endless))
+        {
+            found.RemoveAll(static s => s.Search.Endless && s.Search.Best.LeftOut.Count == 0);
+        }
+
+        return found;
+
+        List<(ulong Place, int Walked, Searched Search)> Of(Func<int, bool> number) =>
+            [.. places.Where(p => number(p.Value) && drives(p.Key, p.Value)).Select(p => (p.Key, p.Value, search(p)))];
     }
 
     // The handles by kind, for the log.

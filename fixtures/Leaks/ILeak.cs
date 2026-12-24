@@ -61,6 +61,7 @@ public static class LeakCatalog
         new TimerLeak(),
         new DisposedReferencedLeak(),
         new PendingAsyncLeak(),
+        new PendingRuntimeAsyncLeak(),
         new FinalizerBacklogLeak(),
     ];
 

@@ -106,7 +106,9 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   the end of the file; such a core loses CompleteGraph and ExactCounts like a truncated minidump), a core's capture time
   from the file's write time marked `SnapshotFacts.CaptureTimeFromFile` with a note, loader version 3 [2.3.5]; `ClrMdDumpLoader.ProcessNameOf`: the executable's path the dump records, else its modules, and which rule chose it, loader version 4 [3.10]; `HandleTables` and `HeapCountReader`: the GC handles the runtime's walk leaves out, loader version 5 [4.5]; .NET 8's static storage named, thread statics named by their field (struct ones at their box) and `SnapshotFacts.StaticsChecked`, loader version 8 [4.7];
   `UnixLocalPath` (the local path rule on Linux and macOS: the mount holding the path, links resolved) [2.3.5];
-  `DacLocator` and `LocalOnlyFileLocator` (the matching DAC from local folders only, ADR-017, section 6.3) [0.1, 1.2];
+  `DacLocator` and `LocalOnlyFileLocator` (the matching DAC from local folders only, ADR-017, section 6.3) [0.1, 1.2], one downloaded
+  before and the words for a dump of another system, and `SymbolServerLocator` (ClrMD's downloading locator, each request and
+  failure reported from its trace) [5.3];
   a DAC next to the dump only once trusted by its SHA-256 and loaded from a private copy (`BesideDumpDirectories`,
   `UntrustedDacException`, ADR-035) [3.6], searched in every `dac/` folder beside the dump [4.1 review];
   the DAC of the system HeapScope runs on, matched on Linux and macOS by `ImageIdentity` (ELF GNU build id, Mach-O
@@ -379,13 +381,13 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   dominators as the worker computes them, in either mode [2.3]; `stack-roots` (diagnostic: stack roots per thread);
   `ui-stalls` (WPR recordings of the UI split by cause, `UiStallAttribution`, tested in tests/HeapScope.Benchmarks.Tests)
   and `cpu-profile` (where a process's busiest thread spent a recording) [3.12].
-- **Leak detectors [2.6, ADR-020 amended].** Analysis: `Inspections/Detectors/`, a file per detector since 3.8 (peer review P19), with `DetectorGraph`, `Fields`, `Readers`, `TypeTally` and `RuntimeLayouts` (the runtime field names): `GrowingStaticCollectionsDetector`
+- **Leak detectors [2.6, ADR-020 amended].** Analysis: `Inspections/Detectors/`, a file per detector since 3.8 (peer review P19), with `DetectorGraph`, `Fields`, `DelegateLayouts` [5.2], `Readers`, `TypeTally` and `RuntimeLayouts` (the runtime field names): `GrowingStaticCollectionsDetector`
   (a static field's collection counted by its own fields; growth since a baseline, or large without one),
   `EventHandlerLeaksDetector` (subscribers of a publisher type's event field, through the incoming references and
   invocation lists), `TimerLeaksDetector` (active `TimerQueueTimer`s by their callback's target, through
   `System.Timers.Timer`), `DisposedButReferencedDetector` (reachable objects whose disposed flag is set),
   `HttpClientInstancesDetector`, `UndisposedServiceScopesDetector`, and since 3.5 `PendingAsyncMethodsDetector` (with
-  `AsyncMethods.MethodOf`), `FinalizerBacklogDetector` and `TypeGrowthDetector` (ADR-034); `IInspection.Kind`, `UsesBaseline`,
+  `AsyncMethods.MethodOf`, and since 5.2 `AsyncMethods.IsSuspendedCall` with `IObjectReader.ReadSuspendedMethod`, answered by `SuspendedMethods` in Loaders.ClrMd), `FinalizerBacklogDetector` and `TypeGrowthDetector` (ADR-034); `IInspection.Kind`, `UsesBaseline`,
   `UsesReferrers`, `UsesReachable` [3.8]; `InspectionBaseline` and `InspectionContext.Referrers` and `.Reachable`;
   `Retention/Reachability` (a bit per object from the retaining roots other than the finalizer queue,
   `Reachability.Compute`; the worker walks it once per snapshot and supplies it [3.8]) and the
@@ -425,7 +427,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   interval). Cli: `trace --profile allocations` and `AllocationsCommand` (`allocations`). Benchmarks: `allocations`.
 - **Fixtures.** The leak fixtures and known answers (ADR-013), `WasteFixtures` (LeakyConsole `--waste`) and `Waste.json`
   [1.6]. `LeakyWpf` (a WPF app in code only, Windows targeting, run on Windows only: `--leak`, `--count`, `--clean`, `--live`) and `Wpf.json`,
-  checked by `WpfDetectorTests` [4.12; on .NET 8, 9 and 10 and the pile-up since 4.13].
+  checked by `WpfDetectorTests` [4.12; on .NET 8, 9 and 10 and the pile-up since 4.13; on .NET 11 since 5.2].
 - **build/.** The worker deployment targets [0.1]; since 3.6 the scripts CI and the local gate share: `gate.sh` (the
   full gate, bash, replacing 1.9's `gate.ps1`), `test.sh` (a test tier: `fast` or `integration`, projects found rather
   than listed, TRX results), `fixture-dump.sh` (start LeakyConsole, dump it), `publish.sh` (self-contained builds, 2.3.6),

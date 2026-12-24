@@ -131,9 +131,9 @@ internal sealed class SnapshotKinds
 
     private readonly SnapshotKindHandler[] _handlers;
 
-    public SnapshotKinds(WorkerOptions options, Action<DacChoice>? dacChosen = null, Action<string, string>? edgesKeptInMemory = null, Action<WorkerSymbols>? symbolsChanged = null)
+    public SnapshotKinds(WorkerOptions options, Action<DacChoice>? dacChosen = null, Action<string, string>? edgesKeptInMemory = null, Action<WorkerSymbols>? symbolsChanged = null, Action<string>? dacMissing = null, Action<string>? downloadNote = null)
     {
-        _handlers = [new FullDumpKind(options, dacChosen, edgesKeptInMemory, symbolsChanged, _trustedDacs), new GcDumpKind()];
+        _handlers = [new FullDumpKind(options, dacChosen, edgesKeptInMemory, symbolsChanged, _trustedDacs, dacMissing, downloadNote), new GcDumpKind()];
     }
 
     /// <summary>Adds the DACs an open request trusts.</summary>
@@ -159,7 +159,7 @@ internal sealed class SnapshotKinds
     public SnapshotKindHandler ForFile(string path) =>
         SnapshotFileSignature.Detect(path) is { } kind ? For(kind) : throw new SnapshotFormatException(SnapshotFileSignature.DescribeUnknown(path));
 
-    private sealed class FullDumpKind(WorkerOptions options, Action<DacChoice>? dacChosen, Action<string, string>? edgesKeptInMemory, Action<WorkerSymbols>? symbolsChanged, ConcurrentDictionary<string, byte> trustedDacs) : SnapshotKindHandler
+    private sealed class FullDumpKind(WorkerOptions options, Action<DacChoice>? dacChosen, Action<string, string>? edgesKeptInMemory, Action<WorkerSymbols>? symbolsChanged, ConcurrentDictionary<string, byte> trustedDacs, Action<string>? dacMissing, Action<string>? downloadNote) : SnapshotKindHandler
     {
         private readonly Lock _symbolsGate = new();
         private WorkerSymbols? _symbols;
@@ -184,6 +184,10 @@ internal sealed class SnapshotKinds
                 ? new DumpSnapshot(info, capabilities, graph, new ClrMdObjectReader(path, LoaderOptions(), ensureUnchanged))
                 : new DumpSnapshot(info, capabilities, graph, refused);
 
+        // Version 5.2 reads the walk .NET 11 changed; its caches from before stay, since they err on the safe side (ADR-010).
+        private static bool ReadBeforeNet11Handles(IndexCacheMetadata metadata) =>
+            TestedRuntimes.Major(metadata.Info.RuntimeVersion) >= 11 && Version.TryParse(metadata.WriterVersion.Split('-')[0], out var writer) && writer < new Version(5, 2);
+
         public override void AddNotes(IndexCacheMetadata metadata, List<string> notes)
         {
             if (!metadata.Capabilities.HasFlag(SnapshotCapabilities.CompleteGraph))
@@ -194,7 +198,9 @@ internal sealed class SnapshotKinds
             // An older cache, which recorded no walk, has its own note (SnapshotOpener.OlderCacheNote).
             if (metadata.Handles is not null && !HandlesChecked(metadata.Info))
             {
-                notes.Add("HeapScope could not check all GC handles of this Server GC process. Objects held only by a handle, and what they hold, can look unreachable, and leak detectors can miss them. To see what is alive, capture a gcdump while the process runs. To check again, run heapscope-cli open with --rebuild on this dump.");
+                notes.Add("HeapScope could not check all GC handles of this Server GC process. Objects held only by a handle, and what they hold, can look unreachable, and leak detectors can miss them. To see what is alive, capture a gcdump while the process runs. "
+                    + (ReadBeforeNet11Handles(metadata) ? "An older version of HeapScope read this dump, and it could not check .NET 11's GC handles; this version usually can. " : string.Empty)
+                    + "To check again, run heapscope-cli open with --rebuild on this dump.");
             }
 
             // A cache from before loader version 7 recorded no check: its older cache note says it (SnapshotOpener.OlderCacheNote).
@@ -272,8 +278,11 @@ internal sealed class SnapshotKinds
             AllowMicrosoftSymbolServerNow = () => options.Symbols().AllowMicrosoftSymbolServer,
             SecondHandleWalk = options.SecondHandleWalk,
             DacChosen = dacChosen,
+            DacMissing = dacMissing,
+            DownloadNote = downloadNote,
             IsTrustedDac = trustedDacs.ContainsKey,
             TrustedDacCopyFolder = options.Folders.DacCopies,
+            DownloadFolder = options.Folders.Downloads,
             EdgeFolder = options.Folders.Edges,
             EdgesKeptInMemory = edgesKeptInMemory,
 

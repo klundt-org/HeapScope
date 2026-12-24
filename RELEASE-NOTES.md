@@ -9,6 +9,7 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 | Version | Released |
 |---|---|
+| 5.1.0 | 2026-12-06, `v5.1.0` |
 | 4.13.0 | 2026-12-01, `v4.13.0` |
 | 4.12.0 | 2026-12-01, `v4.12.0` |
 | 4.5.0 | 2026-11-25, `v4.5.0` |
@@ -23,6 +24,36 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 | 2.2.0 | 2026-10-25, `v2.2.0` |
 
 Everything else was built on `develop` and first shipped in the next release above it.
+
+## 5.3.0: Linux dumps on Windows (sprint 5.3)
+
+- **Linux container dumps open on Windows**: turn on "Download missing DACs from Microsoft" on the Settings page, or add
+  `--allow-symbol-server`. HeapScope then gets the one file it needs from Microsoft; the dump's contents are never sent. This works for the .NET
+  Microsoft builds, its Alpine images included. For a .NET that a Linux distribution builds, HeapScope says that Microsoft has no such
+  file and that the dump opens on Linux.
+- **A guide**: [docs/containers.md](docs/containers.md) has the commands to take a dump in Docker and Kubernetes.
+- **Downloads are HeapScope's own**: they are kept in its data folder, used again with downloads off, and deleted by Purge all.
+- **Growth between containers**: every container's app is process 1, so HeapScope now looks at the objects that never move to tell two
+  runs apart, and says so. A Linux dump does not record when it was taken, so HeapScope compares such dumps in the order you give and
+  asks you to check it, where it could refuse a copied file before.
+- **.NET 8 to 11** is what HeapScope promises to analyze. Older versions from .NET 5 still open, with a note.
+- A module path in a dump can no longer make HeapScope contact a network share.
+
+## 5.2.0: .NET 11 dumps, and running on .NET 11 (sprint 5.2)
+
+- **.NET 11 dumps**: HeapScope's answers are now checked on every change against dumps of .NET 11, as they are for .NET 8, 9 and 10.
+- **Async calls of .NET 11**: a project can have its async methods compiled the new way (runtime async), which leaves no state machine in
+  the dump. The "Async methods that never complete" detector counts these calls too, by method. Those it cannot name are said as not
+  checked, never as "0 found".
+- **Event handlers**: .NET 11 keeps the subscribers of an event elsewhere, so 5.1 did not see those of an event with more than one, and its
+  WPF value-changed detector stopped with an error. Both read .NET 11 now. If a later .NET moves them again, the detectors say what they did
+  not check.
+- **Server GC processes on .NET 11**: 5.1 always said it could not check all their GC handles, and refused the unreachable objects and
+  type growth. Now it can. A dump first opened with an older version keeps the old answer until you run
+  `heapscope-cli open <dump> --rebuild`; its note says so.
+- **The dotnet tool on .NET 11**: `heapscope-cli` runs on a newer .NET when .NET 10 is not installed. It still uses .NET 10 where it is there.
+- **Show in dominator tree** is off for a row that names no type or object, where it did nothing.
+- Limited: a runtime async method of a generic type shows T for a type argument that is a class, since the dump does not say which.
 
 ## 5.1.0: Steady CI: the recording start and the churn test (sprint 5.1)
 

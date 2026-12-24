@@ -47,6 +47,16 @@ internal static class ClrMdDump
         {
             targetOptions.FileLocator = locator;
         }
+        else if (PrepareDownloadFolder(options, out var unusable) is { } downloads)
+        {
+            // HeapScope's own folder, where Purge all finds it, not ClrMD's shared one.
+            targetOptions.FileLocator = new SymbolServerLocator(path, downloads, options.DownloadNote);
+        }
+        else
+        {
+            options.DownloadNote?.Invoke($"Nothing is downloaded for {path}: the folder for downloads {DownloadFolder(options)} cannot be used: {unusable}");
+            targetOptions.FileLocator = LocalOnlyFileLocator.Instance;
+        }
 
         try
         {
@@ -79,14 +89,12 @@ internal static class ClrMdDump
     {
         ArgumentNullException.ThrowIfNull(clr);
         ArgumentNullException.ThrowIfNull(options);
-        // The DAC that runs on this system: a dump is read with the DAC of the platform HeapScope runs on,
-        // so a Linux dump is read on Linux and a Windows dump on Windows (cross-platform DACs are not searched).
+        // The DAC that runs on this system. A dump of another system needs a DAC made to read it from here, which only
+        // Microsoft's symbol server has.
         var platform = CurrentPlatform();
 
-        // A dump is read by a worker of its own system and architecture (ADR-025): say so before any DAC is looked for or
-        // loaded (a DAC of the wrong architecture would only fail to load with a vaguer message). A
-        // dump of another system can still be read with the symbol server's cross-platform DAC when that is allowed.
-        if (DacLocator.Mismatch(clr.DataTarget.DataReader.TargetPlatform, clr.DataTarget.DataReader.Architecture, platform, RuntimeInformation.ProcessArchitecture, options.DownloadsAllowed) is { } mismatch)
+        // Said before any DAC is looked for or loaded: one of the wrong architecture would only fail to load with a vaguer message.
+        if (DacLocator.OtherArchitecture(clr.DataTarget.DataReader.Architecture, RuntimeInformation.ProcessArchitecture) is { } mismatch)
         {
             throw new RuntimeComponentMissingException(mismatch);
         }
@@ -94,13 +102,13 @@ internal static class ClrMdDump
         var path = ResolveDac(clr, dumpPath, options, platform, out var request, out var fileName, out var looked, out var rule);
         if (path is null && !options.DownloadsAllowed)
         {
-            throw new RuntimeComponentMissingException(request.RuntimeVersion, fileName, looked, Hint(request));
+            throw Missing(clr, dumpPath, platform, request, fileName, looked, options);
         }
 
         // The download comes first, apart from creating the runtime: a DAC the symbol server
         // did not give is missing, while one it gave that then fails to load points at the dump, as a local one would.
-        path ??= Download(clr, platform, request, fileName);
-        choice = new DacChoice(dumpPath, path, rule ?? "downloaded from Microsoft's symbol server", looked);
+        path ??= Download(clr, dumpPath, platform, request, fileName, looked, options);
+        choice = new DacChoice(dumpPath, path, rule ?? DacChoice.DownloadedNow, looked);
 
         try
         {
@@ -114,8 +122,8 @@ internal static class ClrMdDump
         catch (Exception ex) when (ex is ClrDiagnosticsException or InvalidOperationException or IOException or BadImageFormatException or DllNotFoundException)
         {
             throw new SnapshotFormatException(
-                $"The .NET {request.RuntimeVersion} runtime in the dump could not be opened with {path ?? fileName}: {ex.Message} "
-                + "Make sure the DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line) is the one from that exact runtime version, then open the dump again.",
+                $"The .NET {request.RuntimeVersion} runtime in the dump could not be opened with {path ?? fileName}: {ex.Message.TrimEnd('.')}. "
+                + (choice.Downloaded || choice.Rule == DacChoice.DownloadedBefore ? AfterDownload : "Make sure the DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line) is the one from that exact runtime version, then open the dump again."),
                 ex);
         }
     }
@@ -144,14 +152,14 @@ internal static class ClrMdDump
             }
 
             var platform = CurrentPlatform();
-            if (DacLocator.Mismatch(target.DataReader.TargetPlatform, target.DataReader.Architecture, platform, RuntimeInformation.ProcessArchitecture, options.DownloadsAllowed) is { } mismatch)
+            if (DacLocator.OtherArchitecture(target.DataReader.Architecture, RuntimeInformation.ProcessArchitecture) is { } mismatch)
             {
                 return new RuntimeComponentMissingException(mismatch);
             }
 
             var path = ResolveDac(target.ClrVersions[0], dumpPath, options, platform, out var request, out var fileName, out var looked, out _);
             return path is null && !options.DownloadsAllowed
-                ? new RuntimeComponentMissingException(request.RuntimeVersion, fileName, looked, Hint(request))
+                ? Missing(target.ClrVersions[0], dumpPath, platform, request, fileName, looked, options)
                 : null;
         }
         catch (Exception ex) when (ex is UntrustedDacException or RuntimeComponentMissingException)
@@ -175,6 +183,114 @@ internal static class ClrMdDump
         }
     }
 
+    // No DAC here and no download allowed: a dump of another system says how it can be opened, whatever was looked at.
+    private static RuntimeComponentMissingException Missing(ClrInfo clr, string dumpPath, OSPlatform platform, DacRequest request, string fileName, string[] looked, ClrMdLoaderOptions options)
+    {
+        Tell(clr, dumpPath, platform, request, looked, options, "downloads are off");
+        var dumpPlatform = clr.DataTarget.DataReader.TargetPlatform;
+        if (dumpPlatform == platform)
+        {
+            return new RuntimeComponentMissingException(request.RuntimeVersion, fileName, looked, Hint(request));
+        }
+
+        return OnlyMicrosoftHasIt(dumpPlatform, platform)
+            ? new RuntimeComponentMissingException(DacLocator.OtherSystem(dumpPlatform, platform))
+            {
+                OpenCause = NotHere,
+                OpenStep = "Turn on Download missing DACs from Microsoft on the Settings page (or add --allow-symbol-server on the command line), then close the snapshot and open the dump again.",
+            }
+            : new RuntimeComponentMissingException(DacLocator.OtherSystem(dumpPlatform, platform));
+    }
+
+    private const string NotHere = "the file from Microsoft that reads this Linux dump on Windows (the DAC, Data Access Component) is not on this machine";
+
+    private static bool OnlyMicrosoftHasIt(OSPlatform dumpPlatform, OSPlatform platform) => dumpPlatform == OSPlatform.Linux && platform == OSPlatform.Windows;
+
+    // The next step after a downloaded DAC did not load. An Alpine build's DAC loads on no other Linux system.
+    private static string AfterDownload =>
+        "HeapScope downloaded that file from Microsoft: delete it, and open the dump again with downloads on to get a new one. "
+        + (OperatingSystem.IsLinux() ? "A dump from an Alpine container opens with HeapScope on Windows, not on another Linux system." : "If that fails too, the dump may be damaged.");
+
+    // What support needs to check a refusal, which the refusal's own words leave out.
+    private static void Tell(ClrInfo clr, string dumpPath, OSPlatform platform, DacRequest request, string[] looked, ClrMdLoaderOptions options, string outcome)
+    {
+        if (options.DacMissing is not { } tell)
+        {
+            return;
+        }
+
+        var wanted = DacsFor(clr, platform)
+            .Select(d => d.IndexBuildId.IsDefaultOrEmpty ? $"{d.FileName} of time stamp {d.IndexTimeStamp:x8} and size {d.IndexFileSize:x}" : $"{d.FileName} archived under {d.ArchivedUnder} build id {Convert.ToHexStringLower(d.IndexBuildId.AsSpan())}")
+            .Distinct().ToList();
+        var dumpPlatform = clr.DataTarget.DataReader.TargetPlatform;
+        var skipped = dumpPlatform == platform ? string.Empty
+            : $"; installed runtimes, the DAC folder ({options.DacFolder ?? "none"}) and the dump's folder not searched, since their DACs read dumps of {platform} only";
+        tell($"No DAC for {dumpPath}: .NET {request.RuntimeVersion} of {dumpPlatform}, runtime build id {(request.BuildId is { Length: > 0 } id ? Convert.ToHexStringLower(id) : "not recorded")}; "
+            + $"wanted {(wanted.Count == 0 ? "a DAC the dump does not identify" : string.Join(" or ", wanted))}; not among the downloads in {DownloadFolder(options)}{skipped}{(looked.Length == 0 ? string.Empty : "; looked at " + string.Join(", ", looked))}; {outcome}");
+    }
+
+    // The folder downloads go to, made private to the user, or null with why. On this computer only, as every DAC (ADR-017):
+    // the lookup would not take one from a network folder later.
+    private static string? PrepareDownloadFolder(ClrMdLoaderOptions options, out string? unusable)
+    {
+        var folder = DownloadFolder(options);
+        try
+        {
+            PrivateFiles.CreatePrivateDirectory(folder);
+            unusable = DacLocator.IsLocalFixedPath(folder) ? null : "it is not on a fixed disk of this computer";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            unusable = ex.Message;
+        }
+
+        return unusable is null ? folder : null;
+    }
+
+    private static string DownloadFolder(ClrMdLoaderOptions options) => options.DownloadFolder ?? HeapScopeFolders.Default.Downloads;
+
+    // The DACs of this system and architecture the dump's runtime names, in ClrMD's order.
+    private static IEnumerable<DebugLibraryInfo> DacsFor(ClrInfo clr, OSPlatform platform) =>
+        clr.DebuggingLibraries.Where(d => d.Kind == DebugLibraryKind.Dac && d.Platform == platform && d.TargetArchitecture == RuntimeInformation.ProcessArchitecture);
+
+    // A DAC an earlier open downloaded: used with downloads off too, since nothing is asked for.
+    private static string? Downloaded(ClrInfo clr, OSPlatform platform, ClrMdLoaderOptions options)
+    {
+        foreach (var dac in DacsFor(clr, platform))
+        {
+            var found = DacLocator.FindDownloaded(DownloadFolder(options), dac.FileName, dac.IndexBuildId.IsDefaultOrEmpty ? null : [.. dac.IndexBuildId], dac.IndexTimeStamp, dac.IndexFileSize, out var damaged);
+            if (found is not null)
+            {
+                return found;
+            }
+
+            if (damaged is not null)
+            {
+                Discard(damaged, options);
+            }
+        }
+
+        return null;
+    }
+
+    // ClrMD writes a download straight to its place and takes any file there as whole, so one cut short goes before the next download.
+    private static void Discard(string damaged, ClrMdLoaderOptions options)
+    {
+        try
+        {
+            if (options.DownloadsAllowed)
+            {
+                File.Delete(damaged);
+            }
+
+            options.DownloadNote?.Invoke($"The DAC downloaded before, {damaged}, is cut short and was not used{(options.DownloadsAllowed ? "; it was deleted, to be downloaded again" : string.Empty)}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            options.DownloadNote?.Invoke($"The DAC downloaded before, {damaged}, is cut short and could not be deleted: {ex.Message}");
+        }
+    }
+
     /// <summary>
     /// The DAC Microsoft's symbol server gives for <paramref name="clr"/>, through the dump's file locator (ClrMD's own, which
     /// downloads, when <see cref="ClrMdLoaderOptions.AllowMicrosoftSymbolServer"/> is on), looked up as ClrMD's own runtime
@@ -182,14 +298,28 @@ internal static class ClrMdDump
     /// are archived under, whose platform is the dump's (a Linux dump's Windows DAC is archived under its Linux runtime).
     /// </summary>
     /// <exception cref="RuntimeComponentMissingException">The server gave none, or could not be reached.</exception>
-    private static string Download(ClrInfo clr, OSPlatform platform, DacRequest request, string fileName)
+    private static string Download(ClrInfo clr, string dumpPath, OSPlatform platform, DacRequest request, string fileName, string[] looked, ClrMdLoaderOptions options)
     {
+        var dumpPlatform = clr.DataTarget.DataReader.TargetPlatform;
+        if (options.SymbolServerLocatorForTests is null && PrepareDownloadFolder(options, out var unusable) is null)
+        {
+            Tell(clr, dumpPath, platform, request, looked, options, "nothing downloaded, the folder for downloads cannot be used: " + unusable);
+            var folder = $"HeapScope's folder for downloads cannot be used: {DownloadFolder(options)}: {unusable!.TrimEnd('.')}";
+            throw dumpPlatform == platform
+                ? NotDownloaded(request, fileName, folder, null, "Make that folder usable")
+                : new RuntimeComponentMissingException(DacLocator.NoDownloadFolder(DownloadFolder(options), unusable))
+                {
+                    OpenCause = OnlyMicrosoftHasIt(dumpPlatform, platform) ? NotHere : null,
+                    OpenStep = $"It cannot be downloaded, because {folder}. Make that folder usable, then close the snapshot and open the dump again.",
+                };
+        }
+
+        string? failure = null;
+        Exception? thrown = null;
         try
         {
             var locator = clr.DataTarget.FileLocator;
-            var dumpPlatform = clr.DataTarget.DataReader.TargetPlatform;
-            var architecture = RuntimeInformation.ProcessArchitecture;
-            foreach (var dac in clr.DebuggingLibraries.Where(d => d.Kind == DebugLibraryKind.Dac && d.Platform == platform && d.TargetArchitecture == architecture))
+            foreach (var dac in DacsFor(clr, platform))
             {
                 var found = dac.IndexBuildId.IsDefaultOrEmpty
                     ? locator?.FindPEImage(dac.FileName, dac.IndexTimeStamp, dac.IndexFileSize, checkProperties: false)
@@ -198,26 +328,40 @@ internal static class ClrMdDump
                 {
                     return found;
                 }
+
+                failure = (locator as SymbolServerLocator)?.Failure ?? failure;
             }
         }
         catch (Exception ex)
         {
             // A timeout can surface as a canceled task: a failed download, not the user's cancel. A real cancel is the
             // caller's to see: the opener checks its token before it treats this as a missing DAC.
-            throw NotDownloaded(request, fileName, ex.Message, ex);
+            thrown = ex;
+            failure = ex.GetBaseException().Message;
         }
 
-        throw NotDownloaded(request, fileName, "the server has no matching file, or the dump does not identify one", null);
+        Tell(clr, dumpPath, platform, request, looked, options, failure is null ? "Microsoft's symbol server has none" : "the download failed: " + failure);
+        if (dumpPlatform == platform)
+        {
+            throw NotDownloaded(request, fileName, failure ?? "the server has no matching file, or the dump does not identify one", thrown);
+        }
+
+        var message = DacLocator.OtherSystemNotDownloaded(dumpPlatform, platform, failure);
+        throw new RuntimeComponentMissingException(message, thrown!)
+        {
+            OpenCause = OnlyMicrosoftHasIt(dumpPlatform, platform) ? NotHere : null,
+            OpenStep = failure is null ? null : $"It could not be downloaded: {failure.TrimEnd('.')}. Check the network, then close the snapshot and open the dump again.",
+        };
     }
 
     // No local DAC, and the symbol server gave none: the DAC is missing, not the dump
     // damaged, so an older index cache can still open in place of the rebuild.
-    private static RuntimeComponentMissingException NotDownloaded(DacRequest request, string fileName, string why, Exception? inner) =>
+    private static RuntimeComponentMissingException NotDownloaded(DacRequest request, string fileName, string why, Exception? inner, string first = "Check the network") =>
         new(
             request.RuntimeVersion,
             fileName,
             $"The .NET {request.RuntimeVersion} runtime's DAC ({fileName}) was not found locally and was not downloaded from Microsoft's symbol server: {why.TrimEnd('.')}. "
-            + "Check the network, or install that runtime or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line).",
+            + first + ", or install that runtime or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line).",
             inner);
 
     /// <summary>
@@ -250,9 +394,24 @@ internal static class ClrMdDump
                 : dac is { IndexBuildId.IsDefaultOrEmpty: false } && dac.ArchivedUnder != SymbolProperties.Coreclr ? null
                 : RecordedPath.FileName(clr.ModuleInfo.FileName),
         };
+        if (clr.DataTarget.DataReader.TargetPlatform != platform)
+        {
+            // A runtime installed here never fits a dump of another system, though one of the same version could look as if it did.
+            var downloaded = Downloaded(clr, platform, options);
+            rule = downloaded is null ? null : DacChoice.DownloadedBefore;
+            looked = [];
+            return downloaded;
+        }
+
         var installedRoots = options.InstalledRuntimeRoots ?? DacLocator.DefaultRuntimeRoots();
         var directories = DacLocator.CandidateDirectories(request, dumpPath, options);
         var path = DacLocator.Find(request, directories, out var candidates, out rule, installedRoots);
+        if (path is null && Downloaded(clr, platform, options) is { } before)
+        {
+            path = before;
+            rule = DacChoice.DownloadedBefore;
+        }
+
         if (path is null)
         {
             // Next to the dump last, and only once trusted: that DAC came with the dump.
@@ -288,8 +447,8 @@ internal static class ClrMdDump
 
     /// <summary>
     /// What to do when no DAC was found, beyond installing the runtime: a DAC archived under its
-    /// runtime library is only accepted together with that library. (A dump of another system or architecture is refused
-    /// before the search, <see cref="DacLocator.Mismatch"/>.)
+    /// runtime library is only accepted together with that library. (A dump of another system has its own message,
+    /// <see cref="DacLocator.OtherSystem"/>.)
     /// </summary>
     internal static string? Hint(DacRequest request) =>
         request.BuildIdOfRuntime is { } runtime
