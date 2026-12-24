@@ -22,8 +22,8 @@ Built in sprint 4.8:
   criterion), all while 2 GB loads on the same machine took every processor, and loops 7 to 20 were clean with builds beside them.
   The churn test now ends at once with the reason when its recording stops, and the CLI monitor's rule run is 30 s.
   Sprint 4.9's last full run (2026-11-27) failed three that pass alone: the load cancel (2.7 s against 2 s), the sample's
-  CLI start (no "Stop it:" within 60 s), and `StartFailureTests`, whose message left out the log folder: find what that one
-  shares with tests running beside it.
+  CLI start (no "Stop it:" within 60 s), and `StartFailureTests`, whose message left out the log folder: a run before it in the same
+  test process had left its host's logger behind (found 2026-12-24, when it failed on PR #132; fixed, and those tests run one at a time).
 - Built in sprint 5.1: a live recording that did not start in 30 s (the `RecordedRun` fixture of `AllocatedBetweenTests`, the
   churn test, `LiveWorkflowTests`; seen in the 4.6 gate and on PRs #101, #103, #112 and #114, all Windows) was most likely the
   test process too busy, not the target: the load reproduction failed only with the load inside the process that asks (2 of 10;

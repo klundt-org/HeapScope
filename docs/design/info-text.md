@@ -590,6 +590,8 @@ Approved by the owner, 2026-12-24 (sprint 5.3, Linux dumps on Windows).
 | Settings, CLI | Purge all (tooltip, `purge all`), one part added | sessions, captures, dumps, traces, timelines, saved indexes and bookmarks, and the files it downloaded from Microsoft | approved 2026-12-24 |
 | README, the CLI's package page, trial guide | The headline (was ".NET 5 and later") | .NET 8 to 11 | approved 2026-12-24 |
 | README | The limit (was "Modern .NET only") | .NET 8 to 11. Its answers are checked on every change against dumps of these versions. A full dump of .NET 5, 6 or 7, or of a newer version, opens with a note that its answers are not checked. .NET Framework and .NET Core are not supported. | approved 2026-12-24 |
+| About, README | No warranty, one line added | HeapScope is free under the AGPL and comes with no warranty, to the extent the law allows. See sections 15 and 16 of the license. | approved 2026-12-24 |
+| README, SECURITY.md, docs/trial.md | The sentences that said "pre-release" or "before the first full release" | What works, and what to know first: / what to try, how to report it, and what is known not to work / Only the latest release receives fixes. / Thank you for trying HeapScope. | approved 2026-12-24 |
 | docs/containers.md | A new page | The guide to taking a dump in a container and opening it | approved 2026-12-24 |
 
 ## Evidence: the per-setting drafts

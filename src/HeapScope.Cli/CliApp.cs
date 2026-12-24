@@ -117,6 +117,9 @@ internal static class CliApp
             {
                 using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 await host.StopAsync(stopTimeout.Token).ConfigureAwait(false);
+
+                // It goes with its host: a later run in this process (the tests') must not log to it.
+                s_hostLogger = null;
             }
         }
     }

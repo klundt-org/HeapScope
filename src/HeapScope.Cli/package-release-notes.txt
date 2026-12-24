@@ -1,4 +1,4 @@
-5.3.0: Linux dumps on Windows, and .NET 11.
+5.3.1: Linux dumps on Windows, and .NET 11.
 
 - A dump from a Linux container opens on Windows with --allow-symbol-server: one file comes from Microsoft, the dump's contents are never
   sent. It is kept, and used again without the option (5.3.0).
