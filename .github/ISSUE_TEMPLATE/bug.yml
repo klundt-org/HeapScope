@@ -11,7 +11,7 @@ body:
     id: details
     attributes:
       label: HeapScope's details
-      description: Paste what About, Copy details puts on the clipboard (or heapscope-cli --version and your system).
+      description: Paste what About, Copy details puts on the clipboard (or heapscope-cli --version, with dnx: dnx HeapScope.Cli -- --version, and your system).
     validations:
       required: true
   - type: textarea

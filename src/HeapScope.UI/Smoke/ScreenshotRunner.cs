@@ -45,7 +45,7 @@ internal sealed class ScreenshotRunner(IServiceProvider services, Window window,
 {
     private const int LiveSeconds = 45;
 
-    private const string DiagramType = "System.Threading.TimerCallback";
+    private const string DiagramType = "Fixtures.Leaks.LeakySubscriber";
 
     private readonly ILogger _logger = services.GetRequiredService<ILogger<ScreenshotRunner>>();
 
@@ -212,9 +212,10 @@ internal sealed class ScreenshotRunner(IServiceProvider services, Window window,
             await CaptureAsync("03-types");
 
             var navigator = snapshots.Navigator;
-            // A type with a few retention paths, so the diagram's picture can be read.
+            // One of the fixture's leaks, so the diagram's picture names the type that really holds it.
             var shown = Enumerable.Range(0, Math.Min(snapshots.Types.Rows.Count, 50)).Select(snapshots.Types.Rows.GetRow)
-                .FirstOrDefault(row => row?.Name?.StartsWith(DiagramType, StringComparison.Ordinal) == true) ?? snapshots.Types.Rows.GetRow(0);
+                .FirstOrDefault(row => row?.Name?.StartsWith(DiagramType, StringComparison.Ordinal) == true)
+                ?? throw new InvalidOperationException($"{DiagramType} is not among the first types: make the demo data again (build/demo-data.sh).");
             snapshots.Types.OpenRowCommand!.Execute(shown);
             var instances = (InstancesViewModel)navigator.Current!;
             await instances.QueryTask;
@@ -244,6 +245,8 @@ internal sealed class ScreenshotRunner(IServiceProvider services, Window window,
 
             snapshots.Tab = SnapshotTabs.Inspections;
             await snapshots.Inspections.RunTask;
+            snapshots.Inspections.Selected = snapshots.Inspections.Tiles.Single(static t => t.Info.Name == "event-handler-leaks");
+            await SettleAsync();
             await TouchAsync(snapshots.Inspections.Rows);
             await CaptureAsync("09-inspections");
 

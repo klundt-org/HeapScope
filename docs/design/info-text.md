@@ -594,6 +594,37 @@ Approved by the owner, 2026-12-24 (sprint 5.3, Linux dumps on Windows).
 | README, SECURITY.md, docs/trial.md | The sentences that said "pre-release" or "before the first full release" | What works, and what to know first: / what to try, how to report it, and what is known not to work / Only the latest release receives fixes. / Thank you for trying HeapScope. | approved 2026-12-24 |
 | docs/containers.md | A new page | The guide to taking a dump in a container and opening it | approved 2026-12-24 |
 
+## Sprint 5.4 additions
+
+Approved by the owner on 2026-12-24 (sprint 5.4, An easy first run). The winget commands are plain `heapscope`, without the package id (owner, the same day).
+
+| Page | Where | Text | Status |
+|---|---|---|---|
+| README | Get started, a new start | The quickest look, on Windows or Linux (x64), with the .NET 10 SDK and nothing to install. HeapScope's own sample leaks on purpose, and the command line finds the leak: (four commands: `dnx HeapScope.Cli --` with `sample start`, `capture`, `inspect` and `sample stop`) `inspect` answers `Event handler leaks: 1 found`, with the cause, the fix, and the 2,000 subscribers the event `Changed` keeps alive. `dnx` downloads the command line from nuget.org the first time and may ask you to confirm. Where HeapScope says `heapscope-cli`, use `dnx HeapScope.Cli --`. | approved 2026-12-24 |
+| INSTALL.md | The CLI as a dotnet tool, before installing by name | To run it once without installing it, use `dnx`, which the SDK has: `dnx HeapScope.Cli -- <command>` ... Keep the `--`: without it, `dnx` takes options it has too, such as `--yes` and `--version`, for itself. | approved 2026-12-24 |
+| INSTALL.md | If HeapScope does not start | `dnx` is not found: it comes with the .NET SDK, version 10 or later. Install that, or use the archive, which needs no .NET. | approved 2026-12-24 |
+| nuget.org page | Install | Or run it once without installing it, with the .NET 10 SDK: `dnx HeapScope.Cli -- list`. Where this page and HeapScope's messages say `heapscope-cli`, use `dnx HeapScope.Cli --`. | approved 2026-12-24 |
+| winget | Name, publisher, short description | HeapScope, Ray Klundt (`RayKlundt.HeapScope`): A free, open source memory profiler for .NET 8 to 11, as a desktop app and a command line tool. | approved 2026-12-24 |
+| winget | Description | See what is filling your .NET heap, why it is still there, and what grew. HeapScope captures and opens memory dumps, and your dumps never leave your machine. | approved 2026-12-24 |
+| README, INSTALL.md | Windows, only once Microsoft has accepted the package | On Windows: `winget install heapscope`, then run `heapscope` for the app and `heapscope-cli` for the command line in a new terminal. To update: `winget upgrade heapscope`; an update replaces the programs' folder, so keep settings in environment variables, not in an `appsettings.json` there. To remove it: `winget uninstall heapscope`; your data folder stays, dumps included, so run `heapscope-cli purge all --yes` first if you want it gone. If Windows blocks it, see "If HeapScope does not start". (INSTALL.md's "There is no installer and nothing in the registry" then needs an exception for winget.) | approved 2026-12-24, not in the docs yet |
+
+## Sprint 5.5 additions
+
+Approved by the owner on 2026-12-25 (sprint 5.5, Memory checks in builds), with the line that lets people copy the workflow freely.
+
+| Page | Where | Text | Status |
+|---|---|---|---|
+| docs/memory-checks.md | A new page | The guide to the memory check: add it, choose the limit, what to do when it fails, why the dumps are not uploaded | approved |
+| docs/memory-check.yml | A new file to copy | Its comments, and its messages, such as: The app's memory grew by more than 5MB over 5000 requests. The types that grew are in this step's log. | approved |
+| `diff --fail-on-growth` | An incomplete capture | Error: --fail-on-growth cannot decide: the current snapshot is incomplete or sampled, so what grew is not known. Capture again. (Or the baseline, or both.) | approved |
+| `diff` | An incomplete capture, warning | Warning: at least one snapshot is incomplete or sampled, so its counts and the deltas are estimates. | approved |
+| Release notes 5.5.0 | GitHub and nuget.org | RELEASE-NOTES.md, "5.5.0: Memory checks in builds", and package-release-notes.txt | approved |
+| README | Command line, one line added | Memory checks in builds has a ready-made GitHub workflow for a web app: copy one file, change a few lines. | approved |
+| README | Documentation, one line added | Memory checks in builds: a GitHub workflow that fails a pull request when your app's memory grows too much. | approved |
+| User guide | One entry added | Memory checks in builds has a GitHub workflow to copy that fails a pull request when your web app's memory grows too much under load. | approved |
+| nuget.org page | Use, one line added | `heapscope-cli diff` with `--fail-on-growth 5MB` fails a build when memory grows too much: a GitHub workflow to copy. | approved |
+| docs/memory-check.yml and its page | The terms for copying it | You may copy this file into your own projects and change it freely. | approved |
+
 ## Evidence: the per-setting drafts
 
 Tables 2 and 3 were merged from these 117 rows, which keep the citations. This table is not itself for approval, and its drafts

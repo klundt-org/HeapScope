@@ -39,7 +39,8 @@ export HEAPSCOPE_DATA_FOLDER="$root/$demo/data"
 cli="src/HeapScope.Cli/bin/$configuration/net10.0/heapscope-cli"
 url=http://127.0.0.1:5199
 log="$demo/fixture.log"
-dotnet "fixtures/LeakyApi/bin/$configuration/net10.0/LeakyApi.dll" --urls "$url" --Leaks:Detected all --Clean:Enabled true > "$log" 2>&1 &
+# Few publishers: the default 16,384 would themselves be listed as a large static collection, which is not a leak.
+dotnet "fixtures/LeakyApi/bin/$configuration/net10.0/LeakyApi.dll" --urls "$url" --Leaks:Detected all --Leaks:Publishers 64 --Clean:Enabled true > "$log" 2>&1 &
 fixture_pid=$!
 trap 'kill $fixture_pid 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do

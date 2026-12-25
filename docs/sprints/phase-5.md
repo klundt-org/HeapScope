@@ -163,3 +163,84 @@ Tasks:
 **Review summary:** [reviews/sprint-5.3.md](../reviews/sprint-5.3.md). One High (H1, the log could not back up a refused Linux dump) and 20
 Moderate (M1 to M20, four of them from the second round), all fixed; 20 Low listed. Nothing deferred. Measured by hand on Windows: container
 dumps of .NET 8.0.34, 9.0.23, 10.0.16 (Alpine and Server GC too) and 11.0.1 open with the known count.
+
+## Sprint 5.4: An easy first run
+
+Closed 2026-12-24 (started the same day, on the owner's word, with 5.3's autonomy), tag `sprint-5.4`.
+
+Goal in one sentence: someone who has just heard of HeapScope runs it with one line, on Windows gets the app the way they get
+their other programs, and sees in the README what it looks like today.
+
+Tasks:
+1. [x] The one line run: `dnx HeapScope.Cli -- <command>` (.NET 10 SDK) runs the command line without installing it. Tests:
+   `build/check-tool.sh` runs the package that way too, its worker included, on Windows and Linux in CI and in a release.
+2. [x] winget: `build/winget-manifest.sh` writes the three manifest files for a released version, from its zip's address and checksum.
+   Tests: `winget validate` on them.
+3. [x] CI installs HeapScope with winget from those files on Windows, upgrades it, runs both commands and the worker, and removes it
+   (`build/check-winget.sh`), so a release that winget cannot install is found before it is out.
+4. [x] The README's ten pictures captured again: they date from sprint 3.11. By hand: `build/screenshots.sh`, then looked at one by one.
+5. [x] README "Get started" and INSTALL.md lead with the shortest way for each reader; the wording drafts for the owner.
+6. [x] Docs: ADR-039 amended, DEVELOPER.md's release checklist gets the winget step, BACKLOG.md.
+7. [x] Found with the pictures: the selected tab's last letter was cut off. Test: `TabTests`.
+8. [x] Found after the 5.3.1 release: `main`'s release table showed a release only with the next one. The row now goes in before the release,
+   and CI refuses a PR into `main` without it.
+
+**Decisions** (decided autonomously, 2026-12-24, unless it says otherwise)
+- Submitting to Microsoft's winget-pkgs is a public pull request from the owner's account, with Microsoft's contributor agreement: the
+  owner's step, on the owner's word. The sprint ends with the files ready and tested.
+- The docs name winget only once Microsoft has accepted the package: a command that fails is worse than none.
+- The package is `RayKlundt.HeapScope`: the publisher the license names. It cannot be renamed easily later. Confirmed by the owner on 2026-12-24 (5.5), with plain `heapscope` in every command.
+- winget installs the release's own zip as portable programs and puts its folder on the PATH (`ArchiveBinariesDependOnPath`), since the
+  app and the command line need the files beside them. No installer, so nothing new to build or sign.
+- The README keeps the same five pictures, in both themes. A recording belongs to the marketing plan.
+- Signing: not yet (owner, 2026-12-23).
+- An upgrade by winget removes the old version first: winget 1.11 to 1.29 otherwise leaves the programs off the PATH (found by the check).
+- In a release run a winget failure only warns; in CI it fails.
+- The docs give one form of the one line run, with `--`, so every option reaches HeapScope.
+
+**Review summary:** [reviews/sprint-5.4.md](../reviews/sprint-5.4.md). One High (a sprint number in a comment, which a test refuses) and 11 Moderate,
+all fixed and confirmed, but the detector part of M10 (plain arrays under "Growing static collections"), which is in the backlog; 10 Low listed.
+Tried on GitHub's Windows Server 2025 with winget 1.11.510: install, upgrade, both programs, a fixture dump and removal, with the 5.3.1 zip.
+Open for the owner: the wording drafts (info-text.md, "Sprint 5.4 additions"), the package id, and sending the files to Microsoft.
+
+## Sprint 5.5: Memory checks in builds
+
+Closed 2026-12-25 (started 2026-12-24, on the owner's word, with 5.4's autonomy), tag `sprint-5.5`.
+
+Goal in one sentence: a team copies one file into its GitHub repository, changes a few lines, and from then on a pull request that makes
+the app's memory grow too much fails, with the types that grew.
+
+Tasks:
+1. [x] CI's Linux machine was shut down in the middle of the integration tests (7 times since 2026-11-26): find why by measuring it, and
+   stop it. Found: a defect of HeapScope's since 4.5, not GitHub's machine. To read a Server GC dump's GC handles it looked for the last handle table by
+   walking past it, and on Linux what lies there could lead the debugging library in a circle for ever; the process grew until the machine had no
+   memory left. The tables are counted first now, and no walk goes past them (`HandleTables`, ADR-010). Tests: `HandleTablesTests` (unit; integration on
+   dumps of .NET 8 to 11), `HeapCountReaderTests`, 16 CI machines side by side before and after; `build/watch-machine.sh` stays beside the
+   tests.
+2. [x] The workflow, `docs/memory-check.yml`: builds and starts the app, warms it up, captures, sends the load, captures again, and fails over
+   the limit. It shows the growth by type in the run's summary and never uploads a dump.
+3. [x] CI runs the workflow's own steps, as written, on LeakyApi: without a leak it passes, with one it fails and names the type, and with failing
+   requests it stops before it compares (`build/check-memory-workflow.sh`).
+4. [x] A page about it, `docs/memory-checks.md`: what to change, how to choose the limit, what to do when it fails, other build systems.
+   Linked from the README, the user guide and the package's page. Wording drafts for the owner in info-text.md.
+5. [x] winget's instructions use `heapscope`, not the package id; the 5.4 wording is marked approved (owner, 2026-12-24).
+6. [x] Docs: DEVELOPER.md, code-map.md, BACKLOG.md (the sample workflow item is done).
+
+**Decisions** (decided autonomously, 2026-12-24, unless it says otherwise)
+- A file to copy, not an action or a reusable workflow of ours: the team sees and owns every step, nothing of theirs depends on this
+  repository's tags, and there is no new interface to keep compatible.
+- The file names the version of HeapScope it installs, so a release never changes a team's builds; `--fail-on-growth` does not decide on an
+  incomplete capture (exit 1), where it used to warn and decide (review M14).
+- It compares two gcdumps of one run: taking one runs a full GC first, so garbage not yet collected does not count, and it is small. One more is taken
+  before each, so that finalizers run and what only waits for them does not count either. The first is taken
+  after a warm-up, so caches and compiled code that fill once are not growth.
+- It never uploads a dump, and the page says why: a dump holds the app's type names, a full one its secrets, and a public repository's artifacts are public.
+- GitHub only, on Linux. The page gives the four commands for other build systems.
+- `RayKlundt.HeapScope` stays the winget package id, and every command shown is plain `heapscope` (owner, 2026-12-24).
+
+**Review summary:** [reviews/sprint-5.5.md](../reviews/sprint-5.5.md). One High (a mistyped number of requests passed the check for ever) and 19 Moderate, all
+fixed and confirmed; 10 Low listed. Measured on 16 of GitHub's Linux machines side by side: before, at least 10 were shut down with one process at 13 to
+15 GB; after, all passed with 11.5 GB or more free. The workflow, run on GitHub on the sample's leak: +109 MB over 5,000 requests, and it failed as it should;
+without a leak, +4 to +10 KB over 1,000.
+Owner, 2026-12-25: the wording is approved, people may copy docs/memory-check.yml and change it freely, and 5.5.0 is released. The workflow installs 5.5.0, so it
+works for users only once that version is on nuget.org.

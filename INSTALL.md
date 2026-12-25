@@ -101,6 +101,11 @@ own architecture). Installing needs the SDK (`dotnet tool` is an SDK command); r
 10 or later, which the SDK includes. Without one, `heapscope-cli` stops with .NET's own "You must install or update
 .NET" message and a download link. Without the SDK, use the archive for your system instead: it needs no .NET.
 
+To run it once without installing it, use `dnx`, which the SDK has: `dnx HeapScope.Cli -- <command>`, for example
+`dnx HeapScope.Cli -- list`. It downloads the newest version from nuget.org the first time and may ask you to confirm. Where HeapScope's
+messages and this guide say `heapscope-cli`, use `dnx HeapScope.Cli --`. Keep the `--`: without it, `dnx` takes options it has too, such as
+`--yes` and `--version`, for itself.
+
 Install it by name from nuget.org (since 3.13.1), then run `heapscope-cli --help`:
 
 ```bash
@@ -258,12 +263,13 @@ release, so copy it across; for the dotnet tool, use environment variables, sinc
 - macOS: see [If macOS refuses it](#if-macos-refuses-it).
 - Linux, a message about ICU ("Couldn't find a valid ICU package"): install ICU (see the Linux steps above).
 - Linux, the app stops while starting its display (SkiaSharp cannot load `libSkiaSharp`): install fontconfig.
+- `dnx` is not found: it comes with the .NET SDK, version 10 or later. Install that, or use the archive, which needs no .NET.
 - The dotnet tool, "You must install or update .NET": install the .NET runtime, version 10 or later, or use the archive.
 
 ## Getting help
 
 If something here does not work, open an issue on [HeapScope's issues](https://github.com/klundt-org/HeapScope/issues) with the
-details the About page copies (Copy details) or `heapscope-cli --version`. [SUPPORT.md](SUPPORT.md) says what to include and how to
+details the About page copies (Copy details) or `heapscope-cli --version`. [SUPPORT.md](SUPPORT.md) says what to include and
 which log lines to paste (issues are public).
 
 ## Updating and removing

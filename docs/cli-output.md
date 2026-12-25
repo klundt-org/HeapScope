@@ -26,7 +26,8 @@ How the values are written, in every format:
 - `null` means unknown or not available for that snapshot (a gcdump has no generations; an object no root reaches has no
   retained size), never zero.
 - Notes go to stderr, never into the JSON, so stdout is the JSON alone. The exit codes each command's help lists are part of
-  the contract too.
+  the contract too. So are the options of the memory check that users copy into their builds ([memory-checks.md](memory-checks.md)):
+  `capture --pid --kind gcdump --out`, and `diff` with `--top`, `--filter`, `--fail-on-growth` and `--fail-on-growth-per-row`.
 
 ## Format 1
 

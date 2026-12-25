@@ -43,3 +43,17 @@
   where .NET 10 is not installed, so a machine with only .NET 11 runs it. .NET 10 is still used where it is there, and is what CI's
   tests run on; `build/check-tool.sh` checks that the package's three runtime settings say it, and `build/check-roll-forward.sh` runs the
   CLI and its worker on .NET 11 on a fixture's dump, on Windows and Linux. A later major is not checked until CI installs it. Self-contained builds are unaffected.
+- Amended in 5.4: `dnx HeapScope.Cli -- <command>` runs the tool without installing it, and `build/check-tool.sh` checks it (the `--` keeps
+  options `dnx` has too, such as `--yes`, for HeapScope). winget joins the
+  channels, on the owner's word per release: `build/winget-manifest.sh` writes the files for Microsoft's winget-pkgs, which name the release's own
+  zip and its checksum, and `build/check-winget.sh` installs that zip with winget, upgrades to it and removes it, in CI and
+  in every release run, before it is public. In CI a failure blocks; in a release run it only warns, since a tag cannot move and a fault of
+  winget must not hold up a release. Only full releases go to winget. The programs
+  are portable ones whose folder winget puts on the PATH (`ArchiveBinariesDependOnPath`), since they need the files beside them. An upgrade removes
+  the old version first (`UpgradeBehavior: uninstallPrevious`): winget 1.11 to 1.29 otherwise leaves the programs off the PATH after an upgrade
+  (microsoft/winget-cli issue 6461), as the check found. The docs name
+  winget once Microsoft has accepted the package. Still no installer and no signature.
+- Amended in 5.5: the memory check for users' builds (`docs/memory-check.yml`) is a file to copy, not an action or a reusable workflow of ours: a team sees
+  and owns every step, and nothing of theirs follows this repository's tags. Copies cannot be updated from here, so the file names the version of
+  HeapScope it installs (the architecture tests keep it at this repository's), and what it uses of the CLI is a contract
+  ([cli-output.md](../cli-output.md)).

@@ -1,0 +1,138 @@
+# Fails a build when your app's memory grows too much under load.
+# Copy this file to .github/workflows/memory-check.yml in your repository and change the lines under "env".
+# You may copy this file into your own projects and change it freely.
+# How it works, how to choose the limit and what to do when it fails:
+# https://github.com/klundt-org/HeapScope/blob/main/docs/memory-checks.md
+name: Memory check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The web app to check, and the file its build makes.
+  PROJECT: src/MyApp/MyApp.csproj
+  APP: MyApp.dll
+  # An address that answers once the app is up, and the request to send again and again. The app must answer it with a status from 200
+  # to 299: a redirect to a sign-in page does none of the work you want to check.
+  READY_URL: http://127.0.0.1:5080/
+  REQUEST_URL: http://127.0.0.1:5080/api/orders
+  REQUEST_METHOD: GET
+  # Requests before the first capture, so caches and start-up work do not count as growth, and between the two captures. Digits only.
+  WARMUP_REQUESTS: 1000
+  REQUESTS: 5000
+  # The build fails when the app's .NET objects take this much more memory at the second capture than at the first.
+  LIMIT: 5MB
+  # The version of HeapScope to use. It stays the same until you change it.
+  HEAPSCOPE_VERSION: 5.5.0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  memory-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are named by their exact commit, which some organizations require.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          # HeapScope needs 10.0.x. Add your app's version on a line of its own if it is another one.
+          dotnet-version: |
+            10.0.x
+
+      - name: Prepare
+        run: |
+          for number in "$WARMUP_REQUESTS" "$REQUESTS"; do
+            [[ "$number" =~ ^[1-9][0-9]*$ ]] || { echo "::error::\"$number\" is not a number of requests. Write digits only, such as 5000."; exit 1; }
+          done
+          cat > "$RUNNER_TEMP/steps.sh" <<'STEPS'
+          # One request; it must be answered to the end, with a status from 200 to 299, within 30 seconds.
+          request() {
+            local status code=0
+            status=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' --request "$REQUEST_METHOD" "$REQUEST_URL") || code=$?
+            [[ "$code" -eq 0 ]] || { echo "$REQUEST_METHOD $REQUEST_URL was not answered to the end (status $status, curl's error $code)."; return 1; }
+            [[ "$status" == 2* ]] || { echo "$REQUEST_METHOD $REQUEST_URL was answered with status $status."; return 1; }
+          }
+          export -f request
+
+          # send <count>: four requests at a time, until one fails (255 stops xargs).
+          send() {
+            seq "$1" | xargs -P 4 -I{} bash -c 'request || exit 255' \
+              || { echo "::error::The app did not answer every request to the end with a status from 200 to 299. This step's log says how it answered, and the last step has the app's output."; exit 1; }
+          }
+
+          # capture <name>: twice, and the second one is kept. The first lets finalizers run, so what only waits for them does not count.
+          capture() {
+            local dump
+            for dump in settle "$1"; do
+              rm -f "$RUNNER_TEMP/$dump.gcdump"
+              heapscope-cli capture --pid "$APP_PID" --kind gcdump --out "$RUNNER_TEMP/$dump.gcdump" \
+                || { echo "::error::HeapScope could not capture the app's memory. This step's log says why, and the last step has the app's output."; exit 1; }
+              sleep 2
+            done
+          }
+          STEPS
+
+      - name: Install HeapScope
+        # Outside your repository's folder, so that its global.json and nuget.config do not apply.
+        working-directory: ${{ runner.temp }}
+        run: dotnet tool install --global HeapScope.Cli --version "$HEAPSCOPE_VERSION"
+
+      - name: Build the app
+        run: dotnet publish "$PROJECT" --configuration Release --output "$RUNNER_TEMP/app"
+
+      - name: Start the app
+        run: |
+          cd "$RUNNER_TEMP/app"
+          ASPNETCORE_URLS=http://127.0.0.1:5080 dotnet "$APP" > "$RUNNER_TEMP/app.log" 2>&1 &
+          echo "APP_PID=$!" >> "$GITHUB_ENV"
+          curl --silent --show-error --fail --max-time 5 --output /dev/null --retry 60 --retry-delay 1 --retry-all-errors --retry-max-time 120 "$READY_URL" \
+            || { echo "::error::The app did not answer at $READY_URL. The last step has its output: it did not start, listens on another port, or has no such address."; exit 1; }
+
+      - name: Warm up, then capture
+        run: |
+          . "$RUNNER_TEMP/steps.sh"
+          send "$WARMUP_REQUESTS"
+          capture before
+
+      - name: Send the load, then capture again
+        run: |
+          . "$RUNNER_TEMP/steps.sh"
+          send "$REQUESTS"
+          capture after
+
+      - name: Compare
+        id: compare
+        # The dumps stay on this machine, which GitHub deletes after the run. Do not upload them.
+        run: |
+          result=0
+          heapscope-cli diff "$RUNNER_TEMP/before.gcdump" "$RUNNER_TEMP/after.gcdump" --top 20 --fail-on-growth "$LIMIT" \
+            > "$RUNNER_TEMP/growth.txt" 2> "$RUNNER_TEMP/notes.txt" || result=$?
+          cat "$RUNNER_TEMP/growth.txt" "$RUNNER_TEMP/notes.txt"
+          case "$result" in
+            0) title="Memory check passed" ;;
+            2) title="Memory check failed: the app's memory grew by more than $LIMIT"
+               echo "::error::The app's memory grew by more than $LIMIT over $REQUESTS requests. The types that grew are in this step's log." ;;
+            *) title="Memory check could not compare the two captures"
+               echo "::error::HeapScope could not compare the two captures. This step's log says why." ;;
+          esac
+          {
+            echo "### $title"
+            echo "$REQUESTS requests, limit $LIMIT."
+            echo '```'
+            cat "$RUNNER_TEMP/growth.txt"
+            grep -E '^(Error|Warning|Caution|Grew by|[0-9,]+ rows grew)|is not a size' "$RUNNER_TEMP/notes.txt" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
+
+      - name: The app's output
+        # When the check did not get as far as comparing. Your app's own words: keep secrets out of its log.
+        if: failure() && steps.compare.outcome != 'failure'
+        run: tail -n 100 "$RUNNER_TEMP/app.log" 2> /dev/null || echo "The app was not started."

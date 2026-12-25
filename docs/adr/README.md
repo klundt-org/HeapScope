@@ -14,7 +14,7 @@ section 13 links here).
 - [ADR-007](ADR-007-out-of-process-worker.md) Out-of-process worker (amended by ADR-025)
 - [ADR-008](ADR-008-headless-core-and-cli.md) Headless core and CLI (amended in sprint 4.8: the JSON output's format)
 - [ADR-009](ADR-009-application-stack.md) Application stack
-- [ADR-010](ADR-010-diagnostics-libraries.md) Diagnostics libraries (amended in 3.12: the loader's own object walk, in 4.5: the second walk of GC handles, and in 5.2: .NET 11's own walk)
+- [ADR-010](ADR-010-diagnostics-libraries.md) Diagnostics libraries (amended in 3.12: the loader's own object walk, in 4.5: the second walk of GC handles, in 5.2: .NET 11's own walk, and in 5.5: the tables are counted, never walked past)
 - [ADR-011](ADR-011-build-hygiene.md) Build hygiene
 - [ADR-012](ADR-012-git.md) Git (amended in sprints 3.7 and 4.8: the release workflow)
 - [ADR-013](ADR-013-leaky-fixtures-as-source-of-truth.md) Leaky fixtures as source of truth
@@ -43,7 +43,7 @@ section 13 links here).
 - [ADR-036](ADR-036-index-caches-signed-with-a-per-user-key.md) Index caches signed with a per-user key (added in sprint 3.7; amended by ADR-041)
 - [ADR-037](ADR-037-live-sources.md) Live sources (added in sprint 3.8, amended in 4.3 and 4.7, amends ADR-023)
 - [ADR-038](ADR-038-skiasharp-native-library-without-the-dng-sdk.md) SkiaSharp's native library without the DNG SDK (added 2026-10-30, outside a sprint)
-- [ADR-039](ADR-039-distribution.md) Distribution (added in sprint 3.9, amends ADR-025; amended by ADR-042 and in 5.2: the tool runs on a newer .NET)
+- [ADR-039](ADR-039-distribution.md) Distribution (added in sprint 3.9, amends ADR-025; amended by ADR-042, in 5.2: the tool runs on a newer .NET, in 5.4: dnx and winget, and in 5.5: a workflow to copy)
 - [ADR-040](ADR-040-visual-design.md) Visual design (added in sprint 3.10)
 - [ADR-041](ADR-041-older-index-cache-in-place-of-a-rebuild-without-a-dac.md) An older index cache in place of a rebuild without a DAC (added in sprint 3.12, amended in 4.5 and 4.7, amends ADR-006, ADR-032, ADR-035 and ADR-036)
 - [ADR-042](ADR-042-tutorial-sample-and-lessons-as-catalogs.md) The tutorial: a shipped sample and lessons, both catalogs (added in sprint 3.13, amends ADR-039)

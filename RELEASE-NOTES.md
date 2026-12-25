@@ -9,6 +9,7 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 | Version | Released |
 |---|---|
+| 5.5.0 | 2026-12-25, `v5.5.0` |
 | 5.3.1 | 2026-12-24, `v5.3.1` |
 | 5.1.0 | 2026-12-06, `v5.1.0` |
 | 4.13.0 | 2026-12-01, `v4.13.0` |
@@ -25,6 +26,26 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 | 2.2.0 | 2026-10-25, `v2.2.0` |
 
 Everything else was built on `develop` and first shipped in the next release above it.
+
+## 5.5.0: Memory checks in builds (sprint 5.5)
+
+- **Fixed: opening a full dump of a Server GC app could use up all memory.** This happened on Linux, with full dumps of web apps, since 4.5.0:
+  HeapScope read past the end of one of .NET's own lists, and could go on without end. It now counts the list first and never reads past it. If you
+  use 4.5.0 to 5.3.1 with such dumps, update.
+- **A memory check for your builds**: copy one file into your GitHub repository, change a few lines, and a pull request that makes your web
+  app's memory grow too much fails, with the types that grew. See [Memory checks in builds](docs/memory-checks.md), which also has the
+  commands for other build systems.
+- **`diff --fail-on-growth` no longer decides on an incomplete capture**: it used to warn and still pass or fail; now it ends with 1 and asks
+  for new captures.
+
+## 5.4.0: An easy first run (sprint 5.4)
+
+- **Try it with one line**: with the .NET 10 SDK, `dnx HeapScope.Cli -- <command>` runs the command line without installing it. The
+  README's "Get started" finds a leak that way, in HeapScope's own sample.
+- **Tabs show their whole name**: the last letter of the selected tab was cut off since 5.2.0, and choosing a tab moved the others.
+- **A log says when `dnx` ran HeapScope**, where it said a build from source.
+- **README**: new pictures of today's app.
+- "Why alive" says "1 path", not "1 paths".
 
 ## 5.3.1: The first full release, with no warranty said plainly
 

@@ -75,7 +75,7 @@ size, or when it has grown by a set amount. Come back to dumps from before and a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/live-dark.png">
-  <img src="docs/images/live-light.png" alt="The Live page: a chart of a running process's heap by generation, growing over 45 seconds">
+  <img src="docs/images/live-light.png" alt="The Live page: a chart of a running process's heap by generation, growing over 45 seconds, and under it what the process allocates, by type">
 </picture>
 
 ### Learn: never profiled memory before?
@@ -98,6 +98,7 @@ heapscope-cli diff before.dmp after.dmp --fail-on-growth 50MB
 
 It exits with code 2 when the growth is over your limit, and 0 when it is not. A full dump also counts garbage not yet
 collected, so for a stable gate capture after a full GC in the target, or compare gcdumps.
+[Memory checks in builds](docs/memory-checks.md) has a ready-made GitHub workflow for a web app: copy one file, change a few lines.
 
 ### Private by design: dumps are full of secrets?
 
@@ -146,10 +147,29 @@ What works, and what to know first:
 
 ## Get started
 
-Download a release for Windows or Linux, with no .NET needed, or get the CLI as a `dotnet tool`. macOS packages, built and checked on Linux and
+**The quickest look**, on Windows or Linux (x64), with the [.NET 10 SDK](https://dotnet.microsoft.com/download) and nothing to install.
+HeapScope's own sample leaks on purpose, and the command line finds the leak:
+
+```
+dnx HeapScope.Cli -- sample start --scenarios EventHandler
+```
+
+It prints its process id and keeps running. In a second terminal, with that id:
+
+```
+dnx HeapScope.Cli -- capture --pid <pid> --out sample.dmp
+dnx HeapScope.Cli -- inspect sample.dmp event-handler-leaks
+dnx HeapScope.Cli -- sample stop --pid <pid>
+```
+
+`inspect` answers `Event handler leaks: 1 found`, with the cause, the fix, and the 2,000 subscribers the event `Changed` keeps alive. `dnx`
+downloads the command line from nuget.org the first time and may ask you to confirm. Where HeapScope says `heapscope-cli`, use
+`dnx HeapScope.Cli --`.
+
+**The app**: download a release for Windows or Linux, with no .NET needed. The CLI is in it too, and is also a `dotnet tool`. macOS packages, built and checked on Linux and
 awaiting validation on a Mac, are there too. [INSTALL.md](INSTALL.md) takes you from download to your first snapshot.
 
-Your first answer, in a few minutes:
+Your first answer in the app, in a few minutes:
 1. Open the app and go to **Learn**, choose a lesson and press **Start lesson**: it starts HeapScope's own sample, a process
    that leaks on purpose, and takes you through finding the leak; nothing of yours is needed.
 2. Then your own process: on **Processes**, choose it and press **Capture dump** (or `heapscope-cli capture --pid <pid> --out app.dmp`).
@@ -170,6 +190,7 @@ Or build it from source:
 - [User guide](docs/USER-GUIDE.md): how each part works, the shortcuts and filters, logs and getting help.
 - [Install](INSTALL.md) and [release notes](RELEASE-NOTES.md).
 - [A dump from a container](docs/containers.md): taking one with Docker or Kubernetes, and opening a Linux dump on Windows.
+- [Memory checks in builds](docs/memory-checks.md): a GitHub workflow that fails a pull request when your app's memory grows too much.
 - [Trying HeapScope](docs/trial.md): what to try, how to report it, and what is known not to work.
 - [The command line's JSON output](docs/cli-output.md): what a script can rely on.
 - [Developer guide](docs/DEVELOPER.md), [architecture](docs/ARCHITECTURE.md) and [how to contribute](CONTRIBUTING.md).

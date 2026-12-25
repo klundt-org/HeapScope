@@ -1,4 +1,4 @@
-# ADR-010 Diagnostics libraries (amended in sprints 1.8, 3.12 and 4.5)
+# ADR-010 Diagnostics libraries (amended in sprints 1.8, 3.12, 4.5, 5.2 and 5.5)
 
 - Context: reading dumps and talking to runtimes is complex; Microsoft's libraries are the reference.
 - Decision: ClrMD, Microsoft.Diagnostics.NETCore.Client, TraceEvent, latest stable at sprint 0.1.
@@ -39,3 +39,13 @@
   process has a table for each heap, so one that ends the walk sooner would call a walk that left handles out whole. Verified on .NET 11.0.1 on Windows by `HandleTablesTests`, and
   in CI on Linux by `build/check-handles.sh`. No new loader version: only .NET 11 dumps opened before 5.2 are affected, their note stays
   true for their cache, and it says how to check them again.
+- Amendment (sprint 5.5): "a table past the last gives nothing" was wrong, and the search for the last table by walking past it is gone. The
+  library takes whatever lies there for a table; on Linux that can lead it in a circle for ever, and it keeps all it reads before it gives the
+  first handle, so no limit of HeapScope's can stop it: the process grew until the machine had no memory left (at least 10 of 16 CI machines in one
+  measurement; since 4.5). The tables are now counted first, and no walk goes past them: each starts with the same nine flags, one per kind of
+  handle, in the source of .NET 8 to 11 (checked on dumps of all four), and the list the runtime's own walk read is followed as long as it points to
+  tables. So two things of the runtime are now relied on: the start of a table, and that a list has no gaps. A runtime that changes the first
+  ends as `Unknown`; for the second, a table within 64 entries after the end, one whose memory the dump does not have, and
+  fewer tables than heaps or recorded processors do. (A Linux core records no processors.) The number that drives the walk is the one that, shown as another, has the walk read that many tables. .NET 11's own walk
+  reads them all, which the count shows. No new loader version: the old search said `Recovered` or `Complete` only after a walk that gave all of the
+  runtime's own handles and one more count that gave none, so it had reached the last table; an `Unknown` cache keeps its note, which says how to check it again.
