@@ -69,7 +69,7 @@ internal static partial class CliCommands
         growthOf.AcceptOnlyFromAmong(s_growthColumns.Keys.ToArray());
         var perRow = new Option<bool>("--fail-on-growth-per-row") { Description = "Check --fail-on-growth against each matching row on its own (a percent against that row's baseline bytes), so one growing type cannot hide behind a shrinking one." };
 
-        var command = new Command("diff", "Compare two dumps by type: objects and bytes in each and their growth (opens them first; reuses their index caches). Exit codes: 0 ok, 2 grew more than --fail-on-growth, 1 error, 64 usage, 130 canceled.");
+        var command = new Command("diff", "Compare two dumps by type: objects and bytes in each and their growth (opens them first; reuses their index caches). Exit codes: 0 ok, 2 grew more than --fail-on-growth, 1 error (also when an incomplete snapshot leaves --fail-on-growth undecided), 64 usage, 130 canceled.");
         command.Arguments.Add(baseline);
         command.Arguments.Add(current);
         command.Options.Add(group);
@@ -208,7 +208,7 @@ internal static partial class CliCommands
             await WriteNotesAsync(error, "Current", after).ConfigureAwait(false);
             if (!result.ExactCounts)
             {
-                await error.WriteLineAsync("Warning: at least one snapshot has estimated counts (a sampled gcdump), so the deltas are estimates too.").ConfigureAwait(false);
+                await error.WriteLineAsync("Warning: at least one snapshot is incomplete or sampled, so its counts and the deltas are estimates.").ConfigureAwait(false);
             }
 
             var wanted = parseResult.GetValue(all) ? result.Rows.TotalCount : Math.Min(parseResult.GetValue(top), result.Rows.TotalCount);
@@ -247,6 +247,18 @@ internal static partial class CliCommands
                 if (result.Rows.TotalCount == 0 && !string.IsNullOrWhiteSpace(parseResult.GetValue(filter)))
                 {
                     await error.WriteLineAsync("Error: the --filter matches no rows, so --fail-on-growth has nothing to check. Fix the filter.").ConfigureAwait(false);
+                    return Failure;
+                }
+
+                // Objects missing on either side would make the growth too small or too large, so a leak could pass or fail a build at random.
+                if (!result.ExactCounts)
+                {
+                    var incomplete = string.Join(" and ", new[] { (Side: "the baseline", Snapshot: before), (Side: "the current snapshot", Snapshot: after) }
+                        .Where(static s => !s.Snapshot.Descriptor.Features.HasFlag(SnapshotFeatures.ExactCounts)).Select(static s => s.Side));
+                    context.Get<ILoggerFactory>().CreateLogger("HeapScope.Cli.Diff").LogWarning(
+                        "Growth gate undecided, limit {Threshold}: without exact counts: {Incomplete}; baseline {Baseline} (worker snapshot {BaselineId}), current {Current} (worker snapshot {CurrentId})",
+                        text, incomplete, before.Path, before.Descriptor.SnapshotId, after.Path, after.Descriptor.SnapshotId);
+                    await error.WriteLineAsync($"Error: --fail-on-growth cannot decide: {incomplete} is incomplete or sampled, so what grew is not known. Capture again.").ConfigureAwait(false);
                     return Failure;
                 }
 

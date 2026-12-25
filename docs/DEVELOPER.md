@@ -144,6 +144,11 @@ dotnet test --solution HeapScope.sln
 - winget (sprint 5.4, ADR-039): `bash build/winget-manifest.sh` writes the files for Microsoft's winget-pkgs, and
   `build/check-winget.sh` installs a zip from them with winget, upgrades to it from an older version, runs both programs from a
   new terminal's PATH and removes it. The check runs in CI only: it changes winget's settings and the installed programs.
+- The memory check users copy (sprint 5.5): `docs/memory-check.yml`, explained in `docs/memory-checks.md`. On Linux with `yq`,
+  `bash build/check-memory-workflow.sh <folder with the packed tool>` runs its steps as written on LeakyApi: it passes without a leak, fails
+  with one and names the type, and says why it stops when the app refuses the requests or a value is wrong. Its actions are pinned like CI's; when
+  CI moves to a new major version of one, the check fails until the line is copied. It installs the version it names, which must be this
+  repository's (`ReleaseNotesTests`): raise `HEAPSCOPE_VERSION` with `<Version>`.
 - Run the CLI: `dotnet run --project src/HeapScope.Cli -- --version` (the built executable is `heapscope-cli`,
   `heapscope-cli.exe` on Windows). Ctrl+C cancels; exit codes 0 ok, 1 failure, 64 usage, 130 canceled (`diff` also 2).
   Commands: `list` (running .NET processes with runtime, elevation, working set and command line),
@@ -162,7 +167,7 @@ dotnet test --solution HeapScope.sln
   [--top N | --all] [--format table|csv|json] [--fail-on-growth <size|percent>]` compares two dumps by type (ADR-018);
   with `--fail-on-growth 50MB` or `10%` it exits 2 when the matching rows grew by more (CI), 0 otherwise (growth
   exactly at the limit passes; a percent of a zero baseline allows no growth; a `--filter` that matches nothing exits 1
-  instead of passing). A full dump counts unreachable objects not yet collected, a gcdump only the survivors of its
+  instead of passing, and so does an incomplete or sampled snapshot since 5.5, whose growth is not known). A full dump counts unreachable objects not yet collected, a gcdump only the survivors of its
   collection: for a stable gate, capture full dumps after a full GC in the target (`GC.Collect();
   GC.WaitForPendingFinalizers(); GC.Collect();`) or compare gcdumps. Snapshot notes (incomplete heap segments, dropped
   references) are printed to stderr for each side, and in the JSON, which also carries `BaselineKind`, `CurrentKind`,
@@ -745,6 +750,9 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     upgrades and removes the archive (`build/check-winget.sh`). `osx-arm64` and
     `osx-x64` are built on Linux and not run. On manual runs it uploads the archives (`HeapScope-<rid>`, kept 14 days),
     whatever the tests do, and it always uploads HeapScope's logs of the checks (`package-logs-<rid>`).
+  Since 5.5, the Linux package job runs the memory check users copy (`build/check-memory-workflow.sh`), and `build/watch-machine.sh` prints
+  the machine's load beside the Linux integration tests: a process that filled the memory had GitHub shut the machine down, with no result
+  but the log so far (HandleTables, ADR-010).
   Since 5.3, one job on Linux runs the commands of docs/containers.md as written (`build/container-dump.sh`: Docker with
   Microsoft's default, Alpine and chiseled images, and a pod in a `kind` cluster), and a Windows job opens the first of those dumps
   (`build/check-linux-dump.sh`: refused, opened with a download, opened again without, purged; and `CrossSystemDacTests`).

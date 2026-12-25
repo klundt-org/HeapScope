@@ -441,7 +441,9 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   release archive, `.zip` for Windows and `.tar.gz` elsewhere, and back), `zip.cs` (zip files without zip installed),
   `check-install.sh` (an unpacked build run without .NET on a fixture dump), `pack-tool.sh` (the CLI's dotnet tool,
   checked) and `check-tool.sh` (installs it from its file and runs it, also by `dnx`). Since 5.4: `winget-manifest.sh` (winget's files for
-  a release's zip) and `check-winget.sh` (winget installs, upgrades and removes it; CI only). The worker starts from its executable, or from
+  a release's zip) and `check-winget.sh` (winget installs, upgrades and removes it; CI only). Since 5.5: `check-memory-workflow.sh`
+  (the steps of `docs/memory-check.yml`, the workflow users copy, run on LeakyApi; Linux) and `watch-machine.sh` (the machine's load, beside CI's Linux
+  integration tests). The worker starts from its executable, or from
   its assembly through the dotnet host in the tool: `WorkerHostOptions.ResolveWorkerLaunch` (a
   `WorkerStartException` per case when it cannot) and `WorkerLaunch` (Application), and `ProcessDiscovery` counts such a
   worker as HeapScope's own (Capture); `RuntimeEnvironment.DescribeBuild` (Contracts) names the build form in every log

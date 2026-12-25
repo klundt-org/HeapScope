@@ -172,8 +172,6 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   HeapScope's own processes says "No running .NET process with id N was found" and logs nothing (say "pid N is
   HeapScope's own" and log the rule that matched, M13); a `--log-level` option for the CLI (today only the environment
   variable `Logging__File__MinimumLevel`, M14).
-- A documented CI leak check for users' pipelines: a sample workflow running `heapscope-cli diff --fail-on-growth` on
-  two fixture dumps.
 - Testing on macOS (2026-10-31): CI has no macOS runners (owner: their minutes cost about ten times Linux's), so the
   macOS packages are built on Linux and never run, and the macOS core dump checks (known answers, DAC trust) no longer
   run. Since 3.10 releases attach them marked untested (ADR-039). Before that mark comes off, the product owner picks a way
@@ -402,7 +400,7 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   - nuget.org for the dotnet tool: since 3.13.1 the owner uploads the release's package by hand (ADR-039). Next: publish
     from a manual workflow with Trusted Publishing (no stored API key), run with the owner's OK per release.
   - winget: the files are made and tested (5.4); the first pull request to Microsoft's winget-pkgs waits for the owner. Once it is
-    accepted, README and INSTALL.md say `winget install RayKlundt.HeapScope` (info-text.md, "Sprint 5.4 additions", has the text).
+    accepted, README and INSTALL.md say `winget install heapscope` (info-text.md, "Sprint 5.4 additions", has the text).
   - Linux packages: rpm first, then deb or AppImage; and an `install.sh` that links the commands into `~/.local/bin` and
     adds a desktop menu entry.
   - A single-file Windows build (the app as one exe, the worker beside it) instead of the folder.
@@ -473,7 +471,7 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   names stop that was let go (the target still writing that rundown while the recording's 30 s run): give the recording's start
   more time then, or skip it with a reason (review 5.1 M8).
 - From peer review 4.5 (2026-11-25; its High and Moderate findings are planned as sprints 4.6 to 4.12): its Low findings and what its fixes
-  left: a time limit for the second walk of GC handles, and the handles it found kept when a limit stops it
+  left: a time limit for the second walk of GC handles
   ([reviews/peer-review-4.5.md](reviews/peer-review-4.5.md)).
 - Visual design, left out of sprint 3.10 (product owner, 2026-11-04; ADR-040): inline data bars in grids, dimmed namespaces
   in type names, a collapsible snapshot rail, the icicle chart colored by application versus framework code.

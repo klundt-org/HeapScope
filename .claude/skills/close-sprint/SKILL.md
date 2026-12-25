@@ -26,7 +26,7 @@ Follow these steps exactly.
    - No em dashes or en dashes in changed files (search for U+2014 and U+2013).
    If anything is unmet, list exactly what is missing and stop. Do not close.
 2. **Status.** In SPRINTS.md set the sprint to Closed with today's date and the tag `sprint-X.Y`. Set
-   `<Version>X.Y.0</Version>` in `Directory.Build.props`. Add the version's section at the top of `RELEASE-NOTES.md`
+   `<Version>X.Y.0</Version>` in `Directory.Build.props`, and the same version after `HEAPSCOPE_VERSION` in `docs/memory-check.yml`. Add the version's section at the top of `RELEASE-NOTES.md`
    ("## X.Y.0: <title> (sprint X.Y)"): what a user gets, in a few bullets, and anything refused or limited. Update the CLI
    package's release notes too, `src/HeapScope.Cli/package-release-notes.txt` (what nuget.org shows): set its first line to
    "X.Y.0: <headline>". If the version it described is released (in RELEASE-NOTES.md's table), replace the rest with

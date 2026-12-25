@@ -34,7 +34,9 @@ namespace HeapScope.Loaders.ClrMd;
 internal sealed class HeapCountReader(IDataReader reader) : IDataReader
 {
     private readonly Dictionary<ulong, int> _seen = [];
+    private readonly Dictionary<ulong, ulong> _seenPointers = [];
     private (int Least, int Most) _watched;
+    private Func<ulong, bool>? _wanted;
     private ulong _shownAt;
     private int _shown;
 
@@ -50,12 +52,17 @@ internal sealed class HeapCountReader(IDataReader reader) : IDataReader
 
     public int PointerSize => reader.PointerSize;
 
-    /// <summary>Records from now on where a 32-bit number from <paramref name="least"/> (over 0) to <paramref name="most"/> is read.</summary>
-    public void Watch(int least, int most)
+    /// <summary>
+    /// Records from now on where a 32-bit number from <paramref name="least"/> (over 0) to <paramref name="most"/> is read, and where a
+    /// pointer is read to what <paramref name="wanted"/> accepts.
+    /// </summary>
+    public void Watch(int least, int most, Func<ulong, bool> wanted)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(least);
         _seen.Clear();
+        _seenPointers.Clear();
         _watched = (least, most);
+        _wanted = wanted;
     }
 
     /// <summary>The addresses recorded since <see cref="Watch"/>, which ends, with the number read at each.</summary>
@@ -63,6 +70,13 @@ internal sealed class HeapCountReader(IDataReader reader) : IDataReader
     {
         _watched = default;
         return new Dictionary<ulong, int>(_seen);
+    }
+
+    /// <summary>The addresses of the pointers recorded since <see cref="Watch"/>, which ends for them, with where each points.</summary>
+    public IReadOnlyDictionary<ulong, ulong> SeenPointers()
+    {
+        _wanted = null;
+        return new Dictionary<ulong, ulong>(_seenPointers);
     }
 
     /// <summary>Shows <paramref name="value"/> at <paramref name="address"/> from now on.</summary>
@@ -86,6 +100,12 @@ internal sealed class HeapCountReader(IDataReader reader) : IDataReader
             && MemoryMarshal.Read<int>(buffer) is var number && number >= _watched.Least && number <= _watched.Most)
         {
             _seen[address] = number;
+        }
+
+        if (_wanted is not null && read == PointerSize && buffer.Length == read
+            && (read == sizeof(ulong) ? MemoryMarshal.Read<ulong>(buffer) : MemoryMarshal.Read<uint>(buffer)) is var pointer && _wanted(pointer))
+        {
+            _seenPointers[address] = pointer;
         }
 
         if (_shownAt >= address && _shownAt != 0 && read >= sizeof(int) && _shownAt - address <= (ulong)(read - sizeof(int)))

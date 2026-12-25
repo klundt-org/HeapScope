@@ -160,6 +160,8 @@ notes who can capture whom.
   size, of each module it asks for (the runtime's, and any whose image the dump lacks). [INSTALL](../INSTALL.md#a-missing-dac) says where HeapScope looks and how to copy one.
 - **A Linux dump on Windows.** It opens once Download missing DACs from Microsoft is on, when its .NET is one Microsoft built, as in
   Microsoft's container images. [A dump from a container](containers.md) shows how to take one and open it.
+- **Memory checks in builds.** [Memory checks in builds](memory-checks.md) has a GitHub workflow to copy that fails a pull request when your web
+  app's memory grows too much under load.
 
 ## Logs and getting help
 

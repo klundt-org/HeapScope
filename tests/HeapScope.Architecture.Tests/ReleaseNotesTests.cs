@@ -55,6 +55,15 @@ public partial class ReleaseNotesTests
         first.ShouldStartWith($"{version}: ", Case.Sensitive, "package-release-notes.txt must start with the version and a headline");
     }
 
+    /// <summary>The workflow users copy installs the version it was checked with.</summary>
+    [Fact]
+    public void The_memory_check_users_copy_installs_the_version()
+    {
+        var version = Version();
+        File.ReadAllLines(Path.Combine(RepoPaths.Root, "docs", "memory-check.yml"))
+            .ShouldContain($"  HEAPSCOPE_VERSION: {version}", "docs/memory-check.yml must name the version in Directory.Build.props");
+    }
+
     [GeneratedRegex("<Version>([^<]+)</Version>")]
     private static partial Regex VersionElement();
 }
