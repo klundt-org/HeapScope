@@ -3,7 +3,7 @@
 A memory leak is easiest to fix on the day it is written. This page adds a check to your GitHub repository that starts your web app, sends
 it requests, and fails the pull request when its .NET objects take more memory than you allow, with the types that grew.
 
-It is one file, which you copy and own. It runs on GitHub's Linux machines and uses `heapscope-cli` from nuget.org. HeapScope's own checks
+It is one file, [memory-check.yml](memory-check.yml). You may copy this file into your own projects and change it freely. It runs on GitHub's Linux machines and uses `heapscope-cli` from nuget.org. HeapScope's own checks
 run its steps as written, on an app that leaks and on one that does not.
 
 ## Add it

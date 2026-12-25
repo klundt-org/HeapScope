@@ -610,19 +610,20 @@ Approved by the owner on 2026-12-24 (sprint 5.4, An easy first run). The winget 
 
 ## Sprint 5.5 additions
 
-Draft for the owner (sprint 5.5, Memory checks in builds).
+Approved by the owner on 2026-12-25 (sprint 5.5, Memory checks in builds), with the line that lets people copy the workflow freely.
 
 | Page | Where | Text | Status |
 |---|---|---|---|
-| docs/memory-checks.md | A new page | The guide to the memory check: add it, choose the limit, what to do when it fails, why the dumps are not uploaded | draft |
-| docs/memory-check.yml | A new file to copy | Its comments, and its messages, such as: The app's memory grew by more than 5MB over 5000 requests. The types that grew are in this step's log. | draft |
-| `diff --fail-on-growth` | An incomplete capture | Error: --fail-on-growth cannot decide: the current snapshot is incomplete or sampled, so what grew is not known. Capture again. (Or the baseline, or both.) | draft |
-| `diff` | An incomplete capture, warning | Warning: at least one snapshot is incomplete or sampled, so its counts and the deltas are estimates. | draft |
-| Release notes 5.5.0 | GitHub and nuget.org | RELEASE-NOTES.md, "5.5.0: Memory checks in builds", and package-release-notes.txt | draft |
-| README | Command line, one line added | Memory checks in builds has a ready-made GitHub workflow for a web app: copy one file, change a few lines. | draft |
-| README | Documentation, one line added | Memory checks in builds: a GitHub workflow that fails a pull request when your app's memory grows too much. | draft |
-| User guide | One entry added | Memory checks in builds has a GitHub workflow to copy that fails a pull request when your web app's memory grows too much under load. | draft |
-| nuget.org page | Use, one line added | `heapscope-cli diff` with `--fail-on-growth 5MB` fails a build when memory grows too much: a GitHub workflow to copy. | draft |
+| docs/memory-checks.md | A new page | The guide to the memory check: add it, choose the limit, what to do when it fails, why the dumps are not uploaded | approved |
+| docs/memory-check.yml | A new file to copy | Its comments, and its messages, such as: The app's memory grew by more than 5MB over 5000 requests. The types that grew are in this step's log. | approved |
+| `diff --fail-on-growth` | An incomplete capture | Error: --fail-on-growth cannot decide: the current snapshot is incomplete or sampled, so what grew is not known. Capture again. (Or the baseline, or both.) | approved |
+| `diff` | An incomplete capture, warning | Warning: at least one snapshot is incomplete or sampled, so its counts and the deltas are estimates. | approved |
+| Release notes 5.5.0 | GitHub and nuget.org | RELEASE-NOTES.md, "5.5.0: Memory checks in builds", and package-release-notes.txt | approved |
+| README | Command line, one line added | Memory checks in builds has a ready-made GitHub workflow for a web app: copy one file, change a few lines. | approved |
+| README | Documentation, one line added | Memory checks in builds: a GitHub workflow that fails a pull request when your app's memory grows too much. | approved |
+| User guide | One entry added | Memory checks in builds has a GitHub workflow to copy that fails a pull request when your web app's memory grows too much under load. | approved |
+| nuget.org page | Use, one line added | `heapscope-cli diff` with `--fail-on-growth 5MB` fails a build when memory grows too much: a GitHub workflow to copy. | approved |
+| docs/memory-check.yml and its page | The terms for copying it | You may copy this file into your own projects and change it freely. | approved |
 
 ## Evidence: the per-setting drafts
 

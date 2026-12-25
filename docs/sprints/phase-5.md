@@ -242,5 +242,5 @@ Tasks:
 fixed and confirmed; 10 Low listed. Measured on 16 of GitHub's Linux machines side by side: before, at least 10 were shut down with one process at 13 to
 15 GB; after, all passed with 11.5 GB or more free. The workflow, run on GitHub on the sample's leak: +109 MB over 5,000 requests, and it failed as it should;
 without a leak, +4 to +10 KB over 1,000.
-Open for the owner: the wording drafts (info-text.md, "Sprint 5.5 additions"), under which terms people may copy docs/memory-check.yml, and a release, since 4.5.0 to
-5.3.1 have the memory fault. The workflow installs 5.5.0, so it works for users only once that version is on nuget.org.
+Owner, 2026-12-25: the wording is approved, people may copy docs/memory-check.yml and change it freely, and 5.5.0 is released. The workflow installs 5.5.0, so it
+works for users only once that version is on nuget.org.

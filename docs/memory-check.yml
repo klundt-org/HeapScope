@@ -1,5 +1,6 @@
 # Fails a build when your app's memory grows too much under load.
 # Copy this file to .github/workflows/memory-check.yml in your repository and change the lines under "env".
+# You may copy this file into your own projects and change it freely.
 # How it works, how to choose the limit and what to do when it fails:
 # https://github.com/klundt-org/HeapScope/blob/main/docs/memory-checks.md
 name: Memory check
