@@ -29,6 +29,8 @@ Installing needs the .NET SDK, version 10 or later; running needs the .NET runti
 - `heapscope-cli paths app.dmp --type <type>`: why objects are still alive, from their GC roots.
 - `heapscope-cli diff before.dmp after.dmp` and `trend`: what grew between dumps, and with `--allocated` what was allocated between
   them (two captures of one run the app recorded).
+- `heapscope-cli diff` with `--fail-on-growth 5MB` fails a build when memory grows too much:
+  [a GitHub workflow to copy](https://github.com/klundt-org/HeapScope/blob/main/docs/memory-checks.md).
 - `heapscope-cli monitor`, `trace` and `allocations`: watch a running process and see what it allocates.
 - `heapscope-cli sample start --scenarios EventHandler`: a sample process with memory problems planted on purpose, to learn on.
 

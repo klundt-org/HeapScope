@@ -377,6 +377,52 @@ public sealed class GcDumpTests(AllLeaksGcDump shared) : IClassFixture<AllLeaksG
         FastSerializationCanary.Created.ShouldBe(0, "the reader must not create a type the file names");
     }
 
+    /// <summary>What a capture missed can hide a leak or look like one, so the check in a build does not decide on it.</summary>
+    [Fact]
+    public async Task A_growth_check_does_not_decide_on_a_gcdump_that_missed_objects()
+    {
+        using var folder = new TempFolder();
+        var (whole, missing) = (folder.File("whole.gcdump"), folder.File("missing.gcdump"));
+        Write(whole, describeChild: true);
+        Write(missing, describeChild: false);
+
+        (await DiffAsync(whole, whole)).Code.ShouldBe(0);
+        foreach (var (before, after, side) in new[] { (whole, missing, "the current snapshot"), (missing, whole, "the baseline"), (missing, missing, "the baseline and the current snapshot") })
+        {
+            var (code, output) = await DiffAsync(before, after);
+            code.ShouldBe(1, output);
+            output.ShouldContain($"--fail-on-growth cannot decide: {side} is incomplete or sampled");
+        }
+
+        static void Write(string path, bool describeChild)
+        {
+            var graph = new MemoryGraph(16) { Is64Bit = true };
+            var root = new MemoryNodeBuilder(graph, "[.NET Roots]");
+            var type = graph.CreateType("Fixtures.Managed", "Leaks.dll");
+            var child = graph.GetNodeIndex(0x2000);
+            if (describeChild)
+            {
+                graph.SetNode(child, type, 24, new GrowableArray<NodeIndex>());
+            }
+
+            var children = new GrowableArray<NodeIndex>();
+            children.Add(child);
+            var parent = graph.GetNodeIndex(0x1000);
+            graph.SetNode(parent, type, 24, children);
+            root.FindOrCreateChild("[local vars]").AddChild(parent);
+            graph.RootIndex = root.Build();
+            graph.AllowReading();
+            GCHeapDump.WriteMemoryGraph(graph, path, "test");
+        }
+
+        static async Task<(int Code, string Output)> DiffAsync(string before, string after)
+        {
+            using var process = ChildProcess.Start(TestPaths.CliExe, "diff", before, after, "--fail-on-growth", "1GB");
+            await process.WaitForExitAsync(TimeSpan.FromMinutes(2));
+            return (process.Process.ExitCode, process.Output);
+        }
+    }
+
     [Fact]
     public void A_sampled_gcdump_is_recognized_by_its_multipliers()
     {

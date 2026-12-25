@@ -98,6 +98,7 @@ heapscope-cli diff before.dmp after.dmp --fail-on-growth 50MB
 
 It exits with code 2 when the growth is over your limit, and 0 when it is not. A full dump also counts garbage not yet
 collected, so for a stable gate capture after a full GC in the target, or compare gcdumps.
+[Memory checks in builds](docs/memory-checks.md) has a ready-made GitHub workflow for a web app: copy one file, change a few lines.
 
 ### Private by design: dumps are full of secrets?
 
@@ -189,6 +190,7 @@ Or build it from source:
 - [User guide](docs/USER-GUIDE.md): how each part works, the shortcuts and filters, logs and getting help.
 - [Install](INSTALL.md) and [release notes](RELEASE-NOTES.md).
 - [A dump from a container](docs/containers.md): taking one with Docker or Kubernetes, and opening a Linux dump on Windows.
+- [Memory checks in builds](docs/memory-checks.md): a GitHub workflow that fails a pull request when your app's memory grows too much.
 - [Trying HeapScope](docs/trial.md): what to try, how to report it, and what is known not to work.
 - [The command line's JSON output](docs/cli-output.md): what a script can rely on.
 - [Developer guide](docs/DEVELOPER.md), [architecture](docs/ARCHITECTURE.md) and [how to contribute](CONTRIBUTING.md).

@@ -23,6 +23,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using HeapScope.Core;
 using HeapScope.Core.Loading;
 using Microsoft.Diagnostics.Runtime;
@@ -37,22 +38,31 @@ internal readonly record struct LeftOutHandle(ulong Address, ClrHandleKind Kind,
 /// The GC handles of a Server GC process whose heap count changed. The runtime keeps one handle table per
 /// processor and the debugging library walks one per heap the process has at that moment; since DATAS (on by default in .NET 9 and 10
 /// with Server GC) the heap count goes up and down, so a handle made while there were more heaps was left out, with everything only
-/// it holds (a quarter of 12,000, measured at 18 of 24 heaps). The walk is repeated with a reader that shows a larger heap count for
-/// its length. That number is found by what it does: shown as none it leaves no handle. A count past the tables fails and is not used, and
-/// a handle whose objects are none of the heap's is dropped. Complete is said only of a walk that reached the last table.
-/// .NET 11 walks one table per processor itself, so no heap count drives its walk: there the number that does is looked for among
-/// the larger ones it reads, and the same search from it shows that the walk ended where the tables do.
+/// it holds (a quarter of 12,000, measured at 18 of 24 heaps). The walk is repeated with a reader that shows the number of tables as the
+/// heap count for its length. The tables are counted first, by the marks each starts with, and no walk is asked to go past them: the
+/// library takes what lies there for a table, and can follow it in a circle for ever, keeping all it reads. The number that drives the
+/// walk is found by what it does: shown as none it leaves no handle, and shown as another the walk reads that many tables.
+/// .NET 11 walks one table per processor itself, so its own walk reaches the last table.
 /// </summary>
 internal static class HandleTables
 {
-    /// <summary>More heaps than any target has, for a dump that does not record its processors.</summary>
-    private const int MostHeaps = 1024;
+    /// <summary>More tables than any target has.</summary>
+    private const int MostTables = 1024;
+
+    /// <summary>Entries looked at past the end of a list, for a table after a gap.</summary>
+    private const int EntriesPast = 64;
+
+    /// <summary>Places named with their reason when none is the number of tables, for the log.</summary>
+    private const int MostReasons = 5;
 
     /// <summary>Handles of no object a walk may give and still be one: a damaged object, not a place that is no table.</summary>
     private const int MostBadHandles = 16;
 
-    /// <summary>Walks at most: a place that is no heap count costs one or two, the search of the one that is about twenty.</summary>
-    private const int MostWalks = 1024;
+    /// <summary>
+    /// What a table starts with: a 32-bit flag per kind of handle, 1 for the kinds with a second value (variable, dependent, sized and the
+    /// native weak ones), the same for these nine kinds in .NET 8 to 11.
+    /// </summary>
+    private static ReadOnlySpan<int> Marks => [0, 0, 0, 0, 1, 0, 1, 0, 1];
 
     /// <summary>The handles left out, and what was done, for the log.</summary>
     internal sealed record Result(IReadOnlyList<LeftOutHandle> LeftOut, HandleWalk Walk);
@@ -94,41 +104,44 @@ internal static class HandleTables
 
         // The file the first runtime was created with, which accepted it: the version check was done, or skipped for a build id, there.
         using var second = clr.CreateRuntime(dacPath, ignoreMismatch: true);
-        reader.Watch(1, MostHeaps);
+        reader.Watch(1, MostTables, IsReadTable);
         ulong[] known = [.. Handles().Select(static h => h.Address).Distinct().Order()];
-
-        // The number of tables walked is one of the runtime's own module, or of its GC's, that the walk reads: the heap count, or
-        // since .NET 11 the processors, which any other number is tried for.
-        var modules = target.DataReader.EnumerateModules().Where(static m => Path.GetFileName(m.FileName) is { } name
-            && (name.Contains("coreclr", StringComparison.OrdinalIgnoreCase) || name.Contains("clrgc", StringComparison.OrdinalIgnoreCase))).Append(clr.ModuleInfo).ToList();
-        var places = reader.Seen().Where(p => modules.Any(m => p.Key >= m.ImageBase && p.Key < m.ImageBase + (ulong)Math.Max(0, m.ImageSize))).OrderBy(static p => p.Key).ToList();
-        var searches = Choose(places, heaps, Drives, p => Search(p.Value, processors, count => At(p.Key, count)));
-        if (known.Length == 0 || searches.Count == 0)
+        var tables = Count(reader.SeenPointers(), reader.PointerSize, Pointer, IsTable);
+        if ((known.Length == 0 ? "the walk gave no handle, and a running process has some" : tables.Doubt) is { } uncounted)
         {
-            return new Result([], new HandleWalk(HandleWalkOutcome.Unknown, heaps, heaps, processors, 0, string.Create(CultureInfo.InvariantCulture, $"none of {places.Count} places is the number of tables walked ({known.Length} handles by the runtime's own walk, {walks} walks, {clock.Elapsed.TotalSeconds:N1} s)")));
+            return Told(HandleWalkOutcome.Unknown, heaps, [], "in doubt: " + uncounted);
         }
 
-        var (counted, walked, search) = searches.MaxBy(static s => s.Search.Best.LeftOut.Count);
-        var leftOut = search.Best.LeftOut;
-        var several = leftOut.Count == 0 && searches.Count > 1;
-        var outcome = Judge(search.Tables, processors, leftOut.Count, search.Doubt || several);
-        var doubt = search.Doubt ? ", in doubt: " + (search.Why ?? "no count ends the walk") : several ? ", in doubt: more than one place can be the number of tables"
-            : search.Tables < processors ? string.Create(CultureInfo.InvariantCulture, $", in doubt: ended at {search.Tables} tables, fewer than the {processors} processors") : string.Empty;
-        return new Result(
+        if (tables.Walked == tables.Count)
+        {
+            return Ended([], "its own walk reads them all");
+        }
+
+        // The number of tables walked is one of the runtime's own module, or of its GC's, that the walk reads.
+        var modules = target.DataReader.EnumerateModules().Where(static m => Path.GetFileName(m.FileName) is { } name
+            && (name.Contains("coreclr", StringComparison.OrdinalIgnoreCase) || name.Contains("clrgc", StringComparison.OrdinalIgnoreCase))).Append(clr.ModuleInfo).ToList();
+        var places = reader.Seen().Where(p => p.Value == tables.Walked && modules.Any(m => p.Key >= m.ImageBase && p.Key < m.ImageBase + (ulong)Math.Max(0, m.ImageSize))).Select(static p => p.Key).Order().ToList();
+        var (at, found, why) = Find(places, tables, Shown, walk => Sort(walk, known, IsObject));
+        return found is null
+            ? Told(HandleWalkOutcome.Unknown, tables.Walked, [], "in doubt: " + why)
+            : Ended(found.LeftOut, string.Create(CultureInfo.InvariantCulture, $"walked again at 0x{at:x}, added {Kinds(found.LeftOut)}; {found.Unnamed} of a kind without a name and {found.Dropped} of no object not used"));
+
+        // A walk of every table counted; with fewer than the processors or the heaps, which each have one, the count is in doubt.
+        Result Ended(IReadOnlyList<LeftOutHandle> leftOut, string how) => Told(Judge(tables.Count, heaps, processors, leftOut.Count), tables.Count, leftOut, how
+            + (tables.Count < processors ? string.Create(CultureInfo.InvariantCulture, $", in doubt: {tables.Count} tables, fewer than the {processors} processors")
+            : tables.Count < heaps ? string.Create(CultureInfo.InvariantCulture, $", in doubt: {tables.Count} tables, fewer than the {heaps} heaps") : string.Empty));
+
+        Result Told(HandleWalkOutcome outcome, int walked, IReadOnlyList<LeftOutHandle> leftOut, string how) => new(
             leftOut,
-            new HandleWalk(outcome, heaps, search.Tables, processors, leftOut.Count, string.Create(
+            new HandleWalk(outcome, heaps, walked, processors, leftOut.Count, string.Create(
                 CultureInfo.InvariantCulture,
-                $"{known.Length} by the runtime's own walk, which walks {walked} tables, walked again at 0x{counted:x} ({places.Count} places, {searches.Count} can be the number of tables, this one {(walked == heaps ? "the heap count" : "another number, and no heap count ends the walk")}), ending at {search.Tables} tables{doubt}; added {Kinds(leftOut)}; {search.Best.Unnamed} of a kind without a name and {search.Best.Dropped} of no object not used; {walks} walks, {clock.Elapsed.TotalSeconds:N1} s")));
+                $"{known.Length} by the runtime's own walk, which reads {tables.Walked} of {tables.Count} tables in {tables.Arrays} lists; {how}; {walks} walks, {clock.Elapsed.TotalSeconds:N1} s")));
 
         // Every handle by the count shown, the walk and the token counted.
         IEnumerable<ClrHandle> Handles()
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (++walks > MostWalks)
-            {
-                throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"more than {MostWalks} walks"));
-            }
-
+            walks++;
             second.FlushCachedData();
             var read = 0;
             foreach (var handle in second.EnumerateHandles())
@@ -142,99 +155,205 @@ internal static class HandleTables
             }
         }
 
-        // Shown as none, the number of tables leaves no handle; shown as one of several, it leaves some.
-        bool Drives(ulong place, int value) => Count(place, 0, most: 1) == 0 && (value == 1 || Count(place, 1, most: int.MaxValue) is > 0 and var some && some <= known.Length);
-
-        int Count(ulong place, int shown, int most)
+        // The handles with a count shown, and how many tables the walk read.
+        Reading Shown(ulong place, int count)
         {
-            try
-            {
-                reader.Show(place, shown);
-                return Handles().Take(most).Count();
-            }
-            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException) && walks <= MostWalks)
-            {
-                return -1;
-            }
-            finally
-            {
-                reader.ShowNothing();
-            }
-        }
-
-        // The handles with the count shown. Past the tables the walk gives nothing; anything else that fails leaves a doubt.
-        Attempt At(ulong place, int count)
-        {
-            var leftOut = new List<LeftOutHandle>();
-            var (kept, dropped, unnamed) = (0, 0, 0);
             try
             {
                 reader.Show(place, count);
-                foreach (var handle in Handles())
-                {
-                    if (Array.BinarySearch(known, handle.Address) >= 0)
-                    {
-                        kept++;
-                        continue;
-                    }
-
-                    var (held, dependent) = (handle.Object.Address, handle.Dependent.Address);
-                    if (!Enum.IsDefined(handle.HandleKind))
-                    {
-                        // A kind ClrMD does not name is no root of HeapScope's either (weak interior pointers since .NET 9).
-                        unnamed++;
-                    }
-                    else if (IsObject(held) && IsObject(dependent))
-                    {
-                        leftOut.Add(new LeftOutHandle(handle.Address, handle.HandleKind, held, dependent, handle.IsStrong));
-                    }
-                    else
-                    {
-                        dropped++;
-                    }
-                }
+                reader.Watch(1, MostTables, IsReadTable);
+                List<LeftOutHandle> handles = [.. Handles().Select(static h => new LeftOutHandle(h.Address, h.HandleKind, h.Object.Address, h.Dependent.Address, h.IsStrong))];
+                return new Reading(handles, Count(reader.SeenPointers(), reader.PointerSize, Pointer, IsTable).Walked);
             }
-            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException) && walks <= MostWalks)
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {
-                return new Attempt(AttemptOutcome.Doubt, Found.None, string.Create(CultureInfo.InvariantCulture, $"at {count}: {Describe(ex)}"));
+                return new Reading([], 0, Describe(ex));
             }
             finally
             {
                 reader.ShowNothing();
             }
-
-            return kept == 0 ? new Attempt(AttemptOutcome.End, Found.None)
-                : kept < known.Length || (dropped > MostBadHandles && dropped > leftOut.Count) ? new Attempt(AttemptOutcome.Doubt, Found.None, string.Create(CultureInfo.InvariantCulture, $"at {count}: {kept} of the runtime's own {known.Length}, {leftOut.Count} more, {dropped} of no object"))
-                : new Attempt(AttemptOutcome.Works, new Found(leftOut, dropped, unnamed));
         }
+
+        bool IsReadTable(ulong address) => IsTable(address) == true;
+
+        // Null where the address can be a table's and the dump does not have its memory. What follows a list is often no address at all.
+        bool? IsTable(ulong address)
+        {
+            if (address < 0x10000 || address % (ulong)reader.PointerSize != 0 || address >> 48 != 0)
+            {
+                return false;
+            }
+
+            Span<int> marks = stackalloc int[Marks.Length];
+            var bytes = MemoryMarshal.AsBytes(marks);
+            return runtime.DataTarget.DataReader.Read(address, bytes) == bytes.Length ? marks.SequenceEqual(Marks) : null;
+        }
+
+        ulong? Pointer(ulong address) => runtime.DataTarget.DataReader.ReadPointer(address, out var value) ? value : null;
 
         bool IsObject(ulong address) => address == 0 || runtime.Heap.GetObject(address) is { IsValid: true };
     }
 
     /// <summary>
-    /// The places that can be the number of tables, with their searches: those equal to the heap count, and when no count ends any of
-    /// theirs, the larger numbers too (.NET 11 walks a table per processor). Never a smaller one: a process has a table for each heap,
-    /// so a small number that ends the walk would call one that left handles out whole.
+    /// The place whose number is the number of tables walked, with the handles of a walk of all of them, or why there is none. No walk is
+    /// asked for more tables than were counted.
     /// </summary>
-    internal static List<(ulong Place, int Walked, Searched Search)> Choose(IReadOnlyList<KeyValuePair<ulong, int>> places, int heaps, Func<ulong, int, bool> drives, Func<KeyValuePair<ulong, int>, Searched> search)
+    /// <param name="shown">A walk with a number shown at a place.</param>
+    internal static (ulong Place, Sorted? Found, string? Why) Find(IReadOnlyList<ulong> places, Counted tables, Func<ulong, int, Reading> shown, Func<IReadOnlyList<LeftOutHandle>, Sorted> sort)
     {
-        var found = Of(p => p == heaps);
-        if (found.TrueForAll(static s => s.Search.Endless))
+        var reasons = new List<string>();
+        foreach (var place in places)
         {
-            found.AddRange(Of(p => p > heaps));
+            if (Refused(place, out var found) is not { } reason)
+            {
+                return (place, found, null);
+            }
+
+            reasons.Add(string.Create(CultureInfo.InvariantCulture, $"0x{place:x} {reason}"));
         }
 
-        // A place no count ends and that adds nothing (a number that only turns the walk on) is not the number when another can be.
-        if (found.Exists(static s => !s.Search.Endless))
+        var named = string.Join(", ", reasons.Take(MostReasons)) + (reasons.Count > MostReasons ? string.Create(CultureInfo.InvariantCulture, $" and {reasons.Count - MostReasons} more") : string.Empty);
+        return (0, null, string.Create(CultureInfo.InvariantCulture, $"none of {places.Count} places is the number of tables walked{(named.Length == 0 ? string.Empty : " (" + named + ")")}"));
+
+        // Shown as none, the number of tables leaves no handle; shown as another, the walk reads that many tables.
+        string? Refused(ulong place, out Sorted? found)
         {
-            found.RemoveAll(static s => s.Search.Endless && s.Search.Best.LeftOut.Count == 0);
+            found = null;
+            var none = shown(place, 0);
+            if (none.Failed is not null || none.Handles.Count > 0)
+            {
+                return none.Failed is not null ? "shown as 0 failed: " + none.Failed : string.Create(CultureInfo.InvariantCulture, $"shown as 0 left {none.Handles.Count} handles");
+            }
+
+            var other = tables.Walked == 1 ? 2 : 1;
+            foreach (var count in new[] { other, tables.Count })
+            {
+                var walk = shown(place, count);
+                if (walk.Failed is not null || walk.Tables != count)
+                {
+                    return string.Create(CultureInfo.InvariantCulture, $"shown as {count} {(walk.Failed is null ? $"read {walk.Tables} tables" : "failed: " + walk.Failed)}");
+                }
+
+                if (count == tables.Count)
+                {
+                    found = sort(walk.Handles);
+                }
+            }
+
+            return found?.Doubt is { } doubt ? string.Create(CultureInfo.InvariantCulture, $"shown as {tables.Count} gave {doubt}") : null;
         }
-
-        return found;
-
-        List<(ulong Place, int Walked, Searched Search)> Of(Func<int, bool> number) =>
-            [.. places.Where(p => number(p.Value) && drives(p.Key, p.Value)).Select(p => (p.Key, p.Value, search(p)))];
     }
+
+    /// <summary>
+    /// The number of handle tables: the runtime keeps lists of one pointer per table, all of one length, of which a walk reads the first ones.
+    /// </summary>
+    /// <param name="read">The pointers to tables a walk read, by where they lie.</param>
+    /// <param name="pointer">The pointer at an address, or null where the dump has none.</param>
+    /// <param name="isTable">Whether a table lies at an address, or null where one could and the dump does not have it.</param>
+    internal static Counted Count(IReadOnlyDictionary<ulong, ulong> read, int pointerSize, Func<ulong, ulong?> pointer, Func<ulong, bool?> isTable)
+    {
+        var lists = new List<(ulong Start, int Walked)>();
+        foreach (var at in read.Keys.Order())
+        {
+            if (lists.Count > 0 && lists[^1] is var last && at == last.Start + (ulong)(last.Walked * pointerSize))
+            {
+                lists[^1] = (last.Start, last.Walked + 1);
+            }
+            else
+            {
+                lists.Add((at, 1));
+            }
+        }
+
+        if (lists.Count == 0)
+        {
+            return new Counted(0, 0, 0, "the walk read no handle table by its marks");
+        }
+
+        var (walked, count) = (lists[0].Walked, 0);
+        for (var index = 0; index < lists.Count; index++)
+        {
+            var list = lists[index];
+            var tables = new HashSet<ulong>();
+            while (tables.Count <= MostTables)
+            {
+                if (pointer(list.Start + (ulong)(tables.Count * pointerSize)) is not { } table)
+                {
+                    return new Counted(walked, tables.Count, lists.Count, string.Create(CultureInfo.InvariantCulture, $"the dump does not have the list of handle tables after {tables.Count}"));
+                }
+
+                if (isTable(table) is not { } marked)
+                {
+                    return new Counted(walked, tables.Count, lists.Count, string.Create(CultureInfo.InvariantCulture, $"the dump does not have what can be a handle table after {tables.Count}, at 0x{table:x}"));
+                }
+
+                if (!marked || !tables.Add(table))
+                {
+                    break;
+                }
+            }
+
+            // A table after a gap: the list did not end there, or the runtime does not fill it as it did.
+            var next = index + 1 < lists.Count ? lists[index + 1].Start : ulong.MaxValue;
+            for (var past = 1; past <= EntriesPast; past++)
+            {
+                var slot = list.Start + (ulong)((tables.Count + past) * pointerSize);
+                if (slot >= next || pointer(slot) is not { } later)
+                {
+                    break;
+                }
+
+                if (isTable(later) == true && !tables.Contains(later))
+                {
+                    return new Counted(walked, tables.Count, lists.Count, string.Create(CultureInfo.InvariantCulture, $"a handle table follows {past} entries after the {tables.Count} counted"));
+                }
+            }
+
+            count = count == 0 ? tables.Count : count;
+            if (list.Walked != walked || tables.Count != count || count < walked || count > MostTables)
+            {
+                return new Counted(walked, count, lists.Count, string.Create(CultureInfo.InvariantCulture, $"a list of {tables.Count} handle tables, {list.Walked} of them walked, beside one of {count}, {walked} walked"));
+            }
+        }
+
+        return new Counted(walked, count, lists.Count, null);
+    }
+
+    /// <summary>The handles of a walk of every table that the runtime's own walk (<paramref name="known"/>, in order) left out.</summary>
+    internal static Sorted Sort(IReadOnlyList<LeftOutHandle> walk, ulong[] known, Func<ulong, bool> isObject)
+    {
+        var leftOut = new List<LeftOutHandle>();
+        var (kept, dropped, unnamed) = (0, 0, 0);
+        foreach (var handle in walk)
+        {
+            if (Array.BinarySearch(known, handle.Address) >= 0)
+            {
+                kept++;
+            }
+            else if (!Enum.IsDefined(handle.Kind))
+            {
+                // A kind ClrMD does not name is no root of HeapScope's either (weak interior pointers since .NET 9).
+                unnamed++;
+            }
+            else if (isObject(handle.Object) && isObject(handle.Dependent))
+            {
+                leftOut.Add(handle);
+            }
+            else
+            {
+                dropped++;
+            }
+        }
+
+        return new Sorted(leftOut, dropped, unnamed, kept < known.Length || (dropped > MostBadHandles && dropped > leftOut.Count)
+            ? string.Create(CultureInfo.InvariantCulture, $"{kept} of the runtime's own {known.Length}, {leftOut.Count} more, {dropped} of no object")
+            : null);
+    }
+
+    /// <summary>What is said of a walk of every table counted: whole unless the process has more heaps, or the dump records more processors.</summary>
+    internal static HandleWalkOutcome Judge(int tables, int heaps, int? processors, int added) =>
+        tables < heaps || tables < processors ? HandleWalkOutcome.Unknown : added > 0 ? HandleWalkOutcome.Recovered : HandleWalkOutcome.Complete;
 
     // The handles by kind, for the log.
     private static string Kinds(IReadOnlyList<LeftOutHandle> handles) => handles.Count == 0
@@ -244,74 +363,16 @@ internal static class HandleTables
     // Where an exception came from too: its type alone does not tell an odd dump from a defect of HeapScope's.
     private static string Describe(Exception ex) => $"{ex.GetType().Name} from {ex.TargetSite?.DeclaringType?.Name}.{ex.TargetSite?.Name}: {ex.Message}";
 
-    /// <summary>
-    /// The largest heap count that works, from the dump's processors where it records them and by doubling and halving from there:
-    /// a process can have more tables than one processor group has processors. A count with fewer handles than a smaller one is in doubt.
-    /// </summary>
-    internal static Searched Search(int heaps, int? processors, Func<int, Attempt> at)
-    {
-        var (best, works, fails, doubt) = (Found.None, heaps, MostHeaps + 1, false);
-        string? why = null;
-        if (processors > heaps)
-        {
-            Try(Math.Min(processors.Value, MostHeaps));
-        }
+    /// <param name="Walked">The tables of each list the walk read.</param>
+    /// <param name="Count">The tables of each list.</param>
+    /// <param name="Arrays">The lists.</param>
+    /// <param name="Doubt">Why the count cannot be relied on, for the log, or null.</param>
+    internal readonly record struct Counted(int Walked, int Count, int Arrays, string? Doubt);
 
-        for (var step = 1; works + step < fails; step *= 2)
-        {
-            Try(works + step);
-        }
+    /// <summary>A walk with a number shown: its handles, the tables of each list it read, and why it failed, or null.</summary>
+    internal sealed record Reading(IReadOnlyList<LeftOutHandle> Handles, int Tables, string? Failed = null);
 
-        while (fails - works > 1)
-        {
-            Try(works + ((fails - works) / 2));
-        }
-
-        // A walk that no count ends is not driven by the heap count.
-        return new Searched(best, works, doubt || fails > MostHeaps, fails > MostHeaps, why);
-
-        void Try(int count)
-        {
-            var attempt = at(count);
-            if (attempt.Outcome == AttemptOutcome.Works && attempt.Found.LeftOut.Count >= best.LeftOut.Count)
-            {
-                (best, works) = (attempt.Found, count);
-            }
-            else
-            {
-                fails = count;
-                doubt = attempt.Outcome != AttemptOutcome.End;
-                why = !doubt ? null : attempt.Why ?? string.Create(CultureInfo.InvariantCulture, $"at {count}: {attempt.Found.LeftOut.Count} more handles, at {works}: {best.LeftOut.Count}");
-            }
-        }
-    }
-
-    /// <summary>What is said of a walk that found the heap count: whole when it ended where the tables do, past the processors.</summary>
-    internal static HandleWalkOutcome Judge(int tables, int? processors, int added, bool doubt) =>
-        doubt || tables < processors ? HandleWalkOutcome.Unknown : added > 0 ? HandleWalkOutcome.Recovered : HandleWalkOutcome.Complete;
-
-    internal enum AttemptOutcome
-    {
-        /// <summary>The walk gave every known handle.</summary>
-        Works,
-
-        /// <summary>The walk gave nothing: past the tables.</summary>
-        End,
-
-        /// <summary>The walk failed, lost some, or gave mostly no handles.</summary>
-        Doubt,
-    }
-
-    /// <param name="Why">What left a doubt, for the log.</param>
-    internal readonly record struct Attempt(AttemptOutcome Outcome, Found Found, string? Why = null);
-
-    /// <param name="Endless">No count ended the walk.</param>
-    /// <param name="Why">What left a doubt, for the log; null when it was not one count.</param>
-    internal sealed record Searched(Found Best, int Tables, bool Doubt, bool Endless, string? Why);
-
-    /// <summary>The handles a walk added, those it gave whose objects are none of the heap's, and those of a kind without a name.</summary>
-    internal sealed record Found(IReadOnlyList<LeftOutHandle> LeftOut, int Dropped, int Unnamed)
-    {
-        public static Found None { get; } = new([], 0, 0);
-    }
+    /// <summary>The handles a walk added, how many of its others had objects that are none of the heap's, and how many a kind without a name.</summary>
+    /// <param name="Doubt">Why the walk cannot be relied on, for the log, or null.</param>
+    internal sealed record Sorted(IReadOnlyList<LeftOutHandle> LeftOut, int Dropped, int Unnamed, string? Doubt);
 }

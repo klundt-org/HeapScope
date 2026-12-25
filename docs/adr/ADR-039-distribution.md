@@ -53,3 +53,7 @@
   the old version first (`UpgradeBehavior: uninstallPrevious`): winget 1.11 to 1.29 otherwise leaves the programs off the PATH after an upgrade
   (microsoft/winget-cli issue 6461), as the check found. The docs name
   winget once Microsoft has accepted the package. Still no installer and no signature.
+- Amended in 5.5: the memory check for users' builds (`docs/memory-check.yml`) is a file to copy, not an action or a reusable workflow of ours: a team sees
+  and owns every step, and nothing of theirs follows this repository's tags. Copies cannot be updated from here, so the file names the version of
+  HeapScope it installs (the architecture tests keep it at this repository's), and what it uses of the CLI is a contract
+  ([cli-output.md](../cli-output.md)).

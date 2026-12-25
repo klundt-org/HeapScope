@@ -48,7 +48,7 @@ public sealed class HeapCountReaderTests
     public void Places_where_a_watched_number_is_read_as_one_are_recorded_with_it()
     {
         _reader.Read<int>(Start + 32).ShouldBe(4);
-        _reader.Watch(1, 1024);
+        _reader.Watch(1, 1024, static _ => false);
         _reader.Read<int>(Start + 16);
         _reader.Read<int>(Start + 20);
         _reader.Read<int>(Start + 40);
@@ -59,6 +59,24 @@ public sealed class HeapCountReaderTests
         _reader.Seen().ShouldBe(expected, ignoreOrder: true, "not a zero, one past the range, or a part of a larger read");
         _reader.Read<int>(Start + 32);
         _reader.Seen().ShouldBe(expected, ignoreOrder: true, "watching has ended");
+    }
+
+    [Fact]
+    public void Pointers_to_what_is_wanted_are_recorded_with_where_they_point()
+    {
+        _reader.Read<long>(Start + 40);
+        _reader.SeenPointers().ShouldBeEmpty();
+        _reader.Watch(1, 1024, static address => address == 24);
+        _reader.Read<long>(Start + 40);
+        _reader.Read<long>(Start + 32);
+        _reader.Read<int>(Start + 40);
+
+        var expected = new Dictionary<ulong, ulong> { [Start + 40] = 24 };
+        _reader.SeenPointers().ShouldBe(expected, ignoreOrder: true, "not another value, or a read of another length");
+        _reader.Read<long>(Start + 40);
+        _reader.SeenPointers().Count.ShouldBe(1);
+        _reader.Watch(1, 1024, static _ => true);
+        _reader.SeenPointers().ShouldBeEmpty();
     }
 
     [Fact]

@@ -71,8 +71,9 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
           count=$(printf '%s\n' "$files" | grep -c . || true)
-          # docs/containers.md is run by a job of its own (build/container-dump.sh), so it counts as code.
-          other=$(printf '%s\n' "$files" | grep -vE '(\.md$|^docs/)' || true; printf '%s\n' "$files" | grep -x 'docs/containers.md' || true)
+          # docs/containers.md and docs/memory-check.yml are run by jobs below (build/container-dump.sh, build/check-memory-workflow.sh), so they
+          # count as code.
+          other=$(printf '%s\n' "$files" | grep -vE '(\.md$|^docs/)' || true; printf '%s\n' "$files" | grep -xE 'docs/(containers\.md|memory-check\.yml)' || true)
           if [ "$count" -eq 0 ] || [ "$count" -ge 3000 ] || [ -n "$other" ]; then
             echo "$count files; not only docs, so every job runs. For example:"
             printf '%s\n' "$other" | head -5
@@ -140,10 +141,9 @@ jobs:
           bash build/net11-fixtures.sh Release
           for runtime in net8.0 net9.0 net11.0; do
             echo "::group::$runtime"
-            handles=(); [ "$runtime" = net11.0 ] && handles=(--filter-class "HeapScope.Integration.Tests.HandleTablesTests")
             HEAPSCOPE_FIXTURE_RUNTIME=$runtime bash build/fixture-dump.sh "$RUNNER_TEMP/$runtime/leaky.dmp" "cli=$cli"
             bash build/check-known-answers.sh "$cli" "$RUNNER_TEMP/$runtime/leaky.dmp"
-            HEAPSCOPE_FIXTURE_RUNTIME=$runtime dotnet test --project tests/HeapScope.Integration.Tests -c Release --no-build --results-directory "$RUNNER_TEMP/test-results/$runtime" --filter-class "*.KnownAnswerTests" --filter-class "*.LoaderKnownAnswerTests" --filter-class "*.DetectorTests" --filter-class "*.WpfDetectorTests" "${handles[@]}"
+            HEAPSCOPE_FIXTURE_RUNTIME=$runtime dotnet test --project tests/HeapScope.Integration.Tests -c Release --no-build --results-directory "$RUNNER_TEMP/test-results/$runtime" --filter-class "*.KnownAnswerTests" --filter-class "*.LoaderKnownAnswerTests" --filter-class "*.DetectorTests" --filter-class "*.WpfDetectorTests" --filter-class "HeapScope.Integration.Tests.HandleTablesTests"
             echo "::endgroup::"
           done
           # HeapScope itself on .NET 11, which the dotnet tool runs on where .NET 10 is missing (5.2).
@@ -244,10 +244,17 @@ jobs:
         run: bash build/test.sh fast Release "$RUNNER_TEMP/test-results"
       - name: Integration tests
         # Sprint 4.7 (peer review 4.5 H12): real captures, dumps, workers and the CLI on Linux too; the tests of what only Windows has
-        # (mini dumps, elevation, window handles) skip here and say why. The heavy collection stays on Windows.
+        # (mini dumps, elevation, window handles) skip here and say why. The heavy collection stays on Windows. The machine's load is printed
+        # beside them (5.5): a machine that runs out of memory is shut down, and this log is all it leaves.
         if: ${{ !cancelled() && steps.build.outcome == 'success' && needs.changes.outputs.code == 'true' }}
         timeout-minutes: 25
-        run: bash build/test.sh integration-light Release "$RUNNER_TEMP/test-results"
+        run: |
+          bash build/watch-machine.sh 10 &
+          watch=$!
+          code=0
+          bash build/test.sh integration-light Release "$RUNNER_TEMP/test-results" || code=$?
+          kill "$watch"
+          exit "$code"
       - name: Capture the fixture with the CLI, check the known answers, open it in the app without a display
         # Runs when a test failed but the build did not: the dump, the CLI and the app are what this job is for. Since sprint
         # 4.1 HeapScope's own CLI captures it, as on Windows (it took dotnet-dump before capture ran on Linux).
@@ -266,9 +273,11 @@ jobs:
           done
           # HeapScope itself on .NET 11, which the dotnet tool runs on where .NET 10 is missing (5.2).
           bash build/check-roll-forward.sh src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli "$RUNNER_TEMP/net11.0/leaky.dmp" 11
-          # GC handles of a Server GC process with fewer heaps than processors (peer review 4.5).
-          bash build/check-handles.sh "$PWD/src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli" "$RUNNER_TEMP/handles"
-          HEAPSCOPE_FIXTURE_RUNTIME=net11.0 bash build/check-handles.sh "$PWD/src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli" "$RUNNER_TEMP/handles-net11"
+          # GC handles of a Server GC process with fewer heaps than processors (peer review 4.5), whose tables every version must mark alike
+          # (5.5). A walk that does not end is stopped before it fills the machine's memory.
+          for runtime in net8.0 net9.0 net10.0 net11.0; do
+            HEAPSCOPE_FIXTURE_RUNTIME=$runtime timeout 90 bash build/check-handles.sh "$PWD/src/HeapScope.Cli/bin/Release/net10.0/heapscope-cli" "$RUNNER_TEMP/handles-$runtime"
+          done
           # The trust of a DAC next to a dump, where no signature check backs it (sprint 3.7, 3.6 review M19), and a missing
           # DAC with the symbol server's download rule (sprint 3.12), and the loader's object walk against ClrMD's on a core dump
           # (sprint 3.12 review M1).
@@ -471,6 +480,11 @@ jobs:
         if: ${{ matrix.runs }}
         shell: bash
         run: bash build/check-tool.sh "$RUNNER_TEMP/tool" "$RUNNER_TEMP/dump/leaky.dmp"
+      - name: The memory check users copy, step by step
+        # Sprint 5.5: docs/memory-check.yml's own steps on a fixture that leaks and on one that does not, with this change's tool.
+        if: ${{ matrix.rid == 'linux-x64' }}
+        shell: bash
+        run: bash build/check-memory-workflow.sh "$RUNNER_TEMP/tool"
       - name: Install the archive with winget
         # From the manifest files a release's pull request to Microsoft's winget-pkgs will hold (sprint 5.4, build/check-winget.sh).
         if: ${{ matrix.rid == 'win-x64' }}

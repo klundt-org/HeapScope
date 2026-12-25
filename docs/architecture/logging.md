@@ -372,13 +372,15 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   types without an object, method tables that are another type's in the dumps, each with its largest five, and gcdump types without a
   name; a refusal has the same line with what it refused. Compare also logs a refused or unread trace as said, what it sorted by
   instead, that a closed trace unticked the box, and the row and interval behind "Show where it was allocated".
+- The growth check of `diff --fail-on-growth` writes "Growth gate passed" or "failed" with what grew, the limit and both snapshots; since 5.5 "Growth gate
+  undecided" names the snapshots without exact counts, for which it ends with 1.
 - GC handles (peer review 4.5): a load's and an open's line say how they were read (`GC handles Recovered: 8 heaps, 24 tables walked, 24
-  processors, 6549 handles added (2725 by the runtime's own walk, walked again at 0x... (3 places, 1 can be the number of
-  tables, this one the heap count), ending at 25 tables; added ... by kind; ... not used; 9 walks, 0.1 s)`), `Complete`, or `Unknown` with the reason: the first doubt with
-  the count tried and what it gave, or an exception with the method it came from. Caches from before say "not recorded". A detector over
+  processors, 6549 handles added (2725 by the runtime's own walk, which reads 8 of 24 tables in 1 lists; walked again at 0x..., added ... by kind; ... not used;
+  4 walks, 0.1 s)`), `Complete` ("which reads 24 of 24 tables in 1 lists; its own walk reads them all"), or `Unknown` with the reason after "in doubt:": no
+  handle or no table found, memory the dump does not have, a table after a gap, lists that disagree, fewer tables than processors or heaps, or
+  "none of N places is the number of tables walked" with what each place did instead; or an exception with the method it came from. Caches from before 4.5 say
+  "not recorded", and those from 4.5 to 5.4 keep the line of their time ("ending at 25 tables", "this one the heap count"). A detector over
   reachable objects logs its note, and a refused baseline is logged as every refusal is. The walk is a phase of its own, "handles".
-  Since 5.2 the line says whether the number found is the heap count or another (.NET 11's processors), and an `Unknown` for a walk
-  that ended before the processors says so ("in doubt: ended at 4 tables, fewer than the 8 processors").
 - .NET 11 (sprint 5.2): the pending async basis has the runtime async calls apart ("runtime async: 2 continuation types, 4239 suspended
   calls, 40 whose method could not be read (38 whose resume info is not in the dump, 2 whose address is in no method), left out as
   another module's: none"); the event, timer and WPF value-changed bases say which runtime's field the delegates' lists were read from

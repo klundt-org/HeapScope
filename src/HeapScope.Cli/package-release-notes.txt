@@ -1,5 +1,8 @@
-5.4.0: An easy first run.
+5.5.0: Memory checks in builds.
 
+- Fixed: opening a full dump of a Server GC app (most web apps) could use up all memory on Linux, since 4.5.0. Please update.
+- A GitHub workflow to copy fails a build when your app's memory grows too much: https://github.com/klundt-org/HeapScope/blob/main/docs/memory-checks.md
+- diff --fail-on-growth ends with 1 when a capture is incomplete, and asks for new ones. It used to warn and still pass or fail.
 - Run it without installing it, with the .NET 10 SDK: dnx HeapScope.Cli -- list. The -- keeps options such as --yes for HeapScope.
 - The log and the crash reports say when the tool was run that way; they said a build from source.
 
