@@ -1,5 +1,5 @@
 5.5.1: Some .NET 9 dumps could not be opened on Linux.
 
-- Fixed: about 1 in 70 dumps of a .NET 9 app on Linux ended with "The analysis worker stopped unexpectedly", each time the same dump was opened, since 4.12.0. Those dumps open now.
+- Fixed: about 1 in 100 dumps of a .NET 9 app on Linux ended with "The analysis worker stopped unexpectedly", each time the same dump was opened, since 4.12.0. Those dumps open now.
 
 All release notes: https://github.com/klundt-org/HeapScope/blob/main/RELEASE-NOTES.md
