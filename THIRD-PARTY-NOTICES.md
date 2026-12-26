@@ -34,7 +34,7 @@ under the MIT License, whose text is below.
 | CommunityToolkit.Mvvm | 8.4.2 | .NET Foundation and Contributors |
 | MessagePack, MessagePack.Annotations (via StreamJsonRpc) | 2.5.307 | Yoshifumi Kawai and contributors |
 | Microsoft.Bcl.AsyncInterfaces | 10.0.3 | Microsoft Corporation |
-| Microsoft.Diagnostics.NETCore.Client | 0.2.750501 | Microsoft Corporation |
+| Microsoft.Diagnostics.NETCore.Client | 0.2.756701 | Microsoft Corporation |
 | Microsoft.Diagnostics.Runtime (ClrMD) | 4.2.751201 | Microsoft Corporation |
 | Microsoft.Diagnostics.Tracing.TraceEvent | 4.0.2 | Microsoft Corporation (see the note on native binaries below) |
 | Microsoft.Extensions.* (Hosting, Configuration, DependencyInjection, Logging, Options, Primitives, FileProviders, FileSystemGlobbing, Diagnostics) | 10.0.16 | Microsoft Corporation |
