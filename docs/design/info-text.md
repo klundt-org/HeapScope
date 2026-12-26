@@ -625,6 +625,14 @@ Approved by the owner on 2026-12-25 (sprint 5.5, Memory checks in builds), with 
 | nuget.org page | Use, one line added | `heapscope-cli diff` with `--fail-on-growth 5MB` fails a build when memory grows too much: a GitHub workflow to copy. | approved |
 | docs/memory-check.yml and its page | The terms for copying it | You may copy this file into your own projects and change it freely. | approved |
 
+## 5.5.1 additions
+
+Draft for the owner (5.5.1, some .NET 9 dumps could not be opened on Linux).
+
+| Page | Where | Text | Status |
+|---|---|---|---|
+| Release notes 5.5.1 | GitHub and nuget.org | RELEASE-NOTES.md, "5.5.1: Some .NET 9 dumps could not be opened on Linux", and package-release-notes.txt | draft |
+
 ## Evidence: the per-setting drafts
 
 Tables 2 and 3 were merged from these 117 rows, which keep the citations. This table is not itself for approval, and its drafts

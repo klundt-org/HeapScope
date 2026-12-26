@@ -30,10 +30,9 @@ Built in sprint 4.8:
   not proven, see SPRINTS.md 5.1). Those tests now run alone (`LiveRecordingCollection`), and every start logs its steps. If one
   fails again in CI, its message has the steps: read which wait ran out, whether the target was alive, and how much of the
   processors the test process used and its thread pool (hints, not proof).
-- A worker crash on Linux CI (2026-12-01, PR #106, once; its rerun passed): the CI step that captures the fixture on .NET 9 with
-  the CLI and opens it saw the worker exit with SIGSEGV (exit code 139) at "Reading objects 100.0%", 1.2 s into the open. The
-  change was help text only, so the crash is native (likely the DAC) and intermittent. If it recurs, keep the worker's log and
-  the dump from the CI artifacts and find where it fails.
+- A capture on Linux can fail once in a while with "open(/proc/<pid>/mem) FAILED Permission denied" from .NET's own createdump (2026-12-25, about 1 in 400 captures of .NET 8
+  and 9 while looking for the 5.5.1 crash). HeapScope then says that the account cannot write to the output folder, which is wrong. Say what
+  happened, and try the capture once more: a second try is likely to work (a guess: createdump starts before the app has allowed it to read it).
 
 Swept in sprint 3.12:
 - The intermittent dispatcher lag under load (from 0.3) and the worker's Server GC threads (from 0.3): traced (tasks 3 and

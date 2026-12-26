@@ -27,6 +27,12 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 5.5.1: Some .NET 9 dumps could not be opened on Linux
+
+- **Fixed: about 1 in 70 dumps of a .NET 9 app on Linux could not be opened.** "The analysis worker stopped unexpectedly" came back each time the
+  same dump was opened. Nothing is wrong with those dumps: they open with this version. It affects 4.12.0 to 5.5.0.
+  We saw it with .NET 9 on Linux only; newer .NET versions and Windows could be hit too.
+
 ## 5.5.0: Memory checks in builds (sprint 5.5)
 
 - **Fixed: opening a full dump of a Server GC app could use up all memory.** This happened on Linux, with full dumps of web apps, since 4.5.0:
