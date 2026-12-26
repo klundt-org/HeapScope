@@ -169,7 +169,7 @@
       "heapscope.analysis": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Core": "[5.2.0, )",
+          "HeapScope.Core": "[5.5.0, )",
           "System.IO.Hashing": "[10.0.16, )"
         }
       },
