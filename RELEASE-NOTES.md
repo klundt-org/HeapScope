@@ -9,6 +9,7 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 | Version | Released |
 |---|---|
+| 5.5.1 | 2026-12-26, `v5.5.1` |
 | 5.5.0 | 2026-12-25, `v5.5.0` |
 | 5.3.1 | 2026-12-24, `v5.3.1` |
 | 5.1.0 | 2026-12-06, `v5.1.0` |
@@ -29,7 +30,7 @@ Everything else was built on `develop` and first shipped in the next release abo
 
 ## 5.5.1: Some .NET 9 dumps could not be opened on Linux
 
-- **Fixed: about 1 in 70 dumps of a .NET 9 app on Linux could not be opened.** "The analysis worker stopped unexpectedly" came back each time the
+- **Fixed: about 1 in 100 dumps of a .NET 9 app on Linux could not be opened.** "The analysis worker stopped unexpectedly" came back each time the
   same dump was opened. Nothing is wrong with those dumps: they open with this version. It affects 4.12.0 to 5.5.0.
   We saw it with .NET 9 on Linux only; newer .NET versions and Windows could be hit too.
 

@@ -27,7 +27,7 @@ namespace HeapScope.Loaders.ClrMd.Tests;
 
 /// <summary>
 /// The box of a struct static, found by its method table as a number (5.5.1). A .NET 9 thread's struct lies in native memory: asking ClrMD for
-/// the object before it asked the DAC for a method table at a random address, which crashed the process on about 1 in 70 Linux dumps.
+/// the object before it asked the DAC for a method table at a random address, which crashed the process on about 1 in 100 Linux dumps.
 /// </summary>
 public sealed class StructBoxTests
 {
