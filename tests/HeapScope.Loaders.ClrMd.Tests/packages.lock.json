@@ -278,14 +278,15 @@
         "type": "Project",
         "dependencies": {
           "HeapScope.Core": "[5.5.0, )",
+          "Microsoft.Diagnostics.NETCore.Client": "[0.2.756701, )",
           "Microsoft.Diagnostics.Runtime": "[4.2.751201, )"
         }
       },
       "Microsoft.Diagnostics.NETCore.Client": {
         "type": "CentralTransitive",
         "requested": "[0.2.756701, )",
-        "resolved": "0.2.661903",
-        "contentHash": "3ISv5jXar4dHBt/7Rz3YdnR3VpnC94BhSdSvuq8ZuKgCOcVuTdmgRnq0hUzJyL/z8Ge4VekFjhui2aufUXPdvg==",
+        "resolved": "0.2.756701",
+        "contentHash": "CqdB8UBdwu/asClMCDGLlyGYV6oDF364tcbjFhYPTm9JObzInkWg+0JpOGxMwXxdbpWgQXWMLbmJWcM1lXX7yQ==",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
         }
