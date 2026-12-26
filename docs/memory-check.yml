@@ -27,7 +27,7 @@ env:
   # The build fails when the app's .NET objects take this much more memory at the second capture than at the first.
   LIMIT: 5MB
   # The version of HeapScope to use. It stays the same until you change it.
-  HEAPSCOPE_VERSION: 5.5.0
+  HEAPSCOPE_VERSION: 5.5.1
 
 defaults:
   run:

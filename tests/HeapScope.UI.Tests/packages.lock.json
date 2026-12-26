@@ -628,18 +628,18 @@
           "Avalonia.Headless": "[12.2.2, )",
           "Avalonia.Themes.Fluent": "[12.2.2, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "HeapScope.Application": "[5.2.0, )",
-          "HeapScope.Contracts": "[5.2.0, )",
-          "HeapScope.UI.ViewModels": "[5.2.0, )",
+          "HeapScope.Application": "[5.5.0, )",
+          "HeapScope.Contracts": "[5.5.0, )",
+          "HeapScope.UI.ViewModels": "[5.5.0, )",
           "Microsoft.Extensions.Hosting": "[10.0.16, )"
         }
       },
       "heapscope.application": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Capture": "[5.2.0, )",
-          "HeapScope.Contracts": "[5.2.0, )",
-          "HeapScope.Core": "[5.2.0, )",
+          "HeapScope.Capture": "[5.5.0, )",
+          "HeapScope.Contracts": "[5.5.0, )",
+          "HeapScope.Core": "[5.5.0, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[10.0.16, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
           "Microsoft.Extensions.Options": "[10.0.16, )",
@@ -649,9 +649,9 @@
       "heapscope.capture": {
         "type": "Project",
         "dependencies": {
-          "HeapScope.Core": "[5.2.0, )",
-          "HeapScope.ThirdParty.GcDump": "[5.2.0, )",
-          "Microsoft.Diagnostics.NETCore.Client": "[0.2.750501, )",
+          "HeapScope.Core": "[5.5.0, )",
+          "HeapScope.ThirdParty.GcDump": "[5.5.0, )",
+          "Microsoft.Diagnostics.NETCore.Client": "[0.2.756701, )",
           "Microsoft.Diagnostics.Tracing.TraceEvent": "[4.0.2, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
@@ -665,7 +665,7 @@
       "heapscope.thirdparty.gcdump": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Diagnostics.NETCore.Client": "[0.2.750501, )",
+          "Microsoft.Diagnostics.NETCore.Client": "[0.2.756701, )",
           "Microsoft.Diagnostics.Tracing.TraceEvent": "[4.0.2, )"
         }
       },
@@ -673,8 +673,8 @@
         "type": "Project",
         "dependencies": {
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "HeapScope.Application": "[5.2.0, )",
-          "HeapScope.Contracts": "[5.2.0, )"
+          "HeapScope.Application": "[5.5.0, )",
+          "HeapScope.Contracts": "[5.5.0, )"
         }
       },
       "Avalonia": {
@@ -737,9 +737,9 @@
       },
       "Microsoft.Diagnostics.NETCore.Client": {
         "type": "CentralTransitive",
-        "requested": "[0.2.750501, )",
-        "resolved": "0.2.750501",
-        "contentHash": "XVOWyjoikpjTecPv8fYWspgNGhXtOeMX3K3wq9kXftU9U04V6IwCY4NQuVrY/BIBwmui6lF8z7pNP64cwFvUNQ==",
+        "requested": "[0.2.756701, )",
+        "resolved": "0.2.756701",
+        "contentHash": "CqdB8UBdwu/asClMCDGLlyGYV6oDF364tcbjFhYPTm9JObzInkWg+0JpOGxMwXxdbpWgQXWMLbmJWcM1lXX7yQ==",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
         }

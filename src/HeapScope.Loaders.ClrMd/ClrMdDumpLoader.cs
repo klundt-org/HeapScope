@@ -790,19 +790,31 @@ public sealed class ClrMdDumpLoader(ClrMdLoaderOptions? options = null) : ISnaps
     /// </summary>
     private static ClrObject BoxOf(ClrHeap heap, ulong data, ClrType type)
     {
-        if (data == 0)
+        var reader = heap.Runtime.DataTarget.DataReader;
+        return BoxAddress(data, type.MethodTable, reader.PointerSize, at => reader.ReadPointer(at, out var value) ? value : 0) is var box and not 0
+            && heap.GetObject(box) is { IsValid: true } found ? found : default;
+    }
+
+    /// <summary>
+    /// The address of the box, or 0. The method table is compared as a number before anything asks for the object: since .NET 9 a thread's
+    /// structs can lie in native memory, and the debugging library can crash the process when asked for the type of what lies before them.
+    /// </summary>
+    /// <param name="data">Where the struct's fields start, or where the pointer to its box is.</param>
+    /// <param name="pointer">The pointer at an address, or 0 where the dump has none.</param>
+    internal static ulong BoxAddress(ulong data, ulong methodTable, int pointerSize, Func<ulong, ulong> pointer)
+    {
+        if (data < (ulong)pointerSize || methodTable == 0)
         {
-            return default;
+            return 0;
         }
 
-        var before = heap.GetObject(data - (ulong)heap.Runtime.DataTarget.DataReader.PointerSize);
-        if (before.IsValid && before.Type?.MethodTable == type.MethodTable)
+        var before = data - (ulong)pointerSize;
+        if (pointer(before) == methodTable)
         {
             return before;
         }
 
-        var pointed = heap.Runtime.DataTarget.DataReader.ReadPointer(data) is var address and not 0 ? heap.GetObject(address) : default;
-        return pointed.IsValid && pointed.Type?.MethodTable == type.MethodTable ? pointed : default;
+        return pointer(data) is var box and not 0 && pointer(box) == methodTable ? box : 0;
     }
 
     // The addresses of the slots of every static that holds a reference (sorted), a thread static's on each live thread: where the

@@ -27,6 +27,7 @@ using System.Globalization;
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Text;
+using HeapScope.Loaders.ClrMd;
 using Microsoft.Diagnostics.Runtime;
 
 namespace HeapScope.Integration.Tests.Infrastructure;
@@ -314,17 +315,10 @@ public sealed class DumpAnalysis : IDisposable
         }
     }
 
-    /// <summary>A struct static's box: its data lies one method table after the box's start, or its slot points to the box.</summary>
-    private ClrObject StructBox(ulong data, ClrType type)
-    {
-        if (data == 0)
-        {
-            return default;
-        }
-
-        ulong[] candidates = [data - (ulong)_target.DataReader.PointerSize, _target.DataReader.ReadPointer(data)];
-        return candidates.Where(static a => a != 0).Select(a => Heap.GetObject(a)).FirstOrDefault(o => o.IsValid && o.Type?.MethodTable == type.MethodTable);
-    }
+    /// <summary>A struct static's box, found as the loader finds it: asking for the type of what lies before the data can crash the process (5.5.1).</summary>
+    private ClrObject StructBox(ulong data, ClrType type) =>
+        ClrMdDumpLoader.BoxAddress(data, type.MethodTable, _target.DataReader.PointerSize, at => _target.DataReader.ReadPointer(at, out var value) ? value : 0) is var box and not 0
+            ? Heap.GetObject(box) : default;
 
     /// <summary>
     /// Retained bytes of <paramref name="anchor"/>: the size of everything reachable from it that is no longer reachable

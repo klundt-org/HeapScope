@@ -1,9 +1,5 @@
-5.5.0: Memory checks in builds.
+5.5.1: Some .NET 9 dumps could not be opened on Linux.
 
-- Fixed: opening a full dump of a Server GC app (most web apps) could use up all memory on Linux, since 4.5.0. Please update.
-- A GitHub workflow to copy fails a build when your app's memory grows too much: https://github.com/klundt-org/HeapScope/blob/main/docs/memory-checks.md
-- diff --fail-on-growth ends with 1 when a capture is incomplete, and asks for new ones. It used to warn and still pass or fail.
-- Run it without installing it, with the .NET 10 SDK: dnx HeapScope.Cli -- list. The -- keeps options such as --yes for HeapScope.
-- The log and the crash reports say when the tool was run that way; they said a build from source.
+- Fixed: about 1 in 100 dumps of a .NET 9 app on Linux ended with "The analysis worker stopped unexpectedly", each time the same dump was opened, since 4.12.0. Those dumps open now.
 
 All release notes: https://github.com/klundt-org/HeapScope/blob/main/RELEASE-NOTES.md
