@@ -627,11 +627,11 @@ Approved by the owner on 2026-12-25 (sprint 5.5, Memory checks in builds), with 
 
 ## 5.5.1 additions
 
-Draft for the owner (5.5.1, some .NET 9 dumps could not be opened on Linux).
+Approved by the owner on 2026-12-26 (5.5.1, some .NET 9 dumps could not be opened on Linux).
 
 | Page | Where | Text | Status |
 |---|---|---|---|
-| Release notes 5.5.1 | GitHub and nuget.org | RELEASE-NOTES.md, "5.5.1: Some .NET 9 dumps could not be opened on Linux", and package-release-notes.txt | draft |
+| Release notes 5.5.1 | GitHub and nuget.org | RELEASE-NOTES.md, "5.5.1: Some .NET 9 dumps could not be opened on Linux", and package-release-notes.txt | approved |
 
 ## Evidence: the per-setting drafts
 
