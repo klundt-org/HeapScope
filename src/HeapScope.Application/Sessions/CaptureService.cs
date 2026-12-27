@@ -514,7 +514,7 @@ public sealed class CaptureService : ICaptureService
                 progress,
                 ct,
                 (estimate, free) => LogEstimate(process, estimate, free),
-                why => _logger.LogInformation("The runtime could not read the memory of pid {Pid} to write its dump, so it is asked once more: {Why}", process.ProcessId, why)).ConfigureAwait(false));
+                why => _logger.LogInformation("The dump of pid {Pid} failed in a way that can happen by chance, so the runtime is asked once more: {Why}", process.ProcessId, why)).ConfigureAwait(false));
 
         void LogEstimate(DotNetProcess process, DumpEstimate estimate, long? free)
         {

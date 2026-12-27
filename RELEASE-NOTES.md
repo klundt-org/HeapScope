@@ -33,6 +33,7 @@ Everything else was built on `develop` and first shipped in the next release abo
 - **Fixed: about 1 in 700 full dumps of a .NET 8 or 9 app on Linux failed, and HeapScope wrongly blamed the output folder.** .NET itself is
   sometimes refused access to the app's memory for a moment. HeapScope now tries once more by itself. If that fails too, it says what happened and
   suggests a gcdump, which does not need that access.
+- A full dump also gets a second try when a thread of the app ends just as .NET is stopping it, which is rarer still.
 
 ## 5.5.1: Some .NET 9 dumps could not be opened on Linux
 

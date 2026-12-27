@@ -71,13 +71,16 @@ internal sealed class LinuxCaptureRules : ICaptureRules
     /// </summary>
     internal const string MemoryRefusedByChance = "the target's memory was refused, no setting explains it";
 
+    /// <summary>The rule for a thread of the target that ended between createdump's list of threads and its stopping them.</summary>
+    internal const string ThreadEnded = "a thread of the target ended while it was stopped";
+
     /// <summary>What createdump reported decides first; the ptrace rule and the container only explain a ptrace failure.</summary>
     public WriteFailureExplanation WhyNotWritten(string message, string account, string directory)
     {
         var scope = PtraceScope();
         var inContainer = InContainer();
         var reason = WriteFailure(message, scope, inContainer, account, directory, out var rule);
-        return new WriteFailureExplanation(reason, WriteEvidence(scope, inContainer, rule), ByChance: rule == MemoryRefusedByChance);
+        return new WriteFailureExplanation(reason, WriteEvidence(scope, inContainer, rule), ByChance: rule is MemoryRefusedByChance or ThreadEnded);
     }
 
     public string? LibraryRefusal(string name, int processId) => RootLibraryRefusal(name, processId);
@@ -111,6 +114,13 @@ internal sealed class LinuxCaptureRules : ICaptureRules
         {
             rule = "no space left";
             return "the disk is full";
+        }
+
+        if (Has(message, "ptrace(ATTACH") && Has(message, "No such process"))
+        {
+            rule = ThreadEnded;
+            return "a thread of the process ended just as the runtime was stopping it. This can happen by chance, so capture again. "
+                + "If it keeps failing, capture a gcdump, which does not stop the threads that way";
         }
 
         // "open(/proc/<pid>/mem) FAILED Permission denied": the system's ptrace check, never the dump's folder.

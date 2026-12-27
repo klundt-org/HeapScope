@@ -208,7 +208,7 @@ public sealed class DumpCapturer(
     /// <see cref="ElevationRequiredException"/>, <see cref="InsufficientDiskSpaceException"/>,
     /// <see cref="DumpFileExistsException"/>, <see cref="TargetUnavailableException"/>,
     /// <see cref="DumpWriteFailedException"/> or <see cref="OperationCanceledException"/>. Returns when the dump was last
-    /// written to, which is while the target is paused. A write the runtime was refused by chance is asked for once more, and
+    /// written to, which is while the target is paused. A write that failed by chance is asked for once more, and
     /// <paramref name="retried"/> is told what the first one was judged by.
     /// </summary>
     public async Task<HeapTime> CaptureAsync(

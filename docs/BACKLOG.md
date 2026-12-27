@@ -10,7 +10,8 @@ Outside a sprint:
 - SkiaSharp's native library without Adobe's DNG SDK and Google's piex (High, from the 3.8 owner actions): built
   2026-10-30 (ADR-038; `skia-native.yml`, `build/skia-native.sh`, `build/check-no-dng.sh`).
 - A full dump on Linux refused by chance ("open(/proc/<pid>/mem) FAILED Permission denied", about 1 in 700 captures of .NET 8 and 9) and blamed on the
-  output folder: built in 5.5.2. .NET 8 and 9 start createdump before they allow it to examine the app; .NET 10 makes it wait. Asked once more now.
+  output folder: built in 5.5.2. .NET 8 and 9 start createdump before they allow it to examine the app; .NET 10 makes it wait. Asked once more now:
+  63 of 15,263 captures on busy machines needed it, and each second try worked. So is a thread that ended while createdump stopped it (3 of the 15,263).
 
 Built in sprint 4.8:
 - The memory the drop before the mapped switch did not return (from 4.7): a local of the frame that loaded the graph kept it alive

@@ -173,6 +173,20 @@ public sealed class LinuxCaptureRulesTests
         rule.ShouldBe("ptrace refused");
     }
 
+    /// <summary>5.5.2: createdump's own text, from CI. No setting is at fault, though the text says ptrace.</summary>
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public void A_thread_that_ended_meanwhile_is_never_blamed_on_a_setting(int scope, bool inContainer)
+    {
+        const string Ended = "[createdump] Problem suspending threads: ptrace(ATTACH, 18032) FAILED No such process (3)";
+
+        LinuxCaptureRules.WriteFailure(Ended, scope, inContainer, "app", "/data", out var rule).ShouldNotBeNull().ShouldStartWith("a thread of the process ended");
+        rule.ShouldBe(LinuxCaptureRules.ThreadEnded);
+        LinuxCaptureRules.Instance.WhyNotWritten(Ended, "app", "/data").ByChance.ShouldBeTrue();
+    }
+
     [Fact]
     public void As_root_another_users_full_dump_is_refused_for_the_library_where_rights_go_by_user()
     {

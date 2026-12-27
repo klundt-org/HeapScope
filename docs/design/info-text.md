@@ -640,6 +640,7 @@ Draft for the owner (5.5.2, a full dump on Linux could fail by chance).
 | Page | Where | Text | Status |
 |---|---|---|---|
 | Capture (Linux) | A dump the runtime could not write, the process's memory refused twice and no setting explains it | The dump of {name} (pid {pid}) could not be written: the runtime was not allowed to read the process's memory. With .NET 8 and 9 this can happen by chance, so capture again. If it keeps failing, capture a gcdump, which does not need that access. Details: {the runtime's message} | draft |
+| Capture (Linux) | The same, a thread ended while the runtime stopped the process, twice | ... could not be written: a thread of the process ended just as the runtime was stopping it. This can happen by chance, so capture again. If it keeps failing, capture a gcdump, which does not stop the threads that way. Details: {the runtime's message} | draft |
 | Release notes 5.5.2 | GitHub and nuget.org | RELEASE-NOTES.md, "5.5.2: A full dump on Linux could fail by chance", and package-release-notes.txt | draft |
 
 ## Evidence: the per-setting drafts
