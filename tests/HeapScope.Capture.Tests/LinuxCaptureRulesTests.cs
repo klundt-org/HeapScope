@@ -155,6 +155,38 @@ public sealed class LinuxCaptureRulesTests
         LinuxCaptureRules.WriteEvidence(null, inContainer: true, rule).ShouldBe("ptrace_scope not present; container yes; rule: none matched");
     }
 
+    /// <summary>5.5.2: refused memory was taken for a folder the target cannot write to. The text is createdump's own, from CI.</summary>
+    [Fact]
+    public void Refused_memory_is_never_blamed_on_the_folder()
+    {
+        const string Refused = "[createdump] The process or container does not have permissions or access: open(/proc/6468/mem) FAILED Permission denied (13)\n[createdump] Failure took 1ms";
+
+        foreach (int? scope in new int?[] { null, 0, 1 })
+        {
+            LinuxCaptureRules.WriteFailure(Refused, scope, inContainer: false, "app", "/data", out var chance).ShouldNotBeNull().ShouldContain("capture again");
+            chance.ShouldBe(LinuxCaptureRules.MemoryRefusedByChance);
+        }
+
+        LinuxCaptureRules.WriteFailure(Refused, 2, inContainer: false, "app", "/data", out var rule).ShouldNotBeNull().ShouldContain("kernel.yama.ptrace_scope is 2");
+        rule.ShouldBe("ptrace refused", "a setting explains it, so a second try would not help");
+        LinuxCaptureRules.WriteFailure(Refused, 1, inContainer: true, "app", "/data", out rule).ShouldNotBeNull().ShouldContain("--cap-add=SYS_PTRACE");
+        rule.ShouldBe("ptrace refused");
+    }
+
+    /// <summary>5.5.2: createdump's own text, from CI. No setting is at fault, though the text says ptrace.</summary>
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public void A_thread_that_ended_meanwhile_is_never_blamed_on_a_setting(int scope, bool inContainer)
+    {
+        const string Ended = "[createdump] Problem suspending threads: ptrace(ATTACH, 18032) FAILED No such process (3)";
+
+        LinuxCaptureRules.WriteFailure(Ended, scope, inContainer, "app", "/data", out var rule).ShouldNotBeNull().ShouldStartWith("a thread of the process ended");
+        rule.ShouldBe(LinuxCaptureRules.ThreadEnded);
+        LinuxCaptureRules.Instance.WhyNotWritten(Ended, "app", "/data").ByChance.ShouldBeTrue();
+    }
+
     [Fact]
     public void As_root_another_users_full_dump_is_refused_for_the_library_where_rights_go_by_user()
     {

@@ -65,13 +65,22 @@ internal sealed class LinuxCaptureRules : ICaptureRules
         return new NotFoundExplanation(WhyNoDiagnostics(target), Evidence(target));
     }
 
+    /// <summary>
+    /// The rule for a refused read of the target's memory that no setting explains. .NET 8 and 9 start createdump and only then allow it
+    /// to examine the target, so now and then it asks too early (about 1 capture in 700); .NET 10 makes it wait.
+    /// </summary>
+    internal const string MemoryRefusedByChance = "the target's memory was refused, no setting explains it";
+
+    /// <summary>The rule for a thread of the target that ended between createdump's list of threads and its stopping them.</summary>
+    internal const string ThreadEnded = "a thread of the target ended while it was stopped";
+
     /// <summary>What createdump reported decides first; the ptrace rule and the container only explain a ptrace failure.</summary>
     public WriteFailureExplanation WhyNotWritten(string message, string account, string directory)
     {
         var scope = PtraceScope();
         var inContainer = InContainer();
         var reason = WriteFailure(message, scope, inContainer, account, directory, out var rule);
-        return new WriteFailureExplanation(reason, WriteEvidence(scope, inContainer, rule));
+        return new WriteFailureExplanation(reason, WriteEvidence(scope, inContainer, rule), ByChance: rule is MemoryRefusedByChance or ThreadEnded);
     }
 
     public string? LibraryRefusal(string name, int processId) => RootLibraryRefusal(name, processId);
@@ -107,9 +116,18 @@ internal sealed class LinuxCaptureRules : ICaptureRules
             return "the disk is full";
         }
 
+        if (Has(message, "ptrace(ATTACH") && Has(message, "No such process"))
+        {
+            rule = ThreadEnded;
+            return "a thread of the process ended just as the runtime was stopping it. This can happen by chance, so capture again. "
+                + "If it keeps failing, capture a gcdump, which does not stop the threads that way";
+        }
+
+        // "open(/proc/<pid>/mem) FAILED Permission denied": the system's ptrace check, never the dump's folder.
+        var memory = Has(message, "open(/proc/") && Has(message, "/mem) FAILED");
         var file = Has(message, "Could not create output file") || Has(message, "Could not open");
-        var ptrace = Has(message, "ptrace") || (!file && Has(message, "Operation not permitted"));
-        if (Has(message, "0x80070005") || (!ptrace && (file || Has(message, "Permission denied"))))
+        var ptrace = memory || Has(message, "ptrace") || (!file && Has(message, "Operation not permitted"));
+        if ((!memory && Has(message, "0x80070005")) || (!ptrace && (file || Has(message, "Permission denied"))))
         {
             rule = "the folder is not writable by the target's account";
             return $"the account {account} runs as cannot write to {directory}";
@@ -118,6 +136,13 @@ internal sealed class LinuxCaptureRules : ICaptureRules
         if (ptrace || ptraceScope >= 3)
         {
             var reason = WriteFailureReason(ptraceScope, inContainer);
+            if (memory && reason is null)
+            {
+                rule = MemoryRefusedByChance;
+                return "the runtime was not allowed to read the process's memory. With .NET 8 and 9 this can happen by chance, so capture again. "
+                    + "If it keeps failing, capture a gcdump, which does not need that access";
+            }
+
             rule = reason is null ? "ptrace refused, no setting explains it" : ptrace ? "ptrace refused" : "ptrace_scope 3";
             return reason;
         }

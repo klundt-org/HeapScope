@@ -45,8 +45,11 @@ internal interface ICaptureRules
     string? LibraryRefusal(string name, int processId);
 }
 
-/// <summary>Why a dump was not written: <see cref="Reason"/> for the user (null leaves the generic text), <see cref="Evidence"/> for the log.</summary>
-internal sealed record WriteFailureExplanation(string? Reason, string? Evidence);
+/// <summary>
+/// Why a dump was not written: <see cref="Reason"/> for the user (null leaves the generic text), <see cref="Evidence"/> for the log.
+/// <see cref="ByChance"/>: nothing in the system explains it, and a second try is likely to work; the folder is not at fault.
+/// </summary>
+internal sealed record WriteFailureExplanation(string? Reason, string? Evidence, bool ByChance = false);
 
 internal static class CaptureRulesExtensions
 {

@@ -28,6 +28,13 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 5.5.2: A full dump on Linux could fail by chance
+
+- **Fixed: about 1 in 700 full dumps of a .NET 8 or 9 app on Linux failed, and HeapScope wrongly blamed the output folder.** .NET itself is
+  sometimes refused access to the app's memory for a moment. HeapScope now tries once more by itself. If that fails too, it says what happened and
+  suggests a gcdump, which does not need that access.
+- A full dump also gets a second try when a thread of the app ends just as .NET is stopping it, which is rarer still.
+
 ## 5.5.1: Some .NET 9 dumps could not be opened on Linux
 
 - **Fixed: about 1 in 100 dumps of a .NET 9 app on Linux could not be opened.** "The analysis worker stopped unexpectedly" came back each time the
