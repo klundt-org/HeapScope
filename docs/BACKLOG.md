@@ -9,6 +9,8 @@ listed" with its sprint.
 Outside a sprint:
 - SkiaSharp's native library without Adobe's DNG SDK and Google's piex (High, from the 3.8 owner actions): built
   2026-10-30 (ADR-038; `skia-native.yml`, `build/skia-native.sh`, `build/check-no-dng.sh`).
+- A full dump on Linux refused by chance ("open(/proc/<pid>/mem) FAILED Permission denied", about 1 in 700 captures of .NET 8 and 9) and blamed on the
+  output folder: built in 5.5.2. .NET 8 and 9 start createdump before they allow it to examine the app; .NET 10 makes it wait. Asked once more now.
 
 Built in sprint 4.8:
 - The memory the drop before the mapped switch did not return (from 4.7): a local of the frame that loaded the graph kept it alive
@@ -30,9 +32,6 @@ Built in sprint 4.8:
   not proven, see SPRINTS.md 5.1). Those tests now run alone (`LiveRecordingCollection`), and every start logs its steps. If one
   fails again in CI, its message has the steps: read which wait ran out, whether the target was alive, and how much of the
   processors the test process used and its thread pool (hints, not proof).
-- A capture on Linux can fail once in a while with "open(/proc/<pid>/mem) FAILED Permission denied" from .NET's own createdump (2026-12-25, about 1 in 400 captures of .NET 8
-  and 9 while looking for the 5.5.1 crash). HeapScope then says that the account cannot write to the output folder, which is wrong. Say what
-  happened, and try the capture once more: a second try is likely to work (a guess: createdump starts before the app has allowed it to read it).
 
 Swept in sprint 3.12:
 - The intermittent dispatcher lag under load (from 0.3) and the worker's Server GC threads (from 0.3): traced (tasks 3 and

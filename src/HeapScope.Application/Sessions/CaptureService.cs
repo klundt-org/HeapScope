@@ -508,7 +508,13 @@ public sealed class CaptureService : ICaptureService
             string.Empty,
             (process, path) => _capturer.Preflight(process, path, (estimate, free) => LogEstimate(process, estimate, free)),
             CopiesDac: true,
-            async (process, path, progress, ct) => await _capturer.CaptureAsync(process, path, progress, ct, (estimate, free) => LogEstimate(process, estimate, free)).ConfigureAwait(false));
+            async (process, path, progress, ct) => await _capturer.CaptureAsync(
+                process,
+                path,
+                progress,
+                ct,
+                (estimate, free) => LogEstimate(process, estimate, free),
+                why => _logger.LogInformation("The runtime could not read the memory of pid {Pid} to write its dump, so it is asked once more: {Why}", process.ProcessId, why)).ConfigureAwait(false));
 
         void LogEstimate(DotNetProcess process, DumpEstimate estimate, long? free)
         {

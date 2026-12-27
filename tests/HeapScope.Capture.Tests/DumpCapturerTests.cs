@@ -291,6 +291,65 @@ public sealed class DumpCapturerTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task Memory_refused_by_chance_is_asked_for_once_more_and_never_blamed_on_the_folder(int refusals, bool written)
+    {
+        CaptureSupported();
+        var path = Dump();
+        _writer.Behavior = partial => _writer.Calls <= refusals
+            ? throw new DiagnosticsClientException("open(/proc/4242/mem) FAILED Permission denied (13)")
+            : File.WriteAllTextAsync(partial, "MDMP", Ct);
+        var capturer = new DumpCapturer(_elevation, _disk, _writer, _ => _estimate) { Rules = new FixedRules(new("refused by chance", "the evidence", ByChance: true)) };
+        var retries = new List<string>();
+
+        var capture = capturer.CaptureAsync(Process(), path, null, Ct, retried: retries.Add);
+
+        if (written)
+        {
+            await capture;
+        }
+        else
+        {
+            var ex = await Should.ThrowAsync<DumpWriteFailedException>(() => capture);
+            ex.Message.ShouldBe("The dump of App (pid 4242) could not be written: refused by chance. Details: open(/proc/4242/mem) FAILED Permission denied (13)");
+            ex.Evidence.ShouldBe("the evidence");
+        }
+
+        (_writer.Calls, File.Exists(path)).ShouldBe((2, written));
+        retries.ShouldBe(["open(/proc/4242/mem) FAILED Permission denied (13) (the evidence)"]);
+    }
+
+    [Fact]
+    public async Task A_write_failure_with_a_cause_or_a_canceled_capture_is_not_tried_again()
+    {
+        CaptureSupported();
+        _writer.Behavior = _ => throw new DiagnosticsClientException("refused");
+        var cause = new DumpCapturer(_elevation, _disk, _writer, _ => _estimate) { Rules = new FixedRules(new("the disk is full", null)) };
+        (await Should.ThrowAsync<DumpWriteFailedException>(() => cause.CaptureAsync(Process(), Dump(), null, Ct))).Message.ShouldContain("the disk is full. The target process writes the dump itself");
+        _writer.Calls.ShouldBe(1);
+
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        _writer.Behavior = async _ =>
+        {
+            await cancel.CancelAsync();
+            throw new DiagnosticsClientException("refused");
+        };
+        var chance = new DumpCapturer(_elevation, _disk, _writer, _ => _estimate) { Rules = new FixedRules(new("refused by chance", null, ByChance: true)) };
+        await Should.ThrowAsync<Exception>(() => chance.CaptureAsync(Process(), Dump(), null, cancel.Token));
+        _writer.Calls.ShouldBe(2, "the user stopped waiting for it");
+    }
+
+    private sealed class FixedRules(WriteFailureExplanation answer) : ICaptureRules
+    {
+        public NotFoundExplanation WhyNotFound(int processId) => new(null, null);
+
+        public WriteFailureExplanation WhyNotWritten(string message, string account, string directory) => answer;
+
+        public string? LibraryRefusal(string name, int processId) => null;
+    }
+
     private static DotNetProcess Process(ElevationState elevation = ElevationState.NotElevated) =>
         new(4242, "App", "App.exe", "10.0.13", elevation, 1, 100L * 1024 * 1024, null);
 

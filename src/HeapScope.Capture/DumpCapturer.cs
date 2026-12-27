@@ -158,6 +158,9 @@ public sealed class DumpCapturer(
         ? DumpSizeEstimator.Estimate
         : process => new DumpEstimate(estimator(process), null, process.PrivateBytes, 0, FromWalk: false);
 
+    /// <summary>What judges a failed write: this system's rules, others in tests.</summary>
+    internal ICaptureRules? Rules { get; init; }
+
     /// <summary>The estimated dump size of <paramref name="process"/>.</summary>
     public long Estimate(DotNetProcess process) => _estimate(process).Bytes;
 
@@ -205,14 +208,16 @@ public sealed class DumpCapturer(
     /// <see cref="ElevationRequiredException"/>, <see cref="InsufficientDiskSpaceException"/>,
     /// <see cref="DumpFileExistsException"/>, <see cref="TargetUnavailableException"/>,
     /// <see cref="DumpWriteFailedException"/> or <see cref="OperationCanceledException"/>. Returns when the dump was last
-    /// written to, which is while the target is paused.
+    /// written to, which is while the target is paused. A write the runtime was refused by chance is asked for once more, and
+    /// <paramref name="retried"/> is told what the first one was judged by.
     /// </summary>
     public async Task<HeapTime> CaptureAsync(
         DotNetProcess process,
         string path,
         IProgress<CaptureProgress>? progress,
         CancellationToken cancellationToken,
-        Action<DumpEstimate, long?>? estimated = null)
+        Action<DumpEstimate, long?>? estimated = null,
+        Action<string>? retried = null)
     {
         ArgumentNullException.ThrowIfNull(process);
         ArgumentException.ThrowIfNullOrEmpty(path);
@@ -237,7 +242,17 @@ public sealed class DumpCapturer(
         HeapTime written;
         try
         {
-            await _writer.WriteAsync(process.ProcessId, file.PartialPath).ConfigureAwait(false);
+            try
+            {
+                await _writer.WriteAsync(process.ProcessId, file.PartialPath).ConfigureAwait(false);
+            }
+            catch (DiagnosticsClientException ex) when (!cancellationToken.IsCancellationRequested && WhyNotWritten(process, file.Directory, ex) is { ByChance: true } chance)
+            {
+                retried?.Invoke($"{ex.Message.Trim()} ({chance.Evidence})");
+                started = _time.GetUtcNow();
+                await _writer.WriteAsync(process.ProcessId, file.PartialPath).ConfigureAwait(false);
+            }
+
             written = LastWritten(file.PartialPath, started, _time.GetUtcNow());
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -273,6 +288,9 @@ public sealed class DumpCapturer(
         }
     }
 
+    private WriteFailureExplanation WhyNotWritten(DotNetProcess process, string directory, Exception ex) =>
+        (Rules ?? CapturePlatform.Rules()).WhyNotWritten(ex.Message, process.Name, directory);
+
     private Exception Translate(DotNetProcess process, string directory, Exception ex)
     {
         if (ex is UnauthorizedAccessException || (ex is ServerNotAvailableException && process.Elevation == ElevationState.Elevated))
@@ -292,9 +310,10 @@ public sealed class DumpCapturer(
         if (ex is DiagnosticsClientException)
         {
             // The dump is written by createdump under the target's own account, not HeapScope's.
-            var (reason, evidence) = CapturePlatform.Rules().WhyNotWritten(ex.Message, process.Name, directory);
+            var (reason, evidence, byChance) = WhyNotWritten(process, directory, ex);
+            var folder = byChance ? string.Empty : " The target process writes the dump itself, under its own account; choose a folder it can write to (--out), and check free space.";
             return new DumpWriteFailedException(
-                $"The dump of {process.Name} (pid {process.ProcessId}) could not be written: {reason ?? "the runtime refused the request"}. The target process writes the dump itself, under its own account; choose a folder it can write to (--out), and check free space. Details: {ex.Message}",
+                $"The dump of {process.Name} (pid {process.ProcessId}) could not be written: {reason ?? "the runtime refused the request"}.{folder} Details: {ex.Message}",
                 ex)
             {
                 Evidence = evidence,
