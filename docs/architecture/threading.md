@@ -78,14 +78,14 @@ references such as "ARCHITECTURE.md 8" still name the right section.
 - **Leases**: disposing a snapshot (`GraphSnapshot` or `DumpSnapshot`) never blocks; the last lease released disposes the graph (section 7).
 - **Libraries** (everything below UI): `ConfigureAwait(false)` on every await; every async method takes a
   `CancellationToken`.
-- **Worker**: StreamJsonRpc dispatches requests concurrently. Loading a snapshot is serialized per snapshot
-  (`SemaphoreSlim`); read-only queries on a loaded snapshot run concurrently. Derived data (the type aggregation, the
+- **Worker**: StreamJsonRpc dispatches requests concurrently. Snapshots load one at a time in the whole worker
+  (one `SemaphoreSlim` in `SnapshotStore`), so an open waits for another dump's; read-only queries on a loaded snapshot run concurrently. Derived data (the type aggregation, the
   reverse index, the root path tree, the dominators, the retained sizes per grouping) is one shared computation per
   slot; slots can run at once, so those with large working arrays reserve their memory in one worker-wide
   `MemoryReservations` first (sprint 2.3 review M2).
   CPU-heavy algorithms may use `Parallel.For` with explicit partitioning, never per-object tasks. Queries on
-  mapped snapshots hold a lease for their whole duration (section 6.5). The per-snapshot type aggregation
-  (sprint 1.3) is computed once, behind its own per-snapshot `SemaphoreSlim`, with `Parallel.For` over 1M-object
+  mapped snapshots hold a lease for their whole duration (section 6.5). The type aggregation
+  (sprint 1.3), one of the slots above, is computed once per snapshot, with `Parallel.For` over 1M-object
   partitions and thread-local arrays merged at the end; it is dropped when the snapshot closes.
 - **Work at a job's start** (sprint 4.6, peer review 4.5 H10): a job's work runs on the caller's thread up to its first await, so what a
   job reads from disk or starts first runs on the pool (the trusted DACs an open sends, the session a recording writes into, starting the

@@ -23,7 +23,7 @@ cd heapScope
 dotnet build HeapScope.sln
 dotnet test --solution HeapScope.sln
 ```
-- Full gate (sprint 1.9; bash since 3.6, the same steps as CI, section 7): `bash build/gate.sh` builds Debug and Release
+- Full gate (sprint 1.9; bash since 3.6, the same test tiers as CI, which checks more: section 7): `bash build/gate.sh` builds Debug and Release
   (zero warnings), runs the fast and the integration tiers, then CI's fixture check (a LeakyConsole dump, captured by
   the CLI on Windows and Linux and by `dotnet-dump` on macOS, checked against the known answers, which needs `jq`; without
   `jq`, or `dotnet-dump` on macOS, the check is reported as skipped) and appends a line to `artifacts/gate/history.csv`
@@ -31,8 +31,9 @@ dotnet test --solution HeapScope.sln
   is named again. Its log and TRX results are kept under `artifacts/test-results/<time>`. Run it before closing a sprint.
   A tier or the fixture check whose inputs already passed is skipped and the log says so (2026-11-19, to spare the
   machine): the key is a hash of every file git would commit, untracked ones included, with the SDK, runtimes and system;
-  the integration tier and the fixture check leave Markdown out of it, so a docs-only change reruns only the fast tier.
-  The builds always run; `bash build/gate.sh --force` runs everything. CI runs everything on every PR.
+  the integration tier and the fixture check leave Markdown out of it, so a docs-only change reruns only the fast tier
+  (after a change to `docs/cli-output.md`, which an integration test compares with the CLI, use `--force`).
+  The builds always run; `bash build/gate.sh --force` runs everything. CI runs every job on every PR that changes more than docs (section 7).
 - One tier (sprint 3.6): `bash build/test.sh fast|integration [Release|Debug] [results folder]`. `fast` runs every test
   project that runs on this system but the Integration project, found rather than listed, without the Integration and
   Slow traits; a project left with no tests fails. `integration` runs the Integration project (Windows and, since 4.7, Linux, where the tests of what only Windows has skip and say
@@ -122,7 +123,7 @@ dotnet test --solution HeapScope.sln
   ADR-039): a `.zip` for Windows, a `.tar.gz` elsewhere (it keeps the executables' modes); `archive.sh unpack` reverses
   it, and `build/zip.cs` does the zip work without zip or unzip installed. CI uploads the four archives on manual runs
   (`gh workflow run ci.yml --ref <branch>`; artifacts `HeapScope-<rid>`, kept 14 days; the download is a zip holding
-  the archive). Releases attach the macOS builds marked untested: built on Linux, never run (ADR-039). Since 3.6 every build carries `LICENSE`,
+  the archive). Releases attach the macOS builds with a note: built and checked on Linux, awaiting validation on a Mac (ADR-039). Since 3.6 every build carries `LICENSE`,
   `ADDITIONAL-TERMS.md`, `COMMERCIAL.md`, `THIRD-PARTY-NOTICES.md` and each shipped package's own license and notice
   files under `licenses/` (`build/collect-licenses.cs`, with a README there since 3.9 saying whose licenses they are),
   and leaves out the TraceEvent natives no code uses
@@ -323,9 +324,8 @@ dotnet test --solution HeapScope.sln
   `Ui__Prewarm=false` in the environment (or pass `--Ui:Prewarm false`); alternate the two, one smoke run each (task 4's
   script stayed local under `artifacts/`, which git ignores).
 - Settings and housekeeping (sprint 3.12 review M4, as the Settings page): `heapscope-cli settings
-  [--filter-text-in-logs on|off] [--dump-values-in-logs on|off [--yes]]` shows the settings file, the log folder, Include
-  filter text in logs and Include dump values in logs, or changes them (sprint 3.13.2: turning dump values on needs `--yes`,
-  and without it nothing changes); `heapscope-cli purge logs` deletes the logs but those running HeapScope processes write
+  [--filter-text-in-logs on|off] [--dump-values-in-logs on|off] [--saved-dac-folder <folder|none>] [--symbol-server on|off] [--yes]` shows the settings file, the
+  log folder and these settings, or changes them (turning dump values or downloads on needs `--yes`, and without it nothing changes); `heapscope-cli purge logs` deletes the logs but those running HeapScope processes write
   (this process's own log goes on in a new part first, so all it wrote before goes too); `heapscope-cli purge all` says what
   it would delete, and with `--yes` deletes the logs, every session of the library, the bookmarks and the files downloaded from Microsoft (never a dump of the
   user's own folders). Purge all is refused while a capture, recording or open runs in the same process, and while another
@@ -405,7 +405,7 @@ dotnet test --solution HeapScope.sln
   or the `Ui:Theme` setting overrides it. Colors live in `src/HeapScope.UI/Themes/Light.axaml` and `Dark.axaml` (theme
   dictionaries), which must define the same keys (a test checks it); views use `DynamicResource`, never literal colors.
 - Avalonia updates: before any update, check that no Avalonia component HeapScope uses moved to a paid license
-  (ADR-025, CLAUDE.md). Avalonia's build telemetry is off for the repository (`Directory.Build.targets`).
+  (ADR-025). Avalonia's build telemetry is off for the repository (`Directory.Build.targets`).
 - Sessions: captures go to `%LOCALAPPDATA%\HeapScope\sessions\<yyyyMMdd-HHmmss>` with a `session.json`; override the
   root with `--Sessions:Root <dir>` (UI) or the `Sessions__Root` environment variable. Integration tests point every
   front end they start at a temporary root.
@@ -553,8 +553,8 @@ Adding a feature a user would learn (the Definition of Done item, section 9):
 - **Nullable** is enabled everywhere; no `!` suppressions without a comment explaining why.
 - **Warnings are errors**; do not disable a warning without a comment and reviewer agreement.
 - **Async**: every async method takes a `CancellationToken` last (after `IProgress<T>` when present). Library
-  code uses `ConfigureAwait(false)`, enforced by CA2007 for every `src/` project except the UI projects and Cli (see
-  `.editorconfig`). Never `.Result`, `.Wait()` or `async void` (except UI event handlers,
+  code uses `ConfigureAwait(false)`, enforced by CA2007 for the `src/` projects `.editorconfig` lists (not the UI projects, Cli,
+  Loaders.Trace, Sample and the vendored code). Never `.Result`, `.Wait()` or `async void` (except UI event handlers,
   which must catch everything).
 - **MVVM**: CommunityToolkit.Mvvm source generators (`[ObservableProperty]`, `[RelayCommand]`). No code-behind
   logic beyond view-only concerns. View models live in `HeapScope.UI.ViewModels`, which references no UI toolkit; they
@@ -707,7 +707,7 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
 - CI (`.github/workflows/ci.yml`, sprints 2.3.5, 2.3.6 and 3.6) runs on every PR into `develop` or `main` and on demand,
   on GitHub's hosted runners. Since 2026-11-17 it runs once per change: a PR's run tests the merge of the change into
   its target, which is what lands, so the push that merges it runs nothing. A PR that changes only Markdown files and
-  `docs/` runs the Linux job's tests (they check every Markdown file's links and text rules, and the info texts) and
+  `docs/` (but not `docs/containers.md` or `docs/memory-check.yml`, which jobs run, so they count as code) runs the Linux job's tests (they check every Markdown file's links and text rules, and the info texts) and
   skips the Windows, heavy and package jobs and the Linux fixture dump; the first job ("What changed") decides from the
   PR's file list. The last job, "CI passed", passes when every job passed (or, for a docs-only change, passed or was
   skipped), and is the one check the ruleset requires: a skipped matrix job never creates its named checks, so
@@ -756,7 +756,8 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   Since 5.3, one job on Linux runs the commands of docs/containers.md as written (`build/container-dump.sh`: Docker with
   Microsoft's default, Alpine and chiseled images, and a pod in a `kind` cluster), and a Windows job opens the first of those dumps
   (`build/check-linux-dump.sh`: refused, opened with a download, opened again without, purged; and `CrossSystemDacTests`).
-  The local gate runs the same tiers, but not these two jobs. No fixture dump is uploaded but the one handed to that Windows job, from a
+  The local gate runs the same tiers on the machine's own system, but not these two jobs, the known answers on .NET 8, 9 and 11, the handle
+  check, `capture-check.sh`, the app's smoke runs or the package job. No fixture dump is uploaded but the one handed to that Windows job, from a
   container that gets nothing of the runner's environment, kept a day (owner, 2026-12-24). The required check ("CI passed") on `develop`
   and `main` is a repository setting the owner applies (the ruleset "Protect main and develop"); confirmed on 2026-11-26
   (sprint 4.8, M14) with `gh api repos/klundt-org/HeapScope/rulesets`, which showed no tag ruleset yet. Check it again after any
@@ -770,10 +771,13 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   ruleset (rulesets and auto-merge on private repositories need a paid plan): merge by hand after CI is green, and
   nothing then stops a merge with failing checks.
 - Versions follow the sprint number: `/close-sprint` sets `<Version>X.Y.0</Version>` in `Directory.Build.props`
-  (`X.Y.Z` for an in-between sprint such as 2.3.5).
+  (`X.Y.Z` for an in-between sprint such as 2.3.5). A patch version made outside a sprint (3.13.1, 5.3.1, 5.5.1) got its number in the
+  fix's or chore's own PR into `develop`: the last number of `<Version>` raised, a section in `RELEASE-NOTES.md`, the package notes
+  started with it and, since 5.5, the version in `docs/memory-check.yml` (`ReleaseNotesTests` checks all three). It has no row in SPRINTS.md
+  and no `sprint-` tag; its new texts got their rows in `docs/design/info-text.md`, and it was released like any other, as `vX.Y.Z`.
 - Releases: when the owner says so, a PR from `develop` to `main`, merged with a merge commit (never squash, so the
-  branches do not drift), then the annotated tag `vX.Y.0` on `main` (`git tag -a`, pushed), then
-  `gh workflow run release.yml --ref vX.Y.0 -f tag=vX.Y.0 -f publish=true` (since sprint 4.8, peer review 4.5 M1; on the tag, so its
+  branches do not drift), then the annotated tag `vX.Y.Z` on `main` (`git tag -a`, pushed), then
+  `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z -f publish=true` (since sprint 4.8, peer review 4.5 M1; on the tag, so its
   provenance names the tag's commit), which makes the GitHub
   Release as a draft, builds and runs it, and publishes it, marked pre-release unless `-f prerelease=false` is given (5.3.1 is the first full release).
   Only the owner decides when to release. The CLI's dotnet tool goes to nuget.org from the release's

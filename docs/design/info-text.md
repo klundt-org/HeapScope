@@ -1,9 +1,10 @@
-# Info icon wording: draft for the owner's markup
+# User-facing wording and the owner's approvals
 
-Status: approved and built. Table 1 on 2026-11-05; Tables 2 and 3 on 2026-11-08, after the owner chose option B on 2026-11-06 (one
+Status of Tables 1 to 3, the info icons: approved and built. Table 1 on 2026-11-05; Tables 2 and 3 on 2026-11-08, after the owner chose option B on 2026-11-06 (one
 icon per group of settings, and single controls keep a tooltip). The 3.11 review's rewording (findings M2 to M6 and M9) was
 approved on 2026-11-09 and is in the tables below. In the popups, each `<br>` below starts a new line. A test
-(`InfoIconTests`) checks that the screens say these texts word for word, so a change goes here first.
+(`InfoIconTests`) checks that the screens say these tables' texts word for word, so a change goes here first. The sections after them hold each version's
+additions, with their own status.
 
 How to read it:
 
@@ -255,7 +256,7 @@ question checks yet (a lesson on reading an object's fields is in the Backlog).
 
 ## Sprint 4.1 additions
 
-Drafts for the owner (sprint 4.1, capture on Linux). On Windows every text stays as approved; these are what Linux shows
+Approved by the owner on 2026-11-20 (sprint 4.1, capture on Linux). On Windows every text stays as approved; these are what Linux shows
 instead. `HeapScope.Core.ElevationTexts` and `HeapScope.Capture.LinuxCaptureRules` hold them, and
 `LinuxCaptureRulesTests` checks them word for word, so a change goes here first. A "..." stands for the start or end the
 row above gives.
@@ -635,13 +636,13 @@ Approved by the owner on 2026-12-26 (5.5.1, some .NET 9 dumps could not be opene
 
 ## 5.5.2 additions
 
-Draft for the owner (5.5.2, a full dump on Linux could fail by chance).
+Approved by the owner on 2026-12-27 (5.5.2, a full dump on Linux could fail by chance).
 
 | Page | Where | Text | Status |
 |---|---|---|---|
-| Capture (Linux) | A dump the runtime could not write, the process's memory refused twice and no setting explains it | The dump of {name} (pid {pid}) could not be written: the runtime was not allowed to read the process's memory. With .NET 8 and 9 this can happen by chance, so capture again. If it keeps failing, capture a gcdump, which does not need that access. Details: {the runtime's message} | draft |
-| Capture (Linux) | The same, a thread ended while the runtime stopped the process, twice | ... could not be written: a thread of the process ended just as the runtime was stopping it. This can happen by chance, so capture again. If it keeps failing, capture a gcdump, which does not stop the threads that way. Details: {the runtime's message} | draft |
-| Release notes 5.5.2 | GitHub and nuget.org | RELEASE-NOTES.md, "5.5.2: A full dump on Linux could fail by chance", and package-release-notes.txt | draft |
+| Capture (Linux) | A dump the runtime could not write, the process's memory refused twice and no setting explains it | The dump of {name} (pid {pid}) could not be written: the runtime was not allowed to read the process's memory. With .NET 8 and 9 this can happen by chance, so capture again. If it keeps failing, capture a gcdump, which does not need that access. Details: {the runtime's message} | approved |
+| Capture (Linux) | The same, a thread ended while the runtime stopped the process, twice | ... could not be written: a thread of the process ended just as the runtime was stopping it. This can happen by chance, so capture again. If it keeps failing, capture a gcdump, which does not stop the threads that way. Details: {the runtime's message} | approved |
+| Release notes 5.5.2 | GitHub and nuget.org | RELEASE-NOTES.md, "5.5.2: A full dump on Linux could fail by chance", and package-release-notes.txt | approved |
 
 ## Evidence: the per-setting drafts
 

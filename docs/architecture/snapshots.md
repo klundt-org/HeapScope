@@ -13,6 +13,7 @@ public interface ISnapshot : IDisposable
                                                // pointer size, capture time
     SnapshotCapabilities Capabilities { get; } // what this snapshot can answer
     HeapGraph Graph { get; }                   // compact object graph, types, roots, strings
+    SnapshotLease AcquireLease();              // held by every query while it reads the graph (6.5)
     bool TryGetService<TService>(out TService? service) where TService : class; // optional services
 }
 ```

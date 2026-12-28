@@ -11,7 +11,7 @@ Outside a sprint:
   2026-10-30 (ADR-038; `skia-native.yml`, `build/skia-native.sh`, `build/check-no-dng.sh`).
 - A full dump on Linux refused by chance ("open(/proc/<pid>/mem) FAILED Permission denied", about 1 in 700 captures of .NET 8 and 9) and blamed on the
   output folder: built in 5.5.2. .NET 8 and 9 start createdump before they allow it to examine the app; .NET 10 makes it wait. Asked once more now:
-  63 of 15,263 captures on busy machines needed it, and each second try worked. So is a thread that ended while createdump stopped it (3 of the 15,263).
+  of 25,085 captures on busy machines the second try saved 88, and 1 was refused twice. So is a thread that ended while createdump stopped it.
 
 Built in sprint 4.8:
 - The memory the drop before the mapped switch did not return (from 4.7): a local of the frame that loaded the graph kept it alive
@@ -173,7 +173,7 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   variable `Logging__File__MinimumLevel`, M14).
 - Testing on macOS (2026-10-31): CI has no macOS runners (owner: their minutes cost about ten times Linux's), so the
   macOS packages are built on Linux and never run, and the macOS core dump checks (known answers, DAC trust) no longer
-  run. Since 3.10 releases attach them marked untested (ADR-039). Before that mark comes off, the product owner picks a way
+  run. Since 3.10 releases attach them with a note that they await validation on a Mac (ADR-039). Before that note comes off, the product owner picks a way
   to test them: a Mac of their own, or macOS runners for a release only.
   Sprint 4.2 built capture for macOS without one. Unconfirmed there, to check first: the libproc struct sizes
   (`MacProcData`; the log's self-check line shows them), how a region walk ends, which memory a full dump holds (the estimate
@@ -398,8 +398,8 @@ Phase 4 is planned in [SPRINTS.md](SPRINTS.md); peer review 4.5 added sprints 4.
   dotnet tool, ADR-039; product owner, 2026-10-31):
   - nuget.org for the dotnet tool: since 3.13.1 the owner uploads the release's package by hand (ADR-039). Next: publish
     from a manual workflow with Trusted Publishing (no stored API key), run with the owner's OK per release.
-  - winget: the files are made and tested (5.4); the first pull request to Microsoft's winget-pkgs waits for the owner. Once it is
-    accepted, README and INSTALL.md say `winget install heapscope` (info-text.md, "Sprint 5.4 additions", has the text).
+  - winget: the files are made and tested (5.4); the first pull request to Microsoft's winget-pkgs is open and waits for
+    Microsoft's review (https://github.com/microsoft/winget-pkgs/pull/519242). Once it is accepted, README and INSTALL.md say `winget install heapscope` (info-text.md, "Sprint 5.4 additions", has the text).
   - Linux packages: rpm first, then deb or AppImage; and an `install.sh` that links the commands into `~/.local/bin` and
     adds a desktop menu entry.
   - A single-file Windows build (the app as one exe, the worker beside it) instead of the folder.

@@ -131,7 +131,7 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   rule was kept, by an earlier build of 3.10, says "not recorded".
 - **Opening again, the index key, and chart groups (sprint 3.11)**: opening a dump that is open, when the worker answers with a new
   snapshot (after a refused reopen, or a worker restart not yet followed by a reopen), logs "Snapshot {Path} was opened again: worker
-  snapshot {PreviousId} is now {Id}; its row is shown afresh and its analysis path starts again". An open that changes nothing logs
+  snapshot {PreviousId} is now {Id}; its row is shown afresh and its workspace (types grid, path, inspections, retainers) starts again". An open that changes nothing logs
   only its open line, and a silent reopen after a restart logs its own lines ("Snapshot {Path} reopened: ..."). A read of the index
   cache's key file that is retried under the lock is not logged: the key's outcome says Loaded either way. The Retainers chart's
   "+N smaller" groups are not logged: they depend on the window's width and are made in the view, from the bars the icicle query
@@ -407,7 +407,7 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   unread is unread), the descriptor tables avoided (none found: every tracker unread, so the run is refused with the layout message)
   and the records whose table could not be read (unread), the handler lists cut at the cap; then the first 50 kept types with their counts and what fell
   under the threshold. "Scanned" and "left out" count holders. Their parameters name the threshold, the holder type and the rule.
-  Since 4.13 the value-changed detector (version 2, `MinPerElement` in its parameters) also gives, for the elements the app still
+  Since 4.13 the value-changed detector (`MinPerElement` in its parameters; version 3 since 5.2, which reads .NET 11's handler lists) also gives, for the elements the app still
   reaches, the handlers whose subscriber only WPF keeps that could not be traced to their object, and those whose object holds a
   type whose interfaces could not be read (both unread, also said in the note), with whether WPF's interfaces could be read in the
   dump at all and how many watched elements were asked, those left out as live by reason (closures or
