@@ -5,7 +5,7 @@ Status: living document. Every sprint updates it to match what was actually buil
 ## 1. Purpose, scope, non-goals
 
 **Purpose.** HeapScope is a desktop memory profiler for .NET applications (.NET 8 to 11; 5 to 7 open unchecked, ADR-002) on Windows,
-Linux and macOS (ADR-025; capture on Windows, Linux and, untested, macOS). It replaces the core of JetBrains dotMemory for one primary
+Linux and macOS (ADR-025; capture on Windows and Linux, and on macOS built and checked on Linux, awaiting validation on a Mac). It replaces the core of JetBrains dotMemory for one primary
 workflow: a memory leak is suspected in an ASP.NET Core API, the developer runs the API locally, replays representative
 traffic, takes snapshots over time, and uses HeapScope to find what is growing and why it is retained.
 
@@ -18,7 +18,7 @@ traffic, takes snapshots over time, and uses HeapScope to find what is growing a
 - The dominator tree and the allocation trees as charts, an icicle or a sunburst of the same segments (sprint 4.11, ADR-046).
 - A CLI with the same capabilities as the UI, usable in automation.
 - Linux and macOS core dumps read on the system that took them (sprint 2.3.5, ADR-025); capture on Linux since sprint 4.1,
-  on macOS since sprint 4.2 (untested).
+  on macOS since sprint 4.2 (built and checked on Linux, awaiting validation on a Mac).
 - Sharing results as an exported analysis the user writes and passes on (ADR-026).
 
 **Non-goals (for now).**
@@ -66,7 +66,7 @@ Capture and sessions (sprint 1.1):
   installation's `sample/` folder, is the exception, since it is there to be captured (sprint 3.13, ADR-042). A detail that cannot be read stays
   empty. `WindowsElevationProbe` reads token elevation for targets and for HeapScope itself (one rule): a token that
   cannot be opened for query (elevated, or another user's, such as services running as SYSTEM) or that reports
-  elevation means only an elevated HeapScope can dump it. Capture runs on Windows, Linux [4.1] and, untested, macOS [4.2] (ADR-025):
+  elevation means only an elevated HeapScope can dump it. Capture runs on Windows, Linux [4.1] and macOS [4.2] (built and checked on Linux, awaiting validation on a Mac; ADR-025):
   elsewhere `CapturePlatform.EnsureSupported` refuses discovery and capture with a message naming `dotnet-dump`.
   Off Windows `CapturePlatform.ElevationProbe()` gives `UnixElevationProbe` (`Environment.IsPrivilegedProcess`) [2.3.5],
   which on Linux and macOS compares effective user ids: another user's process needs HeapScope run as that user (on Linux
@@ -77,7 +77,7 @@ Capture and sessions (sprint 1.1):
 - `DumpCapturer`: checks elevation and free space before asking the runtime for a full dump (`DumpType.Full`: module
   images are in the dump, so it never depends on finding the exact module files). The estimate is measured, not
   guessed: the target's committed readable pages from a `VirtualQueryEx` walk (on Linux, since 4.1, the readable
-  mappings in `/proc/<pid>/maps`; on macOS, since 4.2 and untested, libproc's regions or, when larger, the physical footprint's
+  mappings in `/proc/<pid>/maps`; on macOS, since 4.2 and awaiting validation on a Mac, libproc's regions or, when larger, the physical footprint's
   fallback, plus the shared cache) plus 16 MB of streams; when the walk is denied, private bytes x 1.1 + 384 MB for images
   and mapped files + 16 MB. Free space comes from `GetDiskFreeSpaceEx` on the folder itself (UNC paths and mount points;
   elsewhere `DriveInfo` on the folder, which asks its file system), and 1 GB is always left free, plus room for the dump's index caches (0.9 of the dump, `DumpCapturer.ReserveFor`, since 4.7). The capture's log line
@@ -89,6 +89,8 @@ Capture and sessions (sprint 1.1):
   `ProcessTerminationTimeout`; its 2 second default would exit with the dump on disk, and null would turn Ctrl+C off),
   and closing the UI cancels running jobs and waits for them. As a safety net for killed runs, half-written
   `*.dmp.partial` files older than 10 minutes and no longer held are removed when capture starts.
+  On Linux a write that failed by chance (the runtime was refused the target's memory and no setting explains it, or a thread
+  ended while createdump was stopping it: `LinuxCaptureRules`) is asked for once more, and the log says what the first one was judged by [5.5.2].
   Failures are specific: `ElevationRequiredException`, `InsufficientDiskSpaceException`, `TargetUnavailableException`,
   `DumpFileExistsException`, `DumpWriteFailedException` (runtime errors decoded: disk full, or the target's account
   cannot write the folder, with `--out` as the next step). Progress says the target is paused while its memory is
@@ -195,7 +197,7 @@ perf/
 .github/workflows/ci.yml       CI on GitHub's runners: Windows and Linux, and the builds per system (sprints 2.3.5,
 2.3.6; no macOS runners since 2026-10-31).
 .github/workflows/fuzz.yml     Nightly mutation tests with more iterations (sprint 3.7).
-.github/workflows/release.yml  Release builds (win-x64 .zip; linux-x64 and untested macOS .tar.gz; the CLI's dotnet tool), SBOM, checksums
+.github/workflows/release.yml  Release builds (win-x64 .zip; linux-x64 and macOS .tar.gz, the macOS ones awaiting validation on a Mac; the CLI's dotnet tool), SBOM, checksums
                                and attestations (sprint 3.7; ADR-039); a draft, built and run, published last (sprint 4.8).
 .github/workflows/skia-native.yml SkiaSharp's native library built without the DNG SDK and piex (ADR-038).
 fixtures/

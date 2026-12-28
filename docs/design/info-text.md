@@ -1,9 +1,10 @@
-# Info icon wording: draft for the owner's markup
+# User-facing wording and the owner's approvals
 
-Status: approved and built. Table 1 on 2026-11-05; Tables 2 and 3 on 2026-11-08, after the owner chose option B on 2026-11-06 (one
+Status of Tables 1 to 3, the info icons: approved and built. Table 1 on 2026-11-05; Tables 2 and 3 on 2026-11-08, after the owner chose option B on 2026-11-06 (one
 icon per group of settings, and single controls keep a tooltip). The 3.11 review's rewording (findings M2 to M6 and M9) was
 approved on 2026-11-09 and is in the tables below. In the popups, each `<br>` below starts a new line. A test
-(`InfoIconTests`) checks that the screens say these texts word for word, so a change goes here first.
+(`InfoIconTests`) checks that the screens say these tables' texts word for word, so a change goes here first. The sections after them hold each version's
+additions, with their own status.
 
 How to read it:
 
@@ -255,7 +256,7 @@ question checks yet (a lesson on reading an object's fields is in the Backlog).
 
 ## Sprint 4.1 additions
 
-Drafts for the owner (sprint 4.1, capture on Linux). On Windows every text stays as approved; these are what Linux shows
+Approved by the owner on 2026-11-20 (sprint 4.1, capture on Linux). On Windows every text stays as approved; these are what Linux shows
 instead. `HeapScope.Core.ElevationTexts` and `HeapScope.Capture.LinuxCaptureRules` hold them, and
 `LinuxCaptureRulesTests` checks them word for word, so a change goes here first. A "..." stands for the start or end the
 row above gives.

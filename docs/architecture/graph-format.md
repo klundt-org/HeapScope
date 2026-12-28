@@ -402,9 +402,9 @@ Code map (sprint 0.2, namespace `HeapScope.Core.Graph`): `HeapGraphBuilder` (`Ad
   time. A request can force a mode; a configurable fraction is a backlog item. The synthetic job checks against the
   same budget. On a 16 GB laptop running the target API and an IDE, a Medium snapshot will usually open mapped; on
   32 GB it opens in memory.
-- First load builds in memory (its references in a mapped temporary file, 6.3), then writes the cache. If the projected build footprint exceeds the budget,
-  the Application layer warns before starting (ADR-004). The projection counts the graph columns, the builder's
-  transient buffers and ClrMD's own caches; the ClrMD loader caps ClrMD's data cache explicitly.
+- First load builds in memory (its references in a mapped temporary file, 6.3), then writes the cache. If the load's estimated peak, reckoned from
+  the dump's size, exceeds the memory available now, the Application layer warns before starting (ADR-004; `SnapshotMemoryEstimate`,
+  budgets.md); the ClrMD loader caps ClrMD's data cache explicitly.
 - When a snapshot switches to mapped mode after its first load, the worker drops the built arrays and runs one
   blocking, compacting gen2 collection with `GCLargeObjectHeapCompactionMode.CompactOnce`, so the memory really
   returns to the OS. Measured in 1.2 (`load-dump`, Medium): 0.5 s, private bytes down to 59 MB after the drop and
@@ -430,7 +430,7 @@ lifetime rule (implemented in sprint 0.5: `LeaseTracker`, `ISnapshot.AcquireLeas
 graph's memory, so the mode choice treats it as memory the switch to mapped would free (conservative: its pages are the file's,
 and a reopen in memory reads them into the worker's memory; the log shows the file-backed part apart since 4.8). Every query takes a lease
 (`using var lease = snapshot.AcquireLease()`), works on spans only inside that scope and never stores a span or a
-pointer beyond it. Disposing a snapshot (explicitly or by LRU) returns at once; the mapping is released when the last
+pointer beyond it. Disposing a snapshot (when it is closed) returns at once; the mapping is released when the last
 lease is returned. `Column<T>` wraps `ReadOnlyMemory<T>`; a native backing is a `MemoryManager<T>` over the mapped
 view, owned by the snapshot, so the column's shape does not change between 0.2 and 0.5.
 
