@@ -1,14 +1,14 @@
 # HeapScope release notes
 
-Each sprint sets the version to its number (sprint 3.5 is version 3.5.0). A version is released when the owner says
+Each sprint sets the version to its number (sprint 3.5 is version 3.5.0); a version between sprints raises the last number (5.5.1). A version is released when the owner says
 so: it is merged into `main`, tagged `vX.Y.Z` and published as a GitHub Release whose notes are the sections since the
 previous release, after a first line pointing to [INSTALL.md](INSTALL.md), which takes you from download to a first
-snapshot. Versions without a release are listed too, so every change can be traced to its sprint. The review of
-each sprint is in `docs/reviews/sprint-X.Y.md`. The CLI's package on nuget.org carries notes of its own, the changes to the CLI
+snapshot. Versions without a release are listed too, so every change can be traced to its sprint. The CLI's package on nuget.org carries notes of its own, the changes to the CLI
 since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`); every version updates both.
 
 | Version | Released |
 |---|---|
+| 5.5.2 | 2026-12-28, `v5.5.2` |
 | 5.5.1 | 2026-12-26, `v5.5.1` |
 | 5.5.0 | 2026-12-25, `v5.5.0` |
 | 5.3.1 | 2026-12-24, `v5.3.1` |
@@ -27,6 +27,13 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 | 2.2.0 | 2026-10-25, `v2.2.0` |
 
 Everything else was built on `develop` and first shipped in the next release above it.
+
+## 5.5.2: A full dump on Linux could fail by chance
+
+- **Fixed: about 1 in 700 full dumps of a .NET 8 or 9 app on Linux failed, and HeapScope wrongly blamed the output folder.** .NET itself is
+  sometimes refused access to the app's memory for a moment. HeapScope now tries once more by itself. If that fails too, it says what happened and
+  suggests a gcdump, which does not need that access.
+- A full dump also gets a second try when a thread of the app ends just as .NET is stopping it, which is rarer still.
 
 ## 5.5.1: Some .NET 9 dumps could not be opened on Linux
 
@@ -416,7 +423,7 @@ Install HeapScope without building it: see [INSTALL.md](INSTALL.md), from downlo
 
 ## 3.8.0: Modularity (sprint 3.8)
 
-From the peer review of 3.5.0 (`docs/reviews/peer-review-3.5.md`): the same answers, in a structure Phase 4 can build on.
+From the peer review of 3.5.0: the same answers, in a structure Phase 4 can build on.
 - **Snapshots say what they can answer**: each open snapshot lists its optional features (the unreachable set,
   interface grouping, field values, string values, generations, the finalizable scope) as available or not, with the
   reason, and the app offers only what the list allows. A dump whose object graph is incomplete no longer offers
@@ -435,7 +442,7 @@ From the peer review of 3.5.0 (`docs/reviews/peer-review-3.5.md`): the same answ
 
 ## 3.7.0: Hardening (sprint 3.7)
 
-From the peer review of 3.5.0 (`docs/reviews/peer-review-3.5.md`).
+From the peer review of 3.5.0.
 - **Crafted files are refused, not obeyed**: a gcdump, minidump or index cache built to hang HeapScope or exhaust its
   memory is refused with a reason in bounded time. Mutation tests run on every pull request and nightly.
 - **Index caches are signed with your key**: a cache that arrives next to a dump, or one written by another user or
@@ -453,7 +460,7 @@ From the peer review of 3.5.0 (`docs/reviews/peer-review-3.5.md`).
 
 ## 3.6.0: Urgent fixes (sprint 3.6)
 
-From the peer review of 3.5.0 (`docs/reviews/peer-review-3.5.md`).
+From the peer review of 3.5.0.
 - **Session records are no longer lost**: reading `session.json` never makes another program's save fail, and a session
   that cannot be read stops with the reason and what to do instead of moving your next captures into a new session.
 - **A DAC that came with a dump is not loaded without your say**: a data access component found only next to a dump is

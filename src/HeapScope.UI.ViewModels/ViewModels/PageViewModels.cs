@@ -36,7 +36,7 @@ using Microsoft.Extensions.Logging;
 namespace HeapScope.UI.ViewModels;
 
 /// <summary>
-/// Home page: open a dump and recent sessions with their snapshots (dotMemory's workspace list). The
+/// Home page: open a dump and recent sessions with their snapshots. The
 /// synthetic diagnostic job lives here too, and the About page shows it.
 /// </summary>
 public sealed partial class HomeViewModel(WorkerOperations operations, SnapshotsViewModel? snapshots = null, SessionLibrary? library = null, IUserInteraction? interaction = null, Microsoft.Extensions.Logging.ILogger<HomeViewModel>? logger = null) : ObservableObject

@@ -126,7 +126,7 @@ public sealed class AnalysisStep
 }
 
 /// <summary>
-/// One snapshot's analysis path (dotMemory's Analysis Path): a tree of the steps taken from the types grid.
+/// One snapshot's analysis path: a tree of the steps taken from the types grid.
 /// Opening something adds a child of the current step, so opening from an earlier step starts a branch beside the later
 /// steps instead of dropping them. Back goes to the parent; Forward to the child shown last. At most
 /// <see cref="MaxSteps"/> steps are kept: past that, the least recently shown leaf off the current trail is closed, or,

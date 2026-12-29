@@ -25,8 +25,8 @@
   - Selection: the accent's tint behind normal text, in every list and grid; the sidebar adds a 3 px accent bar, so the
     current page shows without relying on color alone.
   - Icons: our own, Duotone (a 1.5 px outline in the text color plus an accent tint), on a 20 px grid, in
-    `Themes/Icons.axaml`. No third-party icon set. The app's logo is logo A, a lens over stacked blocks; logos B to E stay
-    in `docs/design/logo-options/` as options.
+    `Themes/Icons.axaml`. No third-party icon set. The app's logo is logo A, a lens over stacked blocks; its vector
+    form is `docs/images/logo.svg` (`logo-small.svg` for 20 px and under).
 - Refused or deferred:
   - A third-party icon set: more to license and track, for a few dozen simple shapes.
   - Roboto and IBM Plex: also OFL; Inter reads best at 11 to 13 px and has tabular figures.
@@ -34,5 +34,5 @@
     colored by application versus framework code.
 - Consequences: a new color is a key in both theme files, or a theme test fails. A new page reuses the styles in
   `Themes/Styles.axaml`. A new page, tab, view or group of settings gets an info icon whose text the owner approved first, in
-  `docs/design/info-text.md` (DEVELOPER.md 4, Info icons); a view with none fails `InfoIconTests`. The screenshots in `docs/images/` go stale when the look changes; `build/screenshots.sh` recaptures
+  `tests/ApprovedTexts/approved-texts.md` (DEVELOPER.md 4, Info icons); a view with none fails `InfoIconTests`. The screenshots in `docs/images/` go stale when the look changes; `build/screenshots.sh` recaptures
   them by hand, and no test compares pictures.

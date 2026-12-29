@@ -1,8 +1,8 @@
 # ADR-045 Analysis tabs (added in sprint 4.10, amends ADR-044)
 
 - Context: ADR-044 gave each open snapshot one workspace, so following two leads in one dump still meant leaving one: going
-  back along the path to branch, or losing a filter and a sort to look at something else. dotMemory opens analyses side by side
-  in tabs. The 4.9 review (M4, M6, M7) left three things for tabs to settle: what several analyses of a snapshot cost the front
+  back along the path to branch, or losing a filter and a sort to look at something else. Tabs let analyses be open side by
+  side. The 4.9 review (M4, M6, M7) left three things for tabs to settle: what several analyses of a snapshot cost the front
   end, how the worker prefers the tab on screen when its siblings share the snapshot, and where a link lands when a snapshot has
   more than one tab.
 - Decision:

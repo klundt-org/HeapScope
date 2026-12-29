@@ -19,7 +19,7 @@ A heap dump of .NET 8 taken on Windows leaves out the statics, so the tests take
 |---|---|---|
 | `formatVersion` | all | `1`. Bump on any incompatible change. |
 | `name` | all | Leak name (`ILeak.Name`) or semantic fixture name; equals the file name. |
-| `kind` | all | `leak`, `semantics`, `inspection`, `detected` (the 2.6 and 3.5 detector leaks, outside the five `leak` fixtures: types, roots and detections only), `clean` (LeakyApi's clean workload: no detections) or `wpf` (LeakyWpf's leaks, Windows only: types, roots and detections, each detection exactly `perItem` per item made, and the `--clean` run none). |
+| `kind` | all | `leak`, `semantics`, `inspection`, `detected` (the 2.6, 3.5 and 5.2 detector leaks, outside the five `leak` fixtures: types, roots and detections only), `clean` (LeakyApi's clean workload: no detections) or `wpf` (LeakyWpf's leaks, Windows only: types, roots and detections, each detection exactly `perItem` per item made, and the `--clean` run none). |
 | `description` | all | What the fixture does. |
 | `types` | all | Fixture-owned types and instances per item (`perItem`). A dump of N items has exactly `N * perItem` instances. `types[0]` is the item type. |
 | `census` | leaks | Every type an item creates, including BCL types. `exact: false` means other code creates the type too (or it is recreated, like dictionary nodes on resize), so only a lower bound on growth holds. `shallowBytes` is the x64 instance size where fixed, and `shallowBytesNet11` that on .NET 11 where it differs (sprint 5.2: delegates lost a field). |

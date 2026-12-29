@@ -261,7 +261,7 @@ public sealed record Session(string Folder, SessionDocument Document)
     }
 }
 
-/// <summary>A line of the recent sessions list (dotMemory's workspace list).</summary>
+/// <summary>A line of the recent sessions list.</summary>
 public sealed record SessionSummary(string Folder, string Name, DateTimeOffset CreatedUtc, DateTimeOffset LastOpenedUtc, int SnapshotCount, long SizeBytes);
 
 /// <summary>

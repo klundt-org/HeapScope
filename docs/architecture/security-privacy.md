@@ -73,17 +73,17 @@ references such as "ARCHITECTURE.md 12" still name the right section.
   identifier, including the release builds, restores unlocked: the gap is in the Backlog), Actions are pinned to release
   commits with no token left in checkouts, Dependabot proposes NuGet and Actions updates, and `SECURITY.md` says how to
   report a vulnerability privately.
-- Releases (sprint 3.7, peer review P17; forms since 3.9, ADR-039): publishing a GitHub release builds its tag for
-  win-x64 (a `.zip`), linux-x64 and both macOS runtimes (each a `.tar.gz`; the macOS ones are built on Linux and marked untested
-  on the release) and packs the CLI's dotnet tool, installs that tool file on Windows and
-  Linux, and attaches them, an SBOM (CycloneDX) of the app, the CLI and the worker, and `SHA256SUMS`, all with build
+- Releases (sprint 3.7, peer review P17; forms since 3.9, ADR-039): a run started by hand on the release's tag builds it for
+  win-x64 (a `.zip`), linux-x64 and both macOS runtimes (each a `.tar.gz`; the macOS ones are built and checked on Linux, and the release says
+  they await validation on a Mac) and packs the CLI's dotnet tool, installs that tool file on Windows and
+  Linux, and attaches them, SBOMs (CycloneDX) of the app, the CLI, the worker and the sample, and `SHA256SUMS`, all with build
   provenance attestations in GitHub's attestation store (`release.yml`; since 4.8 it makes a draft first, runs the Windows and
   Linux archives before anything is public, attests each file by name, attaches without replacing any file and publishes last;
   the builds hold read access only, the attest job only the rights to attest, and the jobs that write releases build nothing;
   a run without `publish` is a dry run); CI and release builds are deterministic
   (`ContinuousIntegrationBuild`). Nothing is signed: users verify by checksum and attestation (INSTALL.md). The dotnet
-  tool installs from the downloaded file only, through a `nuget.config` that clears every other source, since HeapScope
-  does not hold its package ID on nuget.org yet (3.9 review H1).
+  tool is on nuget.org since 3.13.1, where the owner uploads the release's own file (ADR-039). It also installs from that file without
+  nuget.org, through a `nuget.config` that clears every other source (INSTALL.md).
 - Published builds (sprint 3.6, peer review P3; CI uploads them as artifacts) carry `LICENSE`, `ADDITIONAL-TERMS.md`,
   `COMMERCIAL.md`, `THIRD-PARTY-NOTICES.md` and every shipped package's own license and notice files under `licenses/`;
   the TraceEvent native binaries (`KernelTraceControl.dll`, `msdia140.dll`), which nothing calls and whose redistribution
@@ -109,7 +109,7 @@ references such as "ARCHITECTURE.md 12" still name the right section.
   turned on only after the user confirms (the command line: `--dump-values-in-logs on --yes`); every log says whether it
   holds them (logging.md).
 - Elevated targets require HeapScope to run elevated (ADR-014). HeapScope never tries to elevate silently.
-- Capture on macOS (sprint 4.2, untested): the same rules as on Linux (below), but the texts never offer root. A target's environment is read to find its
+- Capture on macOS (sprint 4.2; built and checked on Linux, awaiting validation on a Mac): the same rules as on Linux (below), but the texts never offer root. A target's environment is read to find its
   temp folder and whether diagnostics are off; the buffer is cleared after the read, the other variables are dropped, and
   none is logged or shown: an argument with an environment entry's shape (`NAME=value`) at the end of a command line is left
   out, since macOS's buffer cannot always tell the two apart. `build/capture-check.sh` prints no other process's row, since its
@@ -140,7 +140,7 @@ references such as "ARCHITECTURE.md 12" still name the right section.
 - Bookmarks (sprint 2.7) are kept in `bookmarks.json` in HeapScope's data folder (owner-only): the snapshot
   file's full path, size and write time, the object's address and type name, a color and a time; no field values or
   string text.
-- CI (sprint 2.3.5) dumps only HeapScope's own fixtures (LeakyConsole, LeakyApi, DenseHeap, since 4.12 LeakyWpf on Windows) on GitHub's runners and
+- CI (sprint 2.3.5) dumps only HeapScope's own fixtures (LeakyConsole, LeakyApi, DenseHeap, since 4.12 LeakyWpf on Windows) and the tutorial's sample on GitHub's runners and
   never uploads a dump, with one exception (owner, 2026-12-24, sprint 5.3): LeakyConsole's from a container, which one job hands to another
   as an artifact deleted after a day; the container gets nothing of the runner's environment, which is checked before the upload. The builds it uploads (sprint 2.3.6) hold build output only. The tests' independent ClrMD check
   opens those dumps with a local-only file locator (2026-11-03), so no module identifier goes to a symbol server; the job that opens a Linux dump on Windows asks it for that dump's DAC.

@@ -2,8 +2,8 @@
 
 - Context: key paths (2.2) group objects by their one shortest path from a root, so objects held by the same two
   collections can split across groups by which one the search reached first, and objects held in several ways look
-  like objects held in one. dotMemory's Similar Retention groups objects by how they are retained and shows each
-  group's most different paths; its Key Retention Paths diagram merges the paths into one graph.
+  like objects held in one. What helps is grouping objects by how they are retained, with each
+  group's most different paths, and a diagram that merges the paths into one graph.
 - Decision: a member's retention pattern is the set of key path signatures of its direct referrers that a root reaches
   without passing through the member (a back pointer from its own child retains nothing; checked up to 256 steps up the
   referrer's path), its own shortest path always included, its root when it is one, at most 16 referrers per member;

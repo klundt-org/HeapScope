@@ -86,7 +86,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `CapturePlatform.ProcessFacts`): `WindowsProcessFacts` (the kernel calls `ProcessDiscovery` made before) and
   `LinuxProcessFacts` (reads `/proc/<pid>`), whose text `ProcText` parses on every system: the command line, a deleted
   executable, the runtime's folder and version from `maps`, the effective user id from `status` [4.1].
-  `MacProcessFacts` (libproc and sysctl, untested), whose structs `MacProcData` parses on every system into `MacRegion` and `MacWalk`, and `MacCaptureRules` [4.2]; `NoProcessFacts` and
+  `MacProcessFacts` (libproc and sysctl; awaiting validation on a Mac), whose structs `MacProcData` parses on every system into `MacRegion` and `MacWalk`, and `MacCaptureRules` [4.2]; `NoProcessFacts` and
   `NoCaptureRules` for a system without capture; `DumpEstimate` (an estimate and what it rests on) [4.2];
   `HostSystem` (in Core), by which `CapturePlatform` picks each system's facts and `ICaptureRules`; `RuntimeLibrary` (the runtime
   from a mapped path, its embedded version) and `TargetEnvironment` (what an environment says about the diagnostics socket) [4.2];
@@ -121,7 +121,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
 - **Loaders.GcDump.** `GcDumpLoader`, `RootClass` (pseudo node names to root kinds), `TypeNames` (names normalized to
   the full dump loader's form), `ObservedReadStream` (progress and cancellation while the vendored reader reads) [1.8].
 - **ThirdParty.GcDump.** The vendored dotnet-gcdump code (PerfView's `MemoryGraph`, `GCHeapDump` and the EventPipe heap
-  dumper), MIT, with its five changes listed in its `CHANGES.md` [1.8, 1.9, 3.7].
+  dumper), MIT, with HeapScope's changes to it listed in its `CHANGES.md` [1.8, 1.9, 3.7, 4.4].
 - **Contracts.** `HelpLinks` (the one place to get help, the issues and SUPPORT.md, which messages name; in Contracts since the 4.8 review, H5, so the front ends name it) [4.8]; `PathIdentity`, the one rule for when two paths name the same file (case ignored on Windows and macOS),
   its source also compiled into Loaders.ClrMd and Capture as an internal copy [3.12]. The worker contracts by area since 3.8 (`IWorkerControl`, `IWorkerTestHooks`, `ISnapshotService`,
   `IResultSetService`, `IHeapQueryService`, `IRetentionService`, `IInspectionService`, `IAllocationTraceService`, listed
@@ -295,8 +295,8 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   and runs Compare and Trend again when they use it (`CompareViewModel.Reopened`, `TrendViewModel.Reopened`); `InfoTexts` and
   `IcicleGeometry`'s "+N smaller" groups are under UI below.
   Sprint 4.9 (ADR-044): `SnapshotWorkspaceViewModel` (a snapshot's types grid, navigator, inspections and retainers;
-  `Show`, `Hide`, `SetActiveTab`), one per open snapshot behind `SnapshotsViewModel.Current` (`ShowWorkspace`,
-  `CloseWorkspace`), and `InspectionsViewModel.Suspend` for a hidden workspace's unfinished run. The large view models
+  `Show`, `Hide`, `SetActiveTab`), one per open snapshot behind `SnapshotsViewModel.Current` (shown and closed by
+  `ShowAnalysis` and `CloseAnalysis` since 4.10), and `InspectionsViewModel.Suspend` for a hidden workspace's unfinished run. The large view models
   split along their parts: `SnapshotItemViewModel`, `Format`, `SnapshotsViewModel.Dac.cs` (DAC trust);
   `DiffRowItem`, `CompareViewModel.Allocated.cs`, `CompareViewModel.Links.cs`; `InspectionTileViewModel`,
   `FragmentItem`, `BaselineChoice`, `InspectionTarget`, `InspectionsViewModel.Baselines.cs`;
@@ -328,7 +328,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `ThemeBrush` (a background named by a data row, which follows the theme), `NumberHeaders`, `SignConverters`. In
   `UI.ViewModels`, `PlatformHints` holds the next steps that depend on whether this system can capture. Sprint 3.11:
   `Controls/InfoIcon` (the (i) button: a tooltip on hover, a flyout on click, Enter or Space, its text as the screen reader's help
-  text) and `InfoTexts` in `UI.ViewModels` (every icon's text, as the owner approved it in `docs/design/info-text.md`;
+  text) and `InfoTexts` in `UI.ViewModels` (every icon's text, as the owner approved it in `tests/ApprovedTexts/approved-texts.md`;
   `InfoIconTests` checks the screens say it word for word); one style in `Themes/Styles.axaml` shows tooltips on disabled
   controls. `IcicleGeometry` (UI.ViewModels) makes two or more neighbors under one parent, each narrower than 6 pixels
   (`GroupBelow`), one "+N smaller" bar, in one linear walk per level.

@@ -1,6 +1,6 @@
 # ADR-046 The sunburst and the tree charts (added in sprint 4.11)
 
-- Context: the Retainers tab drew the dominator tree as an icicle (ADR-027; the research chose it over dotMemory's sunburst as
+- Context: the Retainers tab drew the dominator tree as an icicle (ADR-027; it was chosen over a sunburst as
   simpler to draw and label, with a sunburst "as an optional toggle later"). The allocation trees, the call tree and back traces,
   had no chart at all, so the peer review of 4.5 (M16) found a sunburst planned "for dominators and call trees" with no layout for
   call trees. A sunburst shows the same tree as rings: its shares read as angles, and a deep, narrow branch stays visible further

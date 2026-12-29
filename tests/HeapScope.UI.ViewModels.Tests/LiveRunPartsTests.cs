@@ -21,6 +21,7 @@
 //
 // Commercial licenses are available. See COMMERCIAL.md.
 
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using HeapScope.Application.Jobs;
 using HeapScope.Application.Sessions;
@@ -36,14 +37,19 @@ public sealed class LiveRunPartsTests : IDisposable
     private static readonly DateTimeOffset s_at = new(2026, 11, 25, 12, 0, 0, TimeSpan.Zero);
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "HeapScopeTests", Guid.NewGuid().ToString("N"));
-    private readonly FakeCaptureService _capture;
-    private readonly FakeUserInteraction _interaction = new();
-    private readonly LiveRunState _shown = new();
-    private readonly LiveRunFilesViewModel _files;
-    private readonly LivePastRunsViewModel _past;
+    private FakeCaptureService _capture;
+    private FakeUserInteraction _interaction;
+    private LiveRunState _shown;
+    private LiveRunFilesViewModel _files;
+    private LivePastRunsViewModel _past;
 
-    public LiveRunPartsTests()
+    public LiveRunPartsTests() => StartOver();
+
+    [MemberNotNull(nameof(_capture), nameof(_interaction), nameof(_shown), nameof(_files), nameof(_past))]
+    private void StartOver()
     {
+        _interaction = new FakeUserInteraction();
+        _shown = new LiveRunState();
         _capture = new FakeCaptureService(_root, new JobTracker(TimeProvider.System));
         _files = new LiveRunFilesViewModel(_shown, _interaction, allocations: null, NullLogger.Instance);
         _past = new LivePastRunsViewModel(_capture, _shown, _files, NullLogger.Instance);
@@ -94,13 +100,16 @@ public sealed class LiveRunPartsTests : IDisposable
     [Fact]
     public async Task A_past_run_is_read_off_the_UI_thread_and_not_shown_over_a_run_that_started_meanwhile()
     {
-        var item = Record("a.csv", s_at);
+        PastRunItem item = null!;
 
-        await OnQueuedContextAsync(() => _past.OpenPastRunCommand.ExecuteAsync(item), beforePump: () =>
-        {
-            _shown.HasSamples.ShouldBeFalse("nothing is shown before the UI thread goes on");
-            _past.IsRunning = true;
-        });
+        await OnQueuedContextAsync(
+            () => item = Record("a.csv", s_at),
+            () => _past.OpenPastRunCommand.ExecuteAsync(item),
+            beforePump: () =>
+            {
+                _shown.HasSamples.ShouldBeFalse("nothing is shown before the UI thread goes on");
+                _past.IsRunning = true;
+            });
 
         (_shown.HasSamples, _files.HasTimeline, _shown.Status).ShouldBe((false, false, null));
         _past.OpenPastRunCommand.CanExecute(item).ShouldBeFalse();
@@ -109,23 +118,33 @@ public sealed class LiveRunPartsTests : IDisposable
     [Fact]
     public async Task The_run_s_files_are_looked_at_off_the_UI_thread()
     {
-        var path = Path.Combine(Record("a.csv", s_at).Folder, "a.csv");
-        _files.Show(path, trace: null);
+        var path = string.Empty;
 
-        await OnQueuedContextAsync(() => _files.OpenTimelineCommand.ExecuteAsync(null));
-        await OnQueuedContextAsync(() => _files.ShowSnapshotCommand.ExecuteAsync(new SnapshotCard(s_at, "manual", path, 1, null)));
-        await OnQueuedContextAsync(() => _files.DeleteTimelineCommand.ExecuteAsync(null));
+        await OnQueuedContextAsync(ShowARun, () => _files.OpenTimelineCommand.ExecuteAsync(null));
+        _interaction.Opened.ShouldBe([path]);
 
-        (_interaction.Opened.Single(), _interaction.Shown.Single(), File.Exists(path)).ShouldBe((path, path, false));
+        await OnQueuedContextAsync(ShowARun, () => _files.ShowSnapshotCommand.ExecuteAsync(new SnapshotCard(s_at, "manual", path, 1, null)));
+        _interaction.Shown.ShouldBe([path]);
+
+        await OnQueuedContextAsync(ShowARun, () => _files.DeleteTimelineCommand.ExecuteAsync(null));
+        File.Exists(path).ShouldBeFalse();
+
+        void ShowARun()
+        {
+            path = Path.Combine(Record("a.csv", s_at).Folder, "a.csv");
+            _files.Show(path, trace: null);
+        }
     }
 
     [Fact]
     public async Task A_timeline_that_is_gone_does_not_take_another_run_s_with_it()
     {
         var other = Path.Combine(_root, "other.csv");
-        _files.Show(Path.Combine(_root, "gone.csv"), trace: null);
 
-        await OnQueuedContextAsync(() => _files.OpenTimelineCommand.ExecuteAsync(null), beforePump: () => _files.Show(other, trace: null));
+        await OnQueuedContextAsync(
+            () => _files.Show(Path.Combine(_root, "gone.csv"), trace: null),
+            () => _files.OpenTimelineCommand.ExecuteAsync(null),
+            beforePump: () => _files.Show(other, trace: null));
 
         _files.TimelinePath.ShouldBe(other);
         _interaction.Opened.ShouldBeEmpty();
@@ -153,20 +172,31 @@ public sealed class LiveRunPartsTests : IDisposable
         static string Row(int second, long heap) => FormattableString.Invariant($"{s_at.AddSeconds(second):O},{heap},0,0,0,0,0,0,0,0,0,0,0,");
     }
 
-    /// <summary>Starts a command on a context that runs nothing by itself, then runs what it queued until the command ends.</summary>
-    private static async Task OnQueuedContextAsync(Func<Task> command, Action? beforePump = null)
+    /// <summary>
+    /// Starts a command on a context that runs nothing by itself, then runs what it queued until the command ends. A command that does its
+    /// file work on this thread has ended before that, every time. One that does not can end as early when the other thread is very fast
+    /// (5.5.2, seen once in CI), so an early end starts over with new parts, and only five in a row fail.
+    /// </summary>
+    private async Task OnQueuedContextAsync(Action arrange, Func<Task> command, Action? beforePump = null)
     {
+        const int Tries = 5;
         var context = new QueuedContext();
-        var before = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(context);
-        Task running;
-        try
+        var running = Task.CompletedTask;
+        for (var tries = 0; tries < Tries && running.IsCompleted; tries++)
         {
-            running = command();
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(before);
+            StartOver();
+            arrange();
+            context = new QueuedContext();
+            var before = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(context);
+            try
+            {
+                running = command();
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(before);
+            }
         }
 
         running.IsCompleted.ShouldBeFalse("its file work is not on this thread");

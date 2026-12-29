@@ -399,7 +399,7 @@ internal sealed class SnapshotOpener(IndexCacheLocator locator, IndexCacheSigner
         return (mapped.Graph!, mapped.Metadata!, MemoryMode.Mapped, cachePath, mapped.Identity);
     }
 
-    /// <summary>The note on a snapshot whose load kept its references in memory (a draft in info-text.md).</summary>
+    /// <summary>The note on a snapshot whose load kept its references in memory.</summary>
     internal static string EdgesFallbackNote(string why) =>
         $"While this dump loaded, its references were kept in the worker's memory instead of a temporary file, so the load needed about 4 bytes per reference more memory than usual. Why: {why.TrimEnd('.')}.";
 

@@ -30,7 +30,7 @@ using HeapScope.Contracts;
 
 namespace HeapScope.UI.Controls;
 
-/// <summary>Shows a name with the characters matched by the type filter in bold (dotMemory's match highlighting).</summary>
+/// <summary>Shows a name with the characters matched by the type filter in bold.</summary>
 public static class HighlightedText
 {
     public static readonly AttachedProperty<string?> TextProperty =

@@ -35,7 +35,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace HeapScope.UI.ViewModels;
 
 /// <summary>
-/// The Inspections tab (dotMemory's inspections overview): a tile per inspection with its finding, cause and
+/// The Inspections tab: a tile per inspection with its finding, cause and
 /// fix, fragmentation bars, and the selected inspection's rows. The inspections of a snapshot run once, one at a time,
 /// the first time the tab is shown for it; double-clicking a row opens its objects on the Snapshot tab.
 /// </summary>

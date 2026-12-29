@@ -45,7 +45,7 @@ public static class GridExports
     /// <summary>The menu item's text.</summary>
     public const string MenuText = "Export to CSV...";
 
-    /// <summary>The menu item's tooltip (approved 2026-11-08, `docs/design/info-text.md`).</summary>
+    /// <summary>The menu item's tooltip.</summary>
     public const string MenuTip =
         "Writes all of the list's rows to a CSV file, not only those on screen. String text, field values and command lines stay out unless you say yes for that export.";
 

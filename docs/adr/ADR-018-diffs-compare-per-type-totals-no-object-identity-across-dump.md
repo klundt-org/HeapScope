@@ -1,7 +1,6 @@
 # ADR-018 Diffs compare per-type totals; no object identity across dumps (added in sprint 1.4; amended by ADR-032)
 
-- Context: dotMemory's comparison splits objects into survived, new and dead, using its profiler's allocation
-  tracking. Two dumps carry no object identity: compaction moves objects between snapshots and freed addresses are
+- Context: a profiler that tracks allocations can split a comparison's objects into survived, new and dead. Two dumps carry no object identity: compaction moves objects between snapshots and freed addresses are
   reused, so matching by address would report wrong survivors with confidence. Dumps and gcdumps have no allocation
   stream.
 - Decision: a snapshot diff matches rows by type name plus module file name and shows each side's objects and bytes with

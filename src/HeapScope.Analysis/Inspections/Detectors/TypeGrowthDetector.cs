@@ -29,7 +29,7 @@ using HeapScope.Core.Graph;
 namespace HeapScope.Analysis.Inspections;
 
 /// <summary>
-/// Types that grow (dotMemory's "types growth"): with a baseline full dump, the application's types whose
+/// Types that grow: with a baseline full dump, the application's types whose
 /// reachable objects grew by at least <see cref="MinGrowth"/> and by at least <see cref="MinGrowthShare"/> of the
 /// baseline's. Types are matched by name and module (ADR-018); the framework's own types (by namespace or module) are left
 /// out, so a steady service's pools and caches stay quiet (the growing static collections detector covers those). Full

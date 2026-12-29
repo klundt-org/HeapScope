@@ -31,7 +31,7 @@ namespace HeapScope.UI.ViewModels;
 
 
 /// <summary>
-/// The Snapshot tab's subjects and the analysis path (dotMemory's drill-down; a branching
+/// The Snapshot tab's subjects and the analysis path (a branching
 /// path): the types grid is the root; links open instances, objects, a type's referrers or its retention
 /// paths as new steps through <see cref="Navigate"/>, and links into the Retainers tab are recorded as steps
 /// (<see cref="Record"/>). Each open snapshot keeps its own <see cref="AnalysisPath"/> while it is open, so switching

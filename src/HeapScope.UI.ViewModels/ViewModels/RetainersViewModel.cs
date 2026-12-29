@@ -35,7 +35,7 @@ using Microsoft.Extensions.Logging;
 namespace HeapScope.UI.ViewModels;
 
 /// <summary>
-/// The Retainers tab (dotMemory's dominators view): the biggest retainers as the top of the dominator tree,
+/// The Retainers tab: the biggest retainers as the top of the dominator tree,
 /// expanded in place (a click on the arrow, Enter, Right and Left), children as objects or grouped by type or namespace;
 /// a focus with its dominators as a trail; the icicle chart of the focus; and the objects a type's objects retain
 /// together. Like the inspections, nothing is computed until the tab is shown, since the first query of a snapshot computes

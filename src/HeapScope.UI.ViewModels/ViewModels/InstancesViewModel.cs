@@ -90,7 +90,7 @@ public sealed class InstanceRowItem(int index) : ObservableObject, IIndexedRow, 
 }
 
 /// <summary>
-/// The objects of a type (dotMemory's instances view): sortable by any column, filtered by address prefix
+/// The objects of a type: sortable by any column, filtered by address prefix
 /// (<c>0x...</c>), regular expression (<c>/.../</c>) or text in the value; opened from a type or compare row.
 /// </summary>
 public sealed partial class InstancesViewModel : GridQueryViewModel<InstanceRowItem>, INavigationSubject

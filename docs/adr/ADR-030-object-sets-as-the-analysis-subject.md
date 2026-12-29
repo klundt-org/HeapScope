@@ -1,8 +1,8 @@
 # ADR-030 Object sets as the analysis subject (added in sprint 3.1)
 
-- Context: Phase 2 analysed one type's objects at a time; dotMemory's model is the object set, where any selection
+- Context: Phase 2 analysed one type's objects at a time. A richer model is the object set, where any selection
   (several types, a namespace, a comparison row, an inspection finding, marked objects, what a set retains) becomes a
-  subject with every view. The product owner found HeapScope "well under powered" after Phase 2 and agreed to Phase 3.
+  subject with every view. The product owner asked for that depth in Phase 3.
 - Decision: a set is described by an `ObjectSetSpec` (what it selects, not its members) that the client keeps and sends
   with each query; the worker resolves it in one snapshot into its members (sorted object indices and a bit per object)
   and caches a few resolved sets and inspection tables. There is no set handle on the wire: a spec survives result set
