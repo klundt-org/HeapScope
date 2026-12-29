@@ -190,8 +190,7 @@ Microsoft's symbol server has ([docs/containers.md](docs/containers.md#open-it-o
    app asks before using it and remembers a yes, and the CLI uses it only with `--trust-dac <sha256>`, which its refusal names;
 6. on Microsoft's symbol server, only when you turned on **Download missing DACs from Microsoft** on the Settings page (or
    `heapscope-cli settings --symbol-server on --yes`, or `--allow-symbol-server` for one run). Off by default: a download
-   sends the name and the build id, or time stamp and size, of each module it asks for (the runtime's, and any whose image the dump
-   lacks) to Microsoft, never the dump's contents. What it downloads is kept in the `symbols` folder of HeapScope's data folder, and Purge all deletes it.
+   sends the DAC's name and the build id, or time stamp and size, that identifies it to Microsoft, never the dump's contents. What it downloads is kept in the `symbols` folder of HeapScope's data folder, and Purge all deletes it.
 
 **A Linux dump on Windows** uses steps 4 and 6 only: installing .NET on Windows, or choosing a DAC folder, does not help, since those DACs
 read Windows dumps. See [docs/containers.md](docs/containers.md#open-it-on-windows). The rest of this section is about a dump of the system

@@ -32,31 +32,17 @@ namespace HeapScope.Loaders.ClrMd;
 /// <summary>Opens a dump with ClrMD the same way for the loader and the object reader (ADR-017 DAC lookup).</summary>
 internal static class ClrMdDump
 {
-    /// <summary>Opens the dump with the memory-mapped reader and the local-only file locator unless downloads are on.</summary>
+    /// <summary>
+    /// Opens the dump with the memory-mapped reader and the local-only file locator, with downloads on too: ClrMD may ask its
+    /// locator for any module of the dump, and only a missing DAC is ever asked of the symbol server (<see cref="Download"/>).
+    /// </summary>
     /// <exception cref="SnapshotFormatException">The file is not a readable memory dump.</exception>
     public static DataTarget OpenDataTarget(string path, ClrMdLoaderOptions options)
     {
         var targetOptions = new DataTargetOptions();
         targetOptions.CacheOptions.MaxDumpCacheSize = options.MaxDumpCacheBytes;
         targetOptions.UseLockFreeMemoryMapReader = true;
-        if (!options.DownloadsAllowed)
-        {
-            targetOptions.FileLocator = LocalOnlyFileLocator.Instance;
-        }
-        else if (options.SymbolServerLocatorForTests is { } locator)
-        {
-            targetOptions.FileLocator = locator;
-        }
-        else if (PrepareDownloadFolder(options, out var unusable) is { } downloads)
-        {
-            // HeapScope's own folder, where Purge all finds it, not ClrMD's shared one.
-            targetOptions.FileLocator = new SymbolServerLocator(path, downloads, options.DownloadNote);
-        }
-        else
-        {
-            options.DownloadNote?.Invoke($"Nothing is downloaded for {path}: the folder for downloads {DownloadFolder(options)} cannot be used: {unusable}");
-            targetOptions.FileLocator = LocalOnlyFileLocator.Instance;
-        }
+        targetOptions.FileLocator = LocalOnlyFileLocator.Instance;
 
         try
         {
@@ -292,8 +278,8 @@ internal static class ClrMdDump
     }
 
     /// <summary>
-    /// The DAC Microsoft's symbol server gives for <paramref name="clr"/>, through the dump's file locator (ClrMD's own, which
-    /// downloads, when <see cref="ClrMdLoaderOptions.AllowMicrosoftSymbolServer"/> is on), looked up as ClrMD's own runtime
+    /// The DAC Microsoft's symbol server gives for <paramref name="clr"/>, through <see cref="SymbolServerLocator"/>, the only
+    /// use of it: called when downloads are allowed and no DAC here matched. It is looked up as ClrMD's own runtime
     /// creation does: the DACs of this system and architecture, by time stamp and size, or by the build id of the binary they
     /// are archived under, whose platform is the dump's (a Linux dump's Windows DAC is archived under its Linux runtime).
     /// </summary>
@@ -301,7 +287,15 @@ internal static class ClrMdDump
     private static string Download(ClrInfo clr, string dumpPath, OSPlatform platform, DacRequest request, string fileName, string[] looked, ClrMdLoaderOptions options)
     {
         var dumpPlatform = clr.DataTarget.DataReader.TargetPlatform;
-        if (options.SymbolServerLocatorForTests is null && PrepareDownloadFolder(options, out var unusable) is null)
+        var locator = options.SymbolServerLocatorForTests;
+        string? unusable = null;
+        if (locator is null && PrepareDownloadFolder(options, out unusable) is { } downloads)
+        {
+            // HeapScope's own folder, where Purge all finds it, not ClrMD's shared one.
+            locator = new SymbolServerLocator(dumpPath, downloads, options.DownloadNote);
+        }
+
+        if (locator is null)
         {
             Tell(clr, dumpPath, platform, request, looked, options, "nothing downloaded, the folder for downloads cannot be used: " + unusable);
             var folder = $"HeapScope's folder for downloads cannot be used: {DownloadFolder(options)}: {unusable!.TrimEnd('.')}";
@@ -318,12 +312,11 @@ internal static class ClrMdDump
         Exception? thrown = null;
         try
         {
-            var locator = clr.DataTarget.FileLocator;
             foreach (var dac in DacsFor(clr, platform))
             {
                 var found = dac.IndexBuildId.IsDefaultOrEmpty
-                    ? locator?.FindPEImage(dac.FileName, dac.IndexTimeStamp, dac.IndexFileSize, checkProperties: false)
-                    : locator?.FindPEImage(dac.FileName, dac.ArchivedUnder, dac.IndexBuildId, dumpPlatform, checkProperties: false);
+                    ? locator.FindPEImage(dac.FileName, dac.IndexTimeStamp, dac.IndexFileSize, checkProperties: false)
+                    : locator.FindPEImage(dac.FileName, dac.ArchivedUnder, dac.IndexBuildId, dumpPlatform, checkProperties: false);
                 if (found is not null)
                 {
                     return found;

@@ -22,6 +22,8 @@ Follow these steps exactly.
      file records `/wrap-sprint`'s Markdown sweep of every tracked .md file.
    - Anything in `CURRENT-CONTEXT.md` worth keeping (decisions, measurements, findings, backlog items) is in the
      committed docs, since step 7 resets it.
+   - A feature a user would learn has its scenario in the sample and its lesson on the Learn page, with its known answer and
+     approved texts, or the sprint's section says why not (ADR-042).
    - The architecture test passed in the run above.
    - No em dashes or en dashes in changed files (search for U+2014 and U+2013).
    If anything is unmet, list exactly what is missing and stop. Do not close.

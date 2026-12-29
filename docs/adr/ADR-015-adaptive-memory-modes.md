@@ -19,7 +19,7 @@
   the reference pass ends (the cache's layout needs it) and the cache's copy of them is file I/O, not the worker's memory. Its
   cost: the references are on disk twice (the file and the cache) while the snapshot is open, the file on the temporary
   folder's drive; a snapshot kept in memory keeps the file until it closes. With the collection of the frozen chunks, it took the
-  first load's peak down by about 40% on a 2 GB DenseHeap dump (budgets.md; the 8 GB dump is still to be measured).
+  first load's peak down by about 40% on a 2 GB DenseHeap dump (budgets.md, which also has the 8 GB dump: 5,279 to 3,569 MB).
 - Amended in sprint 4.8 (task 11, F13): the memory mode's log line gives the graph's private and file-backed parts
   (`HeapGraph.PrivateColumnBytes`, `FileBackedColumnBytes`; a file-backed column is an `IFileBackedMemory` view, the references'
   temporary file of a load). The mode is still chosen by all the columns: the sprint first chose by the private part, and its
