@@ -458,7 +458,7 @@ public sealed class CaptureService : ICaptureService
     {
         if (Interlocked.Exchange(ref _selfChecked, 1) == 0 && CapturePlatform.SelfCheck() is { } check)
         {
-            _logger.LogInformation("Capture on this system is untested. {Check}", check);
+            _logger.LogInformation("Capture on this system is built and checked on Linux, awaiting validation on a Mac. {Check}", check);
         }
     }
 

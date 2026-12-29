@@ -53,7 +53,7 @@ public sealed record ClrMdLoaderOptions
     public bool DownloadsAllowed => AllowMicrosoftSymbolServer && (AllowMicrosoftSymbolServerNow?.Invoke() ?? true);
 
     /// <summary>
-    /// The locator that downloads a DAC when <see cref="AllowMicrosoftSymbolServer"/> is on; null means ClrMD's own, which
+    /// The locator asked for a missing DAC, and for nothing else, when <see cref="AllowMicrosoftSymbolServer"/> is on; null means ClrMD's own, which
     /// reaches Microsoft's symbol server. Tests pass their own, to tell a failed download from a DAC that fails to load.
     /// </summary>
     internal Microsoft.Diagnostics.Runtime.IFileLocator? SymbolServerLocatorForTests { get; init; }

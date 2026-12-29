@@ -162,8 +162,8 @@ references such as "ARCHITECTURE.md 11" still name the right section.
 - **Capture on macOS (sprint 4.2)**: the same lines as on Linux (below), with "macOS check of pid {pid}: ..." (user ids,
   how the environment read ended, diagnostics off, both `TMPDIR`s, the region walk: how many regions, where it stopped and
   why) and, for a dump that was not written, "macOS; rule: {the rule that decided} ('the text it matched')". Once per run,
-  at the first list or capture, "Capture on this system is untested. macOS reads of HeapScope's own process ..." gives
-  every read's outcome: read, "errno N", "N bytes returned, M expected" (another struct layout) or "the call is not there".
+  at the first list or capture, "Capture on this system is built and checked on Linux, awaiting validation on a Mac. macOS
+  reads of HeapScope's own process ..." gives every read's outcome: read, "errno N", "N bytes returned, M expected" (another struct layout) or "the call is not there".
   "running" is whether a process has the id, not whether anything about it could be read.
 - **The estimate (sprint 4.2, every system)**: before a full dump, "The full dump of pid {pid} is estimated at {bytes}
   bytes, from the memory walk|the private bytes (walk ..., private bytes ..., not in the walk ...); free in its folder: ...".

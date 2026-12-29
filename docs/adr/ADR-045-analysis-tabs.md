@@ -26,7 +26,7 @@
     query, but without waiting for it, so a first query can reach the worker first and be tagged with the tab shown before.
     That costs only eviction order, and the eviction line says which tab and rule took a set. The cap stays 128 sets: tabs add sets
     a hidden tab runs again when shown, and the 256 MB byte budget stays the memory guard.
-- Consequences: the front end's cost is measured in budgets.md with three Medium snapshots open and the most tabs on one,
+- Consequences: the front end's cost is measured in budgets.md with two Medium snapshots open and the most tabs on one,
   each tab's grid of objects paged as far as a grid keeps pages; each snapshot's graph (about 1.5 GB for Medium, in the
   worker) is what counts, and tabs share it. A query still running when the tab changes
   is tagged with the new tab; its set is evicted with the others in time. "Open in a new tab" from a row is in the Backlog.

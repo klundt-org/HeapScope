@@ -59,3 +59,7 @@
   when downloads are on (`DacLocator.IsWholeImage`): ClrMD writes a download straight to its place. ClrMD answers the same for a file the
   server does not have and for a server it cannot reach, and tells them apart only in its trace, so `SymbolServerLocator` reads that trace:
   a ClrMD update that rewords it must change `SymbolServerLocator.Read` (`CrossSystemDacTests` asks the real server and fails).
+- Amended in 5.5.3: the opt-in no longer restores ClrMD's own lookup. Every dump is opened with `LocalOnlyFileLocator`, and `SymbolServerLocator` is
+  made only when no DAC here matched, and asked for DACs only. Before, ClrMD could ask the server for any module of a dump while downloads were on,
+  the user's own libraries' names included, even with the DAC here (found by reading the code, not seen happening). An open reader whose user turns
+  downloads off asks for nothing more. The cost: metadata missing from a dump is not fetched.

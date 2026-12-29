@@ -104,6 +104,37 @@ public sealed class MissingDacTests : IDisposable
     }
 
     [Fact]
+    public void With_the_DAC_here_nothing_is_asked_for_though_downloads_are_on()
+    {
+        var dump = FixtureDump();
+        var locator = new Locator("");
+        var options = new ClrMdLoaderOptions { AllowMicrosoftSymbolServer = true, SymbolServerLocatorForTests = locator };
+
+        LoadAndReadFields(dump, options);
+
+        locator.Asked.ShouldBeEmpty();
+        OpensWithTheLocalLocatorOnly(dump, options);
+    }
+
+    [Fact]
+    public void With_the_DAC_missing_only_the_DAC_is_asked_for()
+    {
+        // The other modules' names, which can be the user's own libraries', stay on this machine.
+        var dump = FixtureDump();
+        DacChoice? installed = null;
+        new ClrMdDumpLoader(new ClrMdLoaderOptions { DacChosen = c => installed = c }).Load(dump, cancellationToken: Ct).Graph.Dispose();
+        var dac = installed.ShouldNotBeNull().Path.ShouldNotBeNull();
+        var locator = new Locator(dac);
+        var options = NoLocalDac() with { AllowMicrosoftSymbolServer = true, SymbolServerLocatorForTests = locator };
+
+        LoadAndReadFields(dump, options);
+
+        locator.Asked.ShouldNotBeEmpty();
+        locator.Asked.ShouldAllBe(a => Path.GetFileName(a.Name) == Path.GetFileName(dac));
+        OpensWithTheLocalLocatorOnly(dump, options);
+    }
+
+    [Fact]
     public void A_downloaded_DAC_that_cannot_be_loaded_is_not_called_missing()
     {
         var dump = FixtureDump();
@@ -169,6 +200,25 @@ public sealed class MissingDacTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(_work, recursive: true);
+
+    private static void LoadAndReadFields(string dump, ClrMdLoaderOptions options)
+    {
+        ulong address;
+        using (var graph = new ClrMdDumpLoader(options).Load(dump, cancellationToken: Ct).Graph)
+        {
+            address = graph.Addresses.Span[0];
+        }
+
+        using var reader = new ClrMdObjectReader(dump, options);
+        reader.ReadFields(address, 4, 100, Ct);
+    }
+
+    // What ClrMD asks for depends on the dump, so the locator it holds is checked too: none that reaches a server.
+    private static void OpensWithTheLocalLocatorOnly(string dump, ClrMdLoaderOptions options)
+    {
+        using var target = ClrMdDump.OpenDataTarget(dump, options);
+        target.FileLocator.ShouldBeOfType<LocalOnlyFileLocator>();
+    }
 
     /// <summary>The fixture dump, copied alone into a folder of this test: a capture keeps the target's DAC beside the dump.</summary>
     private string FixtureDump()

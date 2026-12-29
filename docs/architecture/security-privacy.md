@@ -7,7 +7,7 @@ references such as "ARCHITECTURE.md 12" still name the right section.
 - Full dumps contain everything in the process memory: connection strings, tokens, personal data. HeapScope
   treats every dump and every index cache as sensitive.
 - Nothing is ever uploaded. There is no telemetry. Symbol and DAC downloads are off by default (ADR-017); turning them on on the Settings page asks first, with what a download
-  sends (the name and the build id, or time stamp and size, of each module it asks for (the runtime's, and any whose image the dump lacks)), and every process that follows it logs a warning.
+  sends (the DAC's name and the build id, or time stamp and size, that identifies it), and every process that follows it logs a warning.
 - Opening a full dump runs native code with HeapScope's rights (sprint 4.8, peer review 4.5 M3). The worker reads a full dump
   through the dumped runtime's data access component (DAC), native code from the .NET runtime (Microsoft's, from an installed
   runtime or a folder the user chose; one that came with the dump only once trusted, ADR-035), which parses the dump's own
@@ -24,8 +24,8 @@ references such as "ARCHITECTURE.md 12" still name the right section.
   and its hash, and keeps a yes in `trusted-dacs.json`; the CLI takes `--trust-dac <sha256>` for one run; HeapScope's own
   capture trusts the DAC it copies from the target's runtime), and then from a private copy checked against the hash.
   Any DAC is loaded only when its PE image matches the dump's index (or, when the dump records none, its file version
-  equals the runtime's). This local-only guarantee holds while the symbol server opt-in is off; with it on, ClrMD's own
-  locator is used, and what it downloads goes to `symbols` in the data folder, from where a DAC with the dump's identity is used later without
+  equals the runtime's). With the symbol server opt-in on, dumps are still opened with the local-only
+  locator; only a DAC found nowhere here is asked of the server, no other module of the dump (5.5.3), and what is downloaded goes to `symbols` in the data folder, from where a DAC with the dump's identity is used later without
   asking anyone (5.3). `trusted-dacs.json` (in the user's own HeapScope data folder, never beside a configured session root,
   which may be shared) holds per trusted DAC its SHA-256, the path it was found at, when, and why (which names the dump
   it was opened with); the private copies sit under `%LOCALAPPDATA%/HeapScope/dac/<sha256>/`. Deleting an entry, or the
