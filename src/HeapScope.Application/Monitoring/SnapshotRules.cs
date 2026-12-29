@@ -38,7 +38,7 @@ public enum RearmMode
     Step = 2,
 }
 
-/// <summary>A rule that takes a snapshot while a process is monitored (dotMemory's "get snapshot on condition").</summary>
+/// <summary>A rule that takes a snapshot while a process is monitored.</summary>
 public abstract record SnapshotRule
 {
     /// <summary>Names the rule in snapshot labels and the timeline ("above 500 MB").</summary>

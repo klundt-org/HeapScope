@@ -37,7 +37,7 @@ using Microsoft.Extensions.Logging;
 namespace HeapScope.UI.ViewModels;
 
 /// <summary>
-/// The comparison grid (dotMemory's comparison view, ADR-018): two pickers over the open snapshots (the
+/// The comparison grid (ADR-018): two pickers over the open snapshots (the
 /// earlier capture is the default baseline), per-type deltas, sorting by any column, the shared grouping and filter.
 /// </summary>
 public sealed partial class CompareViewModel : TypeGridViewModel<DiffRowItem>

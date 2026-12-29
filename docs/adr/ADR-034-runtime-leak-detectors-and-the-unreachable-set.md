@@ -1,8 +1,8 @@
 # ADR-034 Runtime leak detectors and the unreachable set (added in sprint 3.5)
 
-- Context: 2.6's detectors name application patterns (static collections, events, timers, disposal); dotMemory also
-  finds what the runtime holds for an app that misuses it (waiting async calls, a stuck finalizer), shows types that
-  grow, and opens the garbage a dump still holds.
+- Context: 2.6's detectors name application patterns (static collections, events, timers, disposal). Missing are
+  what the runtime holds for an app that misuses it (waiting async calls, a stuck finalizer), the types that
+  grow, and the garbage a dump still holds.
 - Decision: three leak detectors over the graph. `pending-async-methods` counts reachable `AsyncStateMachineBox<T>`
   objects (and the debugger's `DebugFinalizableAsyncStateMachineBox<T>`) whose task has not ended (`m_stateFlags`, so
   full dumps only), by async method, from 1,000 calls; the framework's own methods wait by design and are left out and

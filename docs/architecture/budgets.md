@@ -181,7 +181,7 @@ run charts 1,800 samples (a full 30-minute window) in about 29 s with a longest 
 The second walk of GC handles (sprint 4.5, Server GC with 2 heaps on 24 processors): 0.1 s for 9,600 handles, 7.1 s for 1.9 million, a
 load phase of its own ("handles").
 Live allocations (sprint 4.3, the numbers in the sprint's Findings): figures 0.25 to 0.30 s behind LeakyApi under load, the Live
-page's longest operation 27 to 35 ms beside the stall of BACKLOG.md that its smoke run has without them too; a live trace at its limits keeps 75 MB, 98 MB with
+page's longest operation 27 to 35 ms beside the known stall its smoke run has without them too; a live trace at its limits keeps 75 MB, 98 MB with
 two views, and answers a view in 6 ms.
 Leak detectors (sprint 2.6, Release CLI `inspect`, a fresh LeakyApi dump with every leak at 300,000 items each, 658 MB):
 growing static collections 0.1 s, event handler leaks 1.5 s (300,000 subscribers on 1,024 publishers), timer leaks

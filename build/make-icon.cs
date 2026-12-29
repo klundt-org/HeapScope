@@ -23,7 +23,7 @@
 
 
 // Draws logo A (ADR-040) with no graphics library: the app's icon file with its sizes, and a PNG for the README.
-// The logo's vector form is in src/HeapScope.UI/Themes/Icons.axaml and docs/design/logo-options/logo-a.svg; the shapes here match.
+// The logo's vector form is in src/HeapScope.UI/Themes/Icons.axaml and docs/images/logo.svg; the shapes here match.
 //
 // Usage: dotnet run build/make-icon.cs -- <icon.ico> <logo.png>
 

@@ -1,6 +1,6 @@
 ---
 name: start-sprint
-description: Start a HeapScope sprint. Verifies the previous sprint is closed and the tree is clean, analyzes the sprint, asks clarifying questions with defaults, writes the task breakdown into docs/SPRINTS.md, sets it In Progress, then implements after go-ahead. Usage /start-sprint [sprint-id]
+description: Start a HeapScope sprint. Verifies the previous sprint is closed and the tree is clean, analyzes the sprint, asks clarifying questions with defaults, writes the task breakdown into internal/SPRINTS.md, sets it In Progress, then implements after go-ahead. Usage /start-sprint [sprint-id]
 ---
 
 # /start-sprint [sprint-id]
@@ -8,8 +8,10 @@ description: Start a HeapScope sprint. Verifies the previous sprint is closed an
 Follow these steps exactly.
 
 1. **Pick the sprint.** If an id was given, use it. Otherwise take the first sprint in the status table of
-   `docs/SPRINTS.md` with status Planned and confirm it with the human by name.
+   `internal/SPRINTS.md` with status Planned and confirm it with the human by name.
 2. **Check preconditions.**
+   - `internal/` holds the planning documents, a private repository of its own (DEVELOPER.md 8), clean and up to date
+     (`git -C internal pull --ff-only`).
    - The previous sprint in the status table is Closed.
    - `git status --porcelain` is empty.
    - No other sprint is In Progress or Wrapping.
@@ -17,13 +19,13 @@ Follow these steps exactly.
    If any check fails, stop and explain exactly which one and how to fix it.
    Then branch: `git checkout develop`, `git pull --ff-only`, `git checkout -b sprint/X.Y`.
 3. **Read context.** `CURRENT-CONTEXT.md` (if present), `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPER.md`, the sprint's section in
-   `docs/SPRINTS.md`, the Backlog (`docs/BACKLOG.md`), and every `docs/reviews/*.md` with deferred items.
+   `internal/SPRINTS.md`, the Backlog (`internal/BACKLOG.md`), and every `internal/reviews/*.md` with deferred items.
 4. **Analyze.** Restate the goal in one sentence. List ambiguities, risks, dependencies, impacts on the
    architecture (does any ADR need adding or changing?), and backlog or deferred items to pull in or exclude
    explicitly.
 5. **Ask.** Put all clarifying questions to the human in one batch, numbered, each with a recommended default.
    Wait for answers. Write no code before the answers arrive.
-6. **Plan.** In the sprint's section of `docs/SPRINTS.md`:
+6. **Plan.** In the sprint's section of `internal/SPRINTS.md`:
    - Replace "to be filled by /start-sprint" with a numbered task list. Tasks are small and testable; each
      lists the tests that prove it.
    - Add a **Decisions** list recording each answer.

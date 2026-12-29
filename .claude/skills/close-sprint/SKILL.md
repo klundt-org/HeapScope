@@ -12,7 +12,7 @@ Follow these steps exactly.
      the fixture check against the known answers. A tier it skips as passed before counts: the same inputs passed.
    - Every acceptance criterion in the sprint's section is met (cite the test or measurement) or explicitly
      deferred by the human (or, in autonomous mode, deferred and recorded as "decided autonomously").
-   - `docs/reviews/sprint-X.Y.md` exists; every High finding is Fixed and confirmed; every Moderate finding
+   - `internal/reviews/sprint-X.Y.md` exists; every High finding is Fixed and confirmed; every Moderate finding
      has a decision, and its fix, if any, was reviewed.
    - The docs describe what was built. Check each against the change set (`git diff --stat <last sprint tag>`) and
      update it now if it lags: ARCHITECTURE.md and its pages (`docs/architecture/`: code map, protocol version in
@@ -33,10 +33,11 @@ Follow these steps exactly.
    this sprint's changes to the CLI; otherwise add them to the changes already listed, so the notes cover everything
    since the last version on nuget.org. A sprint that changes nothing in the CLI says so in a line. Both are required:
    the architecture test `ReleaseNotesTests` fails a version missing from either. Move the
-   sprint's closed section from SPRINTS.md to the end of its phase's file in `docs/sprints/` (the status table row stays).
+   sprint's closed section from SPRINTS.md to the end of its phase's file in `internal/sprints/` (the status table row stays).
 3. **Commit.** On `sprint/X.Y`: `git add -A`, check `git status` shows no dumps, caches, traces or logs, then commit with the
    subject `Sprint X.Y: <title>` and a short body: what was delivered and any deferred items.
-   No Co-Authored-By or generated-by lines.
+   No Co-Authored-By or generated-by lines. The planning documents are a repository of their own that git ignores here: commit
+   them there with the same subject (`git -C internal add -A`, `commit`, `push`).
 4. **PR.** `git push -u origin sprint/X.Y`, then `gh pr create --base develop --title "Sprint X.Y: <title>"` with a
    short body (what was delivered, deferred items, the gate result). No generated-by lines; no em or en dashes.
 5. **Merge and tag.** Only in autonomous mode (otherwise stop and ask the owner to merge, then continue here):

@@ -147,7 +147,7 @@ internal static partial class CliCommands
     internal const string DumpValuesQuestion =
         "Turning this on writes the values HeapScope reads from your dumps (field values and string text) into its logs, and they can include passwords, tokens and personal data. The logs stay on this machine and are never sent anywhere, but anyone you give a log to can read them. Nothing was changed: run it again with --yes to turn it on.";
 
-    /// <summary>What --symbol-server on without --yes says (a draft in docs/design/info-text.md).</summary>
+    /// <summary>What --symbol-server on without --yes says.</summary>
     internal const string SymbolServerQuestion =
         "Turning this on lets HeapScope download a missing DAC from Microsoft's symbol server when no DAC on this computer matches a dump's runtime. Each download sends the name and the build id, or time stamp and size, of each module it asks for (the runtime's, and any whose image the dump lacks) to Microsoft, never the dump's contents. The app and the command line on this computer follow it. Nothing was changed: run it again with --yes to turn it on.";
 

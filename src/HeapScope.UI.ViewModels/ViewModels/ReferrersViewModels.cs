@@ -163,7 +163,7 @@ public sealed class TypeReferrerRowItem(int index) : ObservableObject, IIndexedR
 }
 
 /// <summary>
-/// Who references the objects of a type (dotMemory's incoming references for a set): one row per referrer
+/// Who references the objects of a type: one row per referrer
 /// type, sortable by any column; opening a row shows that type's objects. Opened from a type's instances.
 /// </summary>
 public sealed partial class TypeReferrersViewModel : GridQueryViewModel<TypeReferrerRowItem>, INavigationSubject

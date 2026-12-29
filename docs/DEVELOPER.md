@@ -97,8 +97,7 @@ dotnet test --solution HeapScope.sln
   traces and from thousands of damaged copies, by hash; the `allocations` benchmark; running out of memory under
   `DOTNET_GCHeapHardLimit` (the conversion's words are matched); and the gate, whose integration tests capture a gcdump,
   watch counters and trigger a collection, and (4.3) read call stacks while recording: `EventStackReader` checks the layout of
-  TraceEvent's event record, and a changed one gives no stacks, which `LiveTraceStreamTests` fails on. Record it in the sprint's review file (`docs/reviews/sprint-4.2.1.md` is the
-  first). The check's comment, the notices and the table in ARCHITECTURE.md name the version.
+  TraceEvent's event record, and a changed one gives no stacks, which `LiveTraceStreamTests` fails on. Record it in the sprint's review file. The check's comment, the notices and the table in ARCHITECTURE.md name the version.
 - GitHub Actions are pinned by full commit hash (sprint 3.7), and since 2026-11-17 the repository requires it (Settings,
   Actions: "Require actions to be pinned to a full-length commit SHA"), so an action named by tag or branch fails the run.
   Dependabot's action updates keep the hash and the version in the comment beside it.
@@ -524,8 +523,7 @@ Adding a feature a user would learn (the Definition of Done item, section 9):
 2. A lesson in `LessonCatalog` (`src/HeapScope.UI.ViewModels`): its scenarios, the page it starts on, its steps and its
    question, which names what the steps measure. Raise `LessonCatalog.Version`. Or, when no lesson fits, the scenario and the
    reason in `LessonCatalog.NoLesson`.
-3. Their texts in `docs/design/info-text.md`, "Sprint 3.13 additions" (the scenarios' and lessons' tables), as drafts for
-   the owner. `LessonCatalogTests` checks the catalogs against each other and against those rows word for word.
+3. Their texts, approved by the owner, in `tests/ApprovedTexts/approved-texts.md` (the scenarios' and lessons' tables). `LessonCatalogTests` checks the catalogs against each other and against those rows word for word.
 4. The lesson's steps followed on a real sample in `LessonTests` (the command line's equivalent of each step, arriving at the
    answer); `Every_scenario_with_a_lesson_has_its_steps_checked` fails until it is there.
 
@@ -595,8 +593,8 @@ Adding a feature a user would learn (the Definition of Done item, section 9):
   An empty page or grid shows `ctl:EmptyState`, which says what to do next.
 - **Info icons** (sprint 3.11, ADR-040): a new page, tab or view gets a `ctl:InfoIcon` beside its title, and a new group of
   settings one beside its heading, with the text in `InfoTexts`; a new single button or input gets a tooltip that says what
-  it needs (a style in `Themes/Styles.axaml` shows it on a disabled button, menu item, combo box or text box too). The product owner approves the wording first: add the row to `docs/design/info-text.md` (Table 1, 2 or 3), checked
-  against the code, and build it once approved. `InfoIconTests` holds the screens to that file word for word, and fails for a
+  it needs (a style in `Themes/Styles.axaml` shows it on a disabled button, menu item, combo box or text box too). The product owner approves the wording first, checked against the code
+  (drafts are kept with the planning documents, section 8); then add its row to `tests/ApprovedTexts/approved-texts.md` and build it. `InfoIconTests` holds the screens to that file word for word, and fails for a
   view under `Views/Pages` or `Views/Subjects` with no icon unless it is named there with its reason. A change to what a page or
   setting does is checked against its text, and a changed text goes back to the owner.
 - **Dependencies**: check the license before adding one. MIT, BSD, Apache-2.0, LGPL, GPLv3 and AGPLv3 are fine;
@@ -774,7 +772,7 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   (`X.Y.Z` for an in-between sprint such as 2.3.5). A patch version made outside a sprint (3.13.1, 5.3.1, 5.5.1) got its number in the
   fix's or chore's own PR into `develop`: the last number of `<Version>` raised, a section in `RELEASE-NOTES.md`, the package notes
   started with it and, since 5.5, the version in `docs/memory-check.yml` (`ReleaseNotesTests` checks all three). It has no row in SPRINTS.md
-  and no `sprint-` tag; its new texts got their rows in `docs/design/info-text.md`, and it was released like any other, as `vX.Y.Z`.
+  and no `sprint-` tag; the owner approved its new texts, and it was released like any other, as `vX.Y.Z`.
 - Releases: when the owner says so, a PR from `develop` to `main`, merged with a merge commit (never squash, so the
   branches do not drift), then the annotated tag `vX.Y.Z` on `main` (`git tag -a`, pushed), then
   `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z -f publish=true` (since sprint 4.8, peer review 4.5 M1; on the tag, so its
@@ -848,7 +846,7 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
   word). Each step is the owner's or done on the owner's word:
   1. The owner says to release, and which version. The trial's reports are read: no open High, and every wrong result explained
      or fixed.
-  2. Every text marked draft in `docs/design/info-text.md` is approved or changed by the owner, and its rows say so.
+  2. Every draft text is approved or changed by the owner, and `internal/design/info-text.md` says so.
   3. `develop` is green and the local gate passed on it (`bash build/gate.sh`). `Directory.Build.props` has the version, and
      `RELEASE-NOTES.md` and `src/HeapScope.Cli/package-release-notes.txt` start with it (`ReleaseNotesTests`); the notes say what
      changed for a user, and a new JSON format if there is one (docs/cli-output.md). `RELEASE-NOTES.md`'s table has the version's row,
@@ -902,13 +900,17 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
 - Never commit dumps, index caches (`*.hsidx`), traces (`*.nettrace`, `*.etl`) or logs; `.gitignore` covers them.
 
 ## 8. Sprint workflow
+The planning documents (`SPRINTS.md`, `BACKLOG.md`, `sprints/`, `reviews/`, and `design/info-text.md` with the wording and its approvals)
+are private to the owner since 2026-12-28. They are a repository of their own, checked out as `internal/`, which git ignores
+here; "the Backlog" in these docs means its `BACKLOG.md`. Building, testing and contributing need none of it.
+
 1. `/start-sprint [id]`: checks the previous sprint is Closed and the tree is clean, reads the docs, analyzes
    the sprint, asks clarifying questions in one numbered batch with defaults, writes the task breakdown and
-   decisions into SPRINTS.md, sets In Progress, and implements after go-ahead.
+   decisions into `internal/SPRINTS.md`, sets In Progress, and implements after go-ahead.
 2. Implement task by task, tests alongside code, build green at every step.
 3. `/wrap-sprint`: full build and tests, four reviewer subagents (solution-architect, senior-dev,
    gc-specialist, support-engineer; briefs in `.claude/agents/`) in parallel, consolidated review file in
-   `docs/reviews/sprint-X.Y.md`, High findings fixed and confirmed, Moderate findings decided by the human and their fixes reviewed, docs
+   `internal/reviews/sprint-X.Y.md`, High findings fixed and confirmed, Moderate findings decided by the human and their fixes reviewed, docs
    updated, then a sweep of every tracked Markdown file against the corrected code (reviewer briefs and skills
    included; past review files, LICENSE, ADDITIONAL-TERMS.md and COMMERCIAL.md left alone), status Wrapping.
 4. `/close-sprint`: verifies the Definition of Done, sets Closed and the version, commits on `sprint/X.Y`, opens
@@ -925,7 +927,7 @@ owner still apply.
 - Solution builds with zero warnings.
 - All tests pass, including integration tests relevant to the sprint.
 - Acceptance criteria in SPRINTS.md are all met, or explicitly deferred by the human.
-- Review file exists in `docs/reviews/`, with all High findings resolved, every Moderate finding decided and its fix, if any, reviewed.
+- Review file exists in `internal/reviews/`, with all High findings resolved, every Moderate finding decided and its fix, if any, reviewed.
 - ARCHITECTURE.md, DEVELOPER.md, SPRINTS.md and CLAUDE.md reflect what was actually built, and the Markdown sweep
   of `/wrap-sprint` found every other tracked Markdown file current.
 - No layering violations (architecture test passes).

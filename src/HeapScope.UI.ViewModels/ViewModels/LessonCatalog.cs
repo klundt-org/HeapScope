@@ -25,7 +25,7 @@ namespace HeapScope.UI.ViewModels;
 
 /// <summary>
 /// Every lesson of the Learn page (ADR-042), one per scenario of the sample. A feature a user would learn adds its
-/// lesson here (or a reason in <see cref="NoLesson"/>), with its texts approved in docs/design/info-text.md; tests keep the
+/// lesson here (or a reason in <see cref="NoLesson"/>), with its approved texts in tests/ApprovedTexts/approved-texts.md; tests keep the
 /// lessons and the sample's scenarios consistent, and an integration test follows each lesson's steps on a real sample
 /// (the steps must lead to the answer they check).
 /// </summary>

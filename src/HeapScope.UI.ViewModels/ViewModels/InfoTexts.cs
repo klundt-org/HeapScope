@@ -25,8 +25,8 @@ namespace HeapScope.UI.ViewModels;
 
 /// <summary>
 /// What each info icon says (ADR-040). A page or tab's says what it is for, when to use it and how to start (approved 2026-11-05); a group
-/// of settings' says what each one does, a line each (approved 2026-11-08). Each was checked against the code (`docs/design/info-text.md`);
-/// a change to what a page or setting does may change its text here.
+/// of settings' says what each one does, a line each (approved 2026-11-08). The approved texts are in
+/// `tests/ApprovedTexts/approved-texts.md`; a change to what a page or setting does may change its text.
 /// </summary>
 public static class InfoTexts
 {
@@ -138,7 +138,7 @@ public static class InfoTexts
     public const string Settings =
         "Choose where HeapScope finds the DAC a dump needs and what it writes to its logs, and delete its logs or everything it keeps. Settings apply to the app and the command line on this machine.";
 
-    // Include dump values in logs, approved by the owner on 2026-11-19 (docs/design/info-text.md).
+    // Include dump values in logs.
 
     /// <summary>Settings: the Include dump values in logs check box's tooltip.</summary>
     public const string DumpValuesTip =
@@ -170,7 +170,7 @@ public static class InfoTexts
     public const string DumpValuesOff =
         "HeapScope's logs no longer get values read from your dumps. Logs written while this was on still hold them: Purge logs deletes them.";
 
-    // The Settings page's Dumps section; drafts for the owner (docs/design/info-text.md).
+    // The Settings page's Dumps section.
 
     /// <summary>Settings: the DAC folder's tooltip.</summary>
     public const string DacFolderTip =
@@ -208,7 +208,7 @@ public static class InfoTexts
     /// <summary>Settings: the status after downloads are turned off.</summary>
     public const string SymbolServerOff = "Missing DACs are no longer downloaded: HeapScope looks on this computer only.";
 
-    // The worker. Drafts for the owner (docs/design/info-text.md).
+    // The worker.
 
     /// <summary>Crash banner: added when the next request started a new worker before the user did.</summary>
     public const string WorkerBackOnItsOwn =
@@ -322,7 +322,7 @@ public static class InfoTexts
         "Each bar is what the bar above it keeps alive, and its width is how much. The two band colors only separate the levels; a bar and its path turn amber when selected.\n" +
         "Hover for a bar's name and size, click to select it, double-click to show the tree below it. Bars too thin to point at are grouped as +N smaller.";
 
-    /// <summary>Retainers: the chart drawn as a sunburst (a draft for the owner, docs/design/info-text.md).</summary>
+    /// <summary>Retainers: the chart drawn as a sunburst.</summary>
     public const string RetainersSunburst =
         "The same chart as rings: the focus is the center, each arc is what the arc inside it keeps alive, and its angle is how much. The two ring colors only separate the levels; an arc and its path turn amber when selected.\n" +
         "Hover for an arc's name and size, click to select it, double-click to show the tree below it. Arcs too thin to point at are grouped as +N smaller.";
@@ -337,12 +337,12 @@ public static class InfoTexts
         "Why alive opens its Retention tab: the paths that keep it alive from roots, what the runtime holds on to by itself. Object rows only.\n" +
         "Objects retained by this set computes exactly what every object of its type keeps alive together, shown below the tree. Object rows and type groups.";
 
-    /// <summary>Allocations: the chart of the tree (a draft for the owner, docs/design/info-text.md).</summary>
+    /// <summary>Allocations: the chart of the tree.</summary>
     public const string AllocationsChart =
         "The tree below as a chart. In the call tree each bar is a method the bar above it called; in back traces the first row allocated, and each bar below is a caller of the bar above it. A bar's width is what was allocated through it, estimated from samples. It shows six levels; frames under 0.1 percent of the sampled bytes are left out with what lies below them, and the tree lists every frame. A trace still being recorded has no chart.\n" +
         "Hover for a bar's name and size, click to show its row in the tree below. Bars too thin to point at are grouped as +N smaller.";
 
-    /// <summary>Allocations: the chart drawn as a sunburst (a draft for the owner, docs/design/info-text.md).</summary>
+    /// <summary>Allocations: the chart drawn as a sunburst.</summary>
     public const string AllocationsSunburst =
         "The tree below as rings around all the sampled bytes. In the call tree each arc is a method the arc inside it called; in back traces the first ring allocated, and each arc further out is a caller of the arc inside it. An arc's angle is what was allocated through it, estimated from samples. It shows six levels; frames under 0.1 percent of the sampled bytes are left out with what lies below them, and the tree lists every frame. A trace still being recorded has no chart.\n" +
         "Hover for an arc's name and size, click to show its row in the tree below. Arcs too thin to point at are grouped as +N smaller.";

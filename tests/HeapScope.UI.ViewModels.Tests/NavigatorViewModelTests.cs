@@ -139,7 +139,7 @@ public sealed class NavigatorViewModelTests : IDisposable
     [Fact]
     public async Task Opening_after_going_back_starts_a_branch_and_keeps_the_later_steps()
     {
-        // Sprint 2.7: the analysis path is a tree (dotMemory's Analysis Path); nothing is dropped or released.
+        // Sprint 2.7: the analysis path is a tree; nothing is dropped or released.
         var instances = await OpenInstancesAsync();
         instances.OpenRowCommand!.Execute(await FirstRowAsync(instances.Rows));
         var obj = (ObjectViewModel)Navigator.Current;
