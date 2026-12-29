@@ -50,7 +50,7 @@ public sealed record DiagramNode(int Id, DiagramNodeKind Kind, string Label, lon
 public sealed record DiagramEdge(int From, int To, long Objects, int Folded, bool IsBack);
 
 /// <summary>
-/// Key retention paths merged into one graph (dotMemory's Key Retention Paths diagram): a node
+/// Key retention paths merged into one graph: a node
 /// per root and per type, the target at the bottom, and an edge per consecutive pair carrying the objects of the paths
 /// through it. A node's layer is its first depth on any path, and columns follow the paths' order (the largest first),
 /// so the biggest path runs down the left. Independent of the UI toolkit.

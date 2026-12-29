@@ -152,8 +152,7 @@ internal sealed class SmokeRunner(IServiceProvider services)
         var home = services.GetRequiredService<HomeViewModel>();
 
         // Measure steady state, not one-time cold costs (first window render, first job row template, JIT):
-        // run a tiny warm-up job, then wait until the dispatcher is idle. Cold-start lag is tracked separately
-        // (SPRINTS.md backlog: UI cold start).
+        // run a tiny warm-up job, then wait until the dispatcher is idle. Cold-start lag is not part of it.
         home.ObjectCount = 10_000;
         await home.RunSyntheticCommand.ExecuteAsync(null);
         await IdleAsync();

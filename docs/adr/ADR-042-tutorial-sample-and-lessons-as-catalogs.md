@@ -23,7 +23,7 @@
     names), and an integration test (`LessonTests`) follows every lesson's steps on a real sample through the command line
     and checks they arrive at the answer (sprint 3.13 review H1).
   - **The extension contract**: a feature a user would learn adds its scenario (one catalog entry in the sample, its known
-    answer, its tests) and its lesson (one catalog entry, its texts approved in info-text.md), or its sprint says why not
+    answer, its tests) and its lesson (one catalog entry, its texts approved in `tests/ApprovedTexts/approved-texts.md`), or its sprint says why not
     (DEVELOPER.md's Definition of Done). Tests keep the two catalogs consistent: every lesson's scenarios exist, every
     scenario has a lesson or a recorded reason, every answer is named by its known answer, every decoy is a type of the
     sample, and every scenario with a lesson has its steps checked on a real sample.

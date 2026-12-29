@@ -256,17 +256,16 @@ public sealed class InfoIconTests(UiSession ui)
     }
 
     /// <summary>
-    /// The owner approved the wording table (`docs/design/info-text.md`), not the code: each group icon says its row word for word, a
+    /// The owner approved the texts (`tests/ApprovedTexts/approved-texts.md`), not the code: each group icon says its row word for word, a
     /// line per control, and each single control's tooltip is on a screen word for word.
     /// </summary>
     [Fact]
     public void The_screens_say_what_the_owner_approved()
     {
         var repo = global::HeapScope.Tests.Shared.RepoRoot.Path;
-        var table = File.ReadAllText(Path.Combine(repo, "docs", "design", "info-text.md")).ReplaceLineEndings("\n");
-        var pages = Rows(Between(table, "## Table 1", "## Table 2"));
-        var groups = Rows(Between(table, "## Table 2", "## Table 3"));
-        var singles = Rows(Between(table, "## Table 3", "## Sprint 3.12 additions"));
+        var pages = ApprovedRows("Pages");
+        var groups = ApprovedRows("Groups of settings");
+        var singles = ApprovedRows("Single controls");
         var texts = typeof(InfoTexts).GetFields().Where(static f => f.IsLiteral).Select(static f => (string)f.GetRawConstantValue()!).ToHashSet();
         var src = Path.Combine(repo, "src", "HeapScope.UI");
         var screens = string.Concat(
@@ -296,70 +295,56 @@ public sealed class InfoIconTests(UiSession ui)
             // A whole quoted string: a view's ToolTip.Tip, or a constant a control sets in code (the export menu's).
             screens.ShouldContain("\"" + row[2] + "\"", customMessage: row[0] + ", " + row[1]);
         }
+    }
 
-        static string Between(string text, string from, string to)
-        {
-            var start = text.IndexOf(from, StringComparison.Ordinal);
-            start.ShouldBeGreaterThanOrEqualTo(0, $"info-text.md has no heading '{from}'");
-            var end = text.IndexOf(to, start, StringComparison.Ordinal);
-            end.ShouldBeGreaterThan(start, $"info-text.md has no heading '{to}' after '{from}'");
-            return text[start..end];
-        }
-
-        static List<string[]> Rows(string section) =>
-            section.Split('\n').Where(static l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| Page", StringComparison.Ordinal) && !l.StartsWith("| Where", StringComparison.Ordinal))
-                .Select(static l => l.Trim('|').Split(" | ").Select(static c => c.Trim()).ToArray()).ToList();
+    /// <summary>The rows of a section of the approved texts, without the table's header.</summary>
+    private static List<string[]> ApprovedRows(string section)
+    {
+        var file = Path.Combine(global::HeapScope.Tests.Shared.RepoRoot.Path, "tests", "ApprovedTexts", "approved-texts.md");
+        var text = File.ReadAllText(file).ReplaceLineEndings("\n");
+        var start = text.IndexOf($"\n## {section}\n", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, $"approved-texts.md has no section '{section}'");
+        var end = text.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
+        return text[start..(end < 0 ? text.Length : end)].Split('\n')
+            .Where(static l => l.StartsWith("| ", StringComparison.Ordinal))
+            .Skip(1)
+            .Select(static l => l.Trim('|').Split(" | ").Select(static c => c.Trim()).ToArray())
+            .ToList();
     }
 
     /// <summary>
-    /// Sprint 3.12's approved rows (`docs/design/info-text.md`, Sprint 3.12 additions): the Settings page's icon text is its
-    /// info text, and each approved tooltip is on a screen word for word. Rows still marked draft are not checked.
+    /// The approved texts of the Settings page: the page's icon says its row, and each tooltip is on a screen word for word.
     /// </summary>
     [Fact]
-    public void The_sprint_3_12_texts_the_owner_approved_are_on_a_screen()
+    public void The_settings_page_says_what_the_owner_approved()
     {
         var repo = global::HeapScope.Tests.Shared.RepoRoot.Path;
-        var table = File.ReadAllText(Path.Combine(repo, "docs", "design", "info-text.md")).ReplaceLineEndings("\n");
-        var start = table.IndexOf("## Sprint 3.12 additions", StringComparison.Ordinal);
-        var end = table.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
-        var rows = table[start..end].Split('\n')
-            .Where(static l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| Page", StringComparison.Ordinal))
-            .Select(static l => l.Trim('|').Split(" | ").Select(static c => c.Trim()).ToArray())
-            .Where(static r => r[3].StartsWith("approved", StringComparison.Ordinal))
-            .ToList();
+        var rows = ApprovedRows("Settings page");
         var screens = string.Concat(Directory.EnumerateFiles(Path.Combine(repo, "src", "HeapScope.UI", "Views"), "*.axaml", SearchOption.AllDirectories).Select(File.ReadAllText))
             .Replace("&quot;", "\"", StringComparison.Ordinal).Replace("&amp;", "&", StringComparison.Ordinal);
 
-        // Sprint 4.8 (H15) rewords it as a draft that replaces the approved row until the owner decides.
-        var replaced = table[table.IndexOf("## Sprint 4.8 additions", StringComparison.Ordinal)..].Split('\n')
-            .FirstOrDefault(static l => l.StartsWith("| Settings | The page's icon", StringComparison.Ordinal))?.Split(" | ")[2];
-        (replaced ?? rows.Single(r => r[0] == "Settings" && r[1].StartsWith("Page icon", StringComparison.Ordinal))[2]).ShouldBe(InfoTexts.Settings);
-        var tooltips = rows.Where(static r => r[1].EndsWith("(tooltip)", StringComparison.Ordinal)).ToList();
+        rows.Single(static r => r[0] == "Page icon")[1].ShouldBe(InfoTexts.Settings);
+        var tooltips = rows.Where(static r => r[0].EndsWith("(tooltip)", StringComparison.Ordinal)).ToList();
         tooltips.Count.ShouldBe(3);
         foreach (var row in tooltips)
         {
-            screens.ShouldContain("\"" + row[2] + "\"", customMessage: row[0] + ", " + row[1]);
+            screens.ShouldContain("\"" + row[1] + "\"", customMessage: row[0]);
         }
     }
 
     /// <summary>
-    /// Sprint 3.13.2's approved rows (the review's M11): the consent texts and the open status are held to the table word for
-    /// word, and the question's buttons to the labels the page uses.
+    /// The consent texts for dump values in logs and the open status are the approved ones word for word, and the question's
+    /// buttons say what the page's do.
     /// </summary>
     [Fact]
-    public void The_sprint_3_13_2_texts_the_owner_approved_are_the_ones_shown()
+    public void The_dump_values_texts_are_the_ones_the_owner_approved()
     {
         var repo = global::HeapScope.Tests.Shared.RepoRoot.Path;
-        var rows = File.ReadAllText(Path.Combine(repo, "docs", "design", "info-text.md")).ReplaceLineEndings("\n").Split('\n')
-            .Where(static l => l.StartsWith("| Settings |", StringComparison.Ordinal) || l.StartsWith("| Snapshots |", StringComparison.Ordinal))
-            .Where(static l => l.Contains("sprint 3.13.2)", StringComparison.Ordinal))
-            .Select(static l => l.Trim('|').Split(" | ").Select(static c => c.Trim()).ToArray())
-            .ToList();
-        string Row(string where) => rows.Single(r => r[1].StartsWith(where, StringComparison.Ordinal))[2];
+        var rows = ApprovedRows("Dump values in logs, and opening a dump");
+        string Row(string where) => rows.Single(r => r[0].StartsWith(where, StringComparison.Ordinal))[1];
         var page = File.ReadAllText(Path.Combine(repo, "src", "HeapScope.UI.ViewModels", "ViewModels", "SettingsViewModel.cs"));
 
         rows.Count.ShouldBe(6);
-        rows.ShouldAllBe(static r => r[3].StartsWith("approved", StringComparison.Ordinal));
         Row("Include dump values in logs (tooltip").ShouldBe(InfoTexts.DumpValuesTip);
         Row("Status after dump values are turned on").ShouldBe(InfoTexts.DumpValuesOn);
         Row("Status after dump values are turned off").ShouldBe(InfoTexts.DumpValuesOff);

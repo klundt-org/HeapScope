@@ -2,7 +2,7 @@
 
 - Context: 2.7's acceptance asks that history survive view switches. Until 2.6 the Snapshot tab kept one linear
   history of 30 subjects, reset whenever another snapshot was selected; going back and opening something dropped the
-  later subjects. dotMemory's Analysis Path lets a person branch from any earlier step. Objects have no stable identity
+  later subjects. A person should be able to branch from any earlier step. Objects have no stable identity
   across dumps (ADR-018; ADR-032 matches them by address only within one run of a process), so a mark on an object
   belongs to one dump file.
 - Decision: each open snapshot keeps an `AnalysisPath`, a tree of steps rooted at the types grid, while it is open.

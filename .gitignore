@@ -507,5 +507,7 @@ run.bat
 /CLAUDE.md
 # The marketing plan: kept locally, never committed (owner, 2026-12-01).
 /docs/MARKETING.md
+# Planning documents: a private repository checked out here, never committed (owner, 2026-12-28).
+/internal/
 # Portable tools kept beside a checkout, such as ffmpeg for README recordings; never committed (owner, 2026-12-01).
 /.tools/

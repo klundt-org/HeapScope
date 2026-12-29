@@ -54,7 +54,7 @@ public sealed record SimilarRetentionSet(
     long LimitedMembers);
 
 /// <summary>
-/// Groups a set's members by retention pattern (dotMemory's Similar Retention). A member's pattern is the set of
+/// Groups a set's members by retention pattern. A member's pattern is the set of
 /// distinct key path signatures (<see cref="KeyPaths"/>: shortest path from a root, repeats of one type folded) of its
 /// direct referrers that a root reaches without passing through the member, its own shortest path always among them,
 /// plus its root when it is one. Members with the same pattern are retained the same way and form a group. A group is

@@ -1,7 +1,7 @@
 # ADR-032 Objects of two snapshots matched by address (added in sprint 3.3, amends ADR-018; amended by ADR-041)
 
 - Context: ADR-018 compares per-type totals only, because dumps carry no object identity: collections move objects, and
-  freed addresses are reused. dotMemory's comparison shows New, Dead and Survived objects per type and opens them as
+  freed addresses are reused. A leak hunt also needs the New, Dead and Survived objects per type, opened as
   sets; the product owner asked for that depth in Phase 3.
 - Decision: within one run of a process, an object keeps its address until a collection moves it. Two complete full
   dumps of one process (same process id and name, the current captured later) are matched by one merge of their sorted

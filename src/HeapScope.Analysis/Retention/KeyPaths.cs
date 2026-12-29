@@ -26,7 +26,7 @@ using HeapScope.Core.Graph;
 namespace HeapScope.Analysis.Retention;
 
 /// <summary>
-/// One key retention path of a set of objects (dotMemory's Key Retention Paths): the objects whose shortest path
+/// One key retention path of a set of objects: the objects whose shortest path
 /// from a root has the same type sequence (<see cref="Steps"/>, root first, the objects themselves excluded; repeats of one
 /// type folded) and the same kind of root (and field, for statics).
 /// </summary>

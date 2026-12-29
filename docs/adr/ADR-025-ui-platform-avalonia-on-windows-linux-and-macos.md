@@ -53,8 +53,8 @@
     packaging and signing for Linux and macOS are backlog items.
   - Every 2.x UI feature after the port is built once, in Avalonia.
 - Done in sprint 2.3.6: the WPF app and the prototype are retired; `HeapScope.UI` (Avalonia) and
-  `HeapScope.UI.ViewModels` replace them, with every page and command (the parity list is in
-  `docs/reviews/sprint-2.3.6.md`). Bindings are compiled and checked at build time; the UI tests build every view on the
+  `HeapScope.UI.ViewModels` replace them, with every page and command.
+  Bindings are compiled and checked at build time; the UI tests build every view on the
   headless platform and fail on any binding error. The checked smoke numbers equal or beat WPF's (section 8); Linux CI
   opens a core dump of the fixture in the app without a display. Builds per system: `build/publish.sh <rid>` (the app and
   the CLI, self-contained, each with a self-contained worker), produced by CI for `win-x64`, `linux-x64`, `osx-arm64` and

@@ -328,7 +328,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `ThemeBrush` (a background named by a data row, which follows the theme), `NumberHeaders`, `SignConverters`. In
   `UI.ViewModels`, `PlatformHints` holds the next steps that depend on whether this system can capture. Sprint 3.11:
   `Controls/InfoIcon` (the (i) button: a tooltip on hover, a flyout on click, Enter or Space, its text as the screen reader's help
-  text) and `InfoTexts` in `UI.ViewModels` (every icon's text, as the owner approved it in `docs/design/info-text.md`;
+  text) and `InfoTexts` in `UI.ViewModels` (every icon's text, as the owner approved it in `tests/ApprovedTexts/approved-texts.md`;
   `InfoIconTests` checks the screens say it word for word); one style in `Themes/Styles.axaml` shows tooltips on disabled
   controls. `IcicleGeometry` (UI.ViewModels) makes two or more neighbors under one parent, each narrower than 6 pixels
   (`GroupBelow`), one "+N smaller" bar, in one linear walk per level.

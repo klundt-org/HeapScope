@@ -38,7 +38,7 @@ namespace HeapScope.UI.ViewModels;
 
 /// <summary>
 /// The Snapshots page: open a dump, see the open snapshots, and the selected one's overview tiles, heap
-/// kinds bar and types grid (dotMemory's types view).
+/// kinds bar and types grid.
 /// </summary>
 public sealed partial class SnapshotsViewModel : ObservableObject, INavigator, IDisposable
 {

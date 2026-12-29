@@ -109,19 +109,19 @@ public sealed class SettingsCommandTests
     }
 
     [Fact]
-    public void The_symbol_server_question_is_the_draft_in_the_table()
+    public void The_symbol_server_question_is_the_one_the_owner_approved()
     {
-        var table = File.ReadAllText(Path.Combine(global::HeapScope.Tests.Shared.RepoRoot.Path, "docs", "design", "info-text.md"));
+        var table = File.ReadAllText(Path.Combine(global::HeapScope.Tests.Shared.RepoRoot.Path, "tests", "ApprovedTexts", "approved-texts.md"));
 
-        table.ShouldContain("`settings --symbol-server on` without `--yes` (H15) | " + CliCommands.SymbolServerQuestion + " |");
+        table.ShouldContain("`settings --symbol-server on` without `--yes` | " + CliCommands.SymbolServerQuestion + " |");
     }
 
     [Fact]
     public void The_refusal_is_the_one_the_owner_approved()
     {
-        var table = File.ReadAllText(Path.Combine(global::HeapScope.Tests.Shared.RepoRoot.Path, "docs", "design", "info-text.md"));
+        var table = File.ReadAllText(Path.Combine(global::HeapScope.Tests.Shared.RepoRoot.Path, "tests", "ApprovedTexts", "approved-texts.md"));
 
-        table.ShouldContain("on without `--yes`: \"" + CliCommands.DumpValuesQuestion + "\"");
+        table.ShouldContain("`settings --dump-values-in-logs on` without `--yes` | " + CliCommands.DumpValuesQuestion + " |");
     }
 
     [Fact]

@@ -26,7 +26,7 @@ namespace HeapScope.Core;
 /// <summary>
 /// The words for a process HeapScope needs more rights to reach, per system: on Windows, run HeapScope as
 /// administrator; on Linux, run it as the process's own user or as root; on macOS, as that user (the capture layer's UnixElevationProbe).
-/// Each text has an <c>On</c> form taking the system, so all are tested everywhere (info-text.md).
+/// Each text has an <c>On</c> form taking the system, so all are tested everywhere.
 /// </summary>
 public static class ElevationTexts
 {
@@ -116,7 +116,7 @@ public static class ElevationTexts
 
     /// <summary>
     /// The note on a full dump opened while HeapScope runs as administrator or root: reading a
-    /// full dump runs the dumped runtime's DAC, native code, with HeapScope's rights. A draft (docs/design/info-text.md).
+    /// full dump runs the dumped runtime's DAC, native code, with HeapScope's rights.
     /// </summary>
     public static string ElevatedDumpNote => ElevatedDumpNoteOn(s_system);
 

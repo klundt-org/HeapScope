@@ -54,7 +54,7 @@ public sealed class WorkerCrashedException : WorkerException
 
     /// <summary>
     /// The message of a call that a restart the user asked for ended: not "stopped unexpectedly", which would
-    /// send the user and support after a crash that did not happen. A draft (docs/design/info-text.md).
+    /// send the user and support after a crash that did not happen.
     /// </summary>
     public const string EndedByRestartMessage = "This stopped because the worker was restarted (Restart worker) or HeapScope is closing. Run it again.";
 

@@ -34,7 +34,7 @@
       <TextBlock Classes="pageTitle" Text="Settings" VerticalAlignment="Center" />
       <ctl:InfoIcon Text="{x:Static vm:InfoTexts.Settings}" />
     </StackPanel>
-    <!-- The Dumps section, where a missing DAC is found; drafts (docs/design/info-text.md). -->
+    <!-- The Dumps section, where a missing DAC is found. -->
     <TextBlock Text="Dumps" FontWeight="SemiBold" Margin="0,0,0,6" />
     <TextBlock Text="DAC folder" Margin="0,0,0,4" />
     <Grid ColumnDefinitions="*,Auto,Auto">
@@ -53,7 +53,7 @@
               ToolTip.Tip="{x:Static vm:InfoTexts.SymbolServerTip}" />
     <SelectableTextBlock Margin="0,4,0,0" Text="{Binding DacConfiguredNote}" TextWrapping="Wrap" Classes="subtle"
                          IsVisible="{Binding DacConfiguredNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-    <!-- The Logging section; the texts are the owner's (docs/design/info-text.md). -->
+    <!-- The Logging section. -->
     <TextBlock Text="Logging" FontWeight="SemiBold" Margin="0,16,0,6" />
     <CheckBox Content="Include filter text in logs" IsChecked="{Binding IncludeFilterTextInLogs}"
               ToolTip.Tip="Write the text you type in filters and searches into HeapScope's logs, to help troubleshoot a result. It can hold values from your dumps (account numbers, tokens), so turn it off before you share a log." />

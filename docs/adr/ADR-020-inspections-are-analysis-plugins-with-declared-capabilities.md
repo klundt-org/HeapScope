@@ -1,6 +1,6 @@
 # ADR-020 Inspections are Analysis plugins with declared capabilities (added in sprint 1.6)
 
-- Context: dotMemory's inspections (duplicate strings, sparse arrays, finalizable objects, fragmentation) are its
+- Context: automatic checks (duplicate strings, sparse arrays, finalizable objects, fragmentation) are the
   quickest route to a finding, and Phase 2's leak detectors (sprint 2.6) take the same shape. Some need only the graph,
   others read values from the dump; gcdumps (1.8) cannot answer the latter.
 - Decision: an inspection is an `IInspection` in Analysis: a CLI name, a title, a one-line cause and fix, the

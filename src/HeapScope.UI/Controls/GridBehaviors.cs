@@ -42,7 +42,7 @@ namespace HeapScope.UI.Controls;
 /// <item><c>Rows</c>: the rows, a data-virtualized row list shown through <see cref="VirtualCollectionView{TRow}"/>.</item>
 /// <item><c>SortCommand</c> and <c>SortState</c>: a header click asks the view model (the worker sorts, since the grid
 /// holds only the rows on screen); the header arrow follows the view model's state ("Bytes|desc").</item>
-/// <item><c>OpenCommand</c>: double-click on a row, or Enter, opens it (dotMemory's one drill-down action).</item>
+/// <item><c>OpenCommand</c>: double-click on a row, or Enter, opens it.</item>
 /// <item><c>VisibleColumnGroups</c>: a column tagged with a group name (<see cref="ColumnGroups"/>) is shown when the
 /// group is in the list (columns are outside the visual tree, so they cannot bind themselves).</item>
 /// <item><c>ExpandCommand</c> and <c>CollapseCommand</c>: the Right and Left keys on the selected row (the dominator

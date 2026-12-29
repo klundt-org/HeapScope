@@ -163,7 +163,7 @@ public sealed record HeapKindShare(HeapKindDto Kind, string Label, long Objects,
 }
 
 /// <summary>
-/// The types grid of a snapshot (dotMemory's types view): grouping, type-to-filter (debounced) and sorting
+/// The types grid of a snapshot: grouping, type-to-filter (debounced) and sorting
 /// re-query the worker; rows are virtualized; generation columns show only when the snapshot has generations.
 /// </summary>
 public sealed partial class TypeSummaryViewModel : TypeGridViewModel<TypeRowItem>, INavigationSubject
@@ -177,8 +177,8 @@ public sealed partial class TypeSummaryViewModel : TypeGridViewModel<TypeRowItem
     private bool _hasGenerations = true;
 
     /// <summary>
-    /// Whether the user asked for bytes per generation: off by default (dotMemory research 7, a generations sub-view),
-    /// and the six columns were half of the grid's layout time.
+    /// Whether the user asked for bytes per generation: off by default, since
+    /// the six columns were half of the grid's layout time.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GenerationColumnsShown))]
