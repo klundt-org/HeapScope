@@ -56,7 +56,7 @@ off until you allow them:
 - in the app, turn on **Download missing DACs from Microsoft** on the Settings page, then open the dump;
 - on the command line, add `--allow-symbol-server`: `heapscope-cli summary app.dmp --allow-symbol-server`.
 
-Microsoft is asked for files by name and build id; the dump's contents are never sent. HeapScope keeps the file in its data folder, so the
+Microsoft is asked for that one file, by its name and build id; the dump's contents are never sent. HeapScope keeps the file in its data folder, so the
 next dump of the same .NET build opens without a download, also after you turn downloads off. Purge all deletes it.
 
 This works for the .NET that Microsoft builds, which its container images hold, the Alpine ones included. **A .NET that a Linux distribution

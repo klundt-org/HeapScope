@@ -50,8 +50,8 @@ machine (your captures, their indexes, sessions and logs), in `%LOCALAPPDATA%\He
 kept). The logs never hold values read from a dump unless you turn that on (it is off by default, and asks you to
 confirm), and like everything else they stay on your machine. The text you type in filters is logged unless you turn that
 off (`heapscope-cli settings --filter-text-in-logs off`). The only request HeapScope makes over the network is for a runtime
-component a dump needs, from Microsoft's symbol server, and only if you allow it; that request sends module identifiers,
-never dump contents.
+component a dump needs (the DAC), from Microsoft's symbol server, and only if you allow it; that request sends the DAC's name
+and the build id, or time stamp and size, that identifies it to Microsoft, never the dump's contents.
 
 ## License
 
