@@ -104,8 +104,9 @@ collected, so for a stable gate capture after a full GC in the target, or compar
 
 A dump holds everything the process had in memory, passwords included, so HeapScope never uploads one. Analysis runs on your
 machine, and the logs never hold field values or strings read from a dump unless you turn that on in Settings (it is off by
-default, and asks you to confirm); the text you type in filters is logged unless you turn that off in Settings. The one thing it can fetch is a runtime component a dump needs, from
-Microsoft's symbol server, and only if you allow it. That request sends module identifiers, never dump contents.
+default, and asks you to confirm); the text you type in filters is logged unless you turn that off in Settings. The one thing it can fetch is a runtime component a dump needs (the DAC), from
+Microsoft's symbol server, and only if you allow it. That request sends the DAC's name and the build id, or time stamp and size, that
+identifies it to Microsoft, never the dump's contents.
 
 ### Built for big dumps: tired of your profiler freezing?
 
