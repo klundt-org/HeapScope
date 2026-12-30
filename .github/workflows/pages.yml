@@ -1,0 +1,53 @@
+# The website, https://klundt-org.github.io/HeapScope: the pages of docs/site, put together by build/site.sh.
+# Started by hand, on main, once a release is published (DEVELOPER.md 7, the release checklist): the pages name the released version and
+# link to its files, so they never go out before it. Nothing is built or run but that script, and only the last job may publish.
+# Actions are pinned to the commit of a release, as in ci.yml.
+name: Website
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  site:
+    name: Put the website together
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version the pages name is released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          draft=$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft) || { echo "v$version is not released."; exit 1; }
+          [ "$draft" = "false" ] || { echo "v$version is still a draft."; exit 1; }
+      - name: Put it together
+        run: bash build/site.sh "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+
+  publish:
+    name: Publish it on GitHub Pages
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

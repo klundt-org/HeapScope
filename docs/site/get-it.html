@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<!--
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get HeapScope</title>
+<meta name="description" content="The desktop app, the command line, the .NET tool, the memory check for builds and winget: what each is for and how to get it.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="28" height="28">HeapScope</a>
+  <nav aria-label="Pages"><a href="index.html">What it does</a><a href="first-leak.html">First leak</a><a href="concepts.html">Concepts</a><a href="privacy.html">Privacy</a><a href="architecture.html">How it works</a><a href="get-it.html" aria-current="page">Get it</a></nav>
+</div></header>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <h1>Get HeapScope</h1>
+    <p class="lead">There is a desktop app and a command line tool, in a few forms. They give the same answers, so pick the one that fits how you work. The current version is 5.5.3.</p>
+  </section>
+
+  <section class="first">
+    <h2>Which one do I want?</h2>
+    <div class="scroll" tabindex="0" role="region" aria-label="Which one to pick">
+    <table>
+      <thead><tr><th scope="col">You want to</th><th scope="col">Take</th><th scope="col">You need</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        <tr><td data-l="You want to">Look around in a window</td><td data-l="Take"><a href="#app">The desktop app</a></td><td data-l="You need">No .NET needed</td><td data-l="Status"><span class="pill ok">Available</span></td></tr>
+        <tr><td data-l="You want to">Try it in one line, without installing</td><td data-l="Take"><a href="#try">dnx</a></td><td data-l="You need">.NET SDK 10 or later</td><td data-l="Status"><span class="pill ok">Available</span></td></tr>
+        <tr><td data-l="You want to">Use it in a terminal, often</td><td data-l="Take"><a href="#tool">The .NET tool</a></td><td data-l="You need">.NET SDK 10 or later</td><td data-l="Status"><span class="pill ok">Available</span></td></tr>
+        <tr><td data-l="You want to">Use it on a machine without .NET</td><td data-l="Take"><a href="#cli">The command line in the download</a></td><td data-l="You need">No .NET needed</td><td data-l="Status"><span class="pill ok">Available</span></td></tr>
+        <tr><td data-l="You want to">Stop leaks in pull requests</td><td data-l="Take"><a href="#check">The memory check</a></td><td data-l="You need">A GitHub repository</td><td data-l="Status"><span class="pill ok">Available</span></td></tr>
+        <tr><td data-l="You want to">Install with winget</td><td data-l="Take"><a href="#winget">winget</a></td><td data-l="You need">Windows</td><td data-l="Status"><span class="pill wait">Coming</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="app" class="item">
+    <div class="head"><h2>The desktop app</h2><span class="pill ok">Available</span></div>
+    <div class="body">
+      <p>The full window: capture, live view, inspections, retainers, compare, and lessons to learn on. Unpack it and start it. There is no installer, and you do not need .NET.</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Downloads for each system">
+      <table>
+        <thead><tr><th scope="col">System</th><th scope="col">Download 5.5.3</th><th scope="col">Start</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          <tr><td data-l="System">Windows, x64</td><td data-l="Download 5.5.3"><a href="https://github.com/klundt-org/HeapScope/releases/download/v5.5.3/HeapScope-v5.5.3-win-x64.zip">win-x64.zip</a></td><td data-l="Start"><code>HeapScope.exe</code></td><td data-l="Status"><span class="pill ok">Available</span></td></tr>
+          <tr><td data-l="System">Linux, x64</td><td data-l="Download 5.5.3"><a href="https://github.com/klundt-org/HeapScope/releases/download/v5.5.3/HeapScope-v5.5.3-linux-x64.tar.gz">linux-x64.tar.gz</a></td><td data-l="Start"><code>./HeapScope</code></td><td data-l="Status"><span class="pill ok">Available</span></td></tr>
+          <tr><td data-l="System">macOS, Apple silicon</td><td data-l="Download 5.5.3"><a href="https://github.com/klundt-org/HeapScope/releases/download/v5.5.3/HeapScope-v5.5.3-osx-arm64.tar.gz">osx-arm64.tar.gz</a></td><td data-l="Start"><code>./HeapScope</code></td><td data-l="Status">Built and checked on Linux, awaiting validation on a Mac</td></tr>
+          <tr><td data-l="System">macOS, Intel</td><td data-l="Download 5.5.3"><a href="https://github.com/klundt-org/HeapScope/releases/download/v5.5.3/HeapScope-v5.5.3-osx-x64.tar.gz">osx-x64.tar.gz</a></td><td data-l="Start"><code>./HeapScope</code></td><td data-l="Status">Built and checked on Linux, awaiting validation on a Mac</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <ul>
+        <li>Keep the folder whole. The worker in it does the analysis.</li>
+        <li>On Linux you need ICU and fontconfig. The <a href="https://github.com/klundt-org/HeapScope/blob/main/INSTALL.md#linux">install guide</a> has the commands.</li>
+        <li>The files are not signed. Windows warns you the first time: choose More info, then Run anyway. You can <a href="#verify">check your download</a> first.</li>
+      </ul>
+      <p>Got it running? <a href="first-leak.html">Find your first leak</a>, in the sample that comes with it.</p>
+      <p><a href="https://github.com/klundt-org/HeapScope/releases">All releases</a></p>
+    </div>
+  </section>
+
+  <section id="cli" class="item">
+    <div class="head"><h2>The command line, in the same download</h2><span class="pill ok">Available</span></div>
+    <div class="body">
+      <p>Every download above also holds <code>heapscope-cli</code>, beside the app. It needs no .NET, so it suits a machine you do not want to change. It writes tables, CSV or JSON.</p>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli list</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli list">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli capture --pid &lt;pid&gt; --out app.dmp</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli capture --pid &lt;pid&gt; --out app.dmp">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli inspect app.dmp</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli inspect app.dmp">Copy</button></div>
+      <p>Writing a script? <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/cli-output.md">What the JSON output promises</a></p>
+    </div>
+  </section>
+
+  <section id="try" class="item">
+    <div class="head"><h2>One line, nothing to install</h2><span class="pill ok">Available</span></div>
+    <div class="body">
+      <p>With the .NET SDK, version 10 or later, <code>dnx</code> fetches the command line from nuget.org and runs it. It may ask you to confirm the first time. This starts a sample that leaks on purpose:</p>
+      <div class="cmd"><pre tabindex="0"><code>dnx HeapScope.Cli -- sample start --scenarios EventHandler</code></pre><button type="button" data-copy aria-label="Copy: dnx HeapScope.Cli -- sample start --scenarios EventHandler">Copy</button></div>
+      <p>It prints its process id and keeps running. In a second terminal, put that id in place of <code>&lt;pid&gt;</code>:</p>
+      <div class="cmd"><pre tabindex="0"><code>dnx HeapScope.Cli -- capture --pid &lt;pid&gt; --out sample.dmp</code></pre><button type="button" data-copy aria-label="Copy: dnx HeapScope.Cli -- capture --pid &lt;pid&gt; --out sample.dmp">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>dnx HeapScope.Cli -- inspect sample.dmp event-handler-leaks</code></pre><button type="button" data-copy aria-label="Copy: dnx HeapScope.Cli -- inspect sample.dmp event-handler-leaks">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>dnx HeapScope.Cli -- sample stop --pid &lt;pid&gt;</code></pre><button type="button" data-copy aria-label="Copy: dnx HeapScope.Cli -- sample stop --pid &lt;pid&gt;">Copy</button></div>
+      <p>The <code>inspect</code> command finds the leak, and tells you its cause and its fix.</p>
+    </div>
+  </section>
+
+  <section id="tool" class="item">
+    <div class="head"><h2>The .NET tool from nuget.org</h2><span class="pill ok">Available</span></div>
+    <div class="body">
+      <p>The same command line, installed by name and updated by name. Installing needs the .NET SDK, version 10 or later. It runs on Windows and Linux, x64. On macOS it is built and checked on Linux, awaiting validation on a Mac.</p>
+      <div class="cmd"><pre tabindex="0"><code>dotnet tool install --global HeapScope.Cli</code></pre><button type="button" data-copy aria-label="Copy: dotnet tool install --global HeapScope.Cli">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>dotnet tool update --global HeapScope.Cli</code></pre><button type="button" data-copy aria-label="Copy: dotnet tool update --global HeapScope.Cli">Copy</button></div>
+      <p><a href="https://www.nuget.org/packages/HeapScope.Cli">HeapScope.Cli on nuget.org</a></p>
+    </div>
+  </section>
+
+  <section id="check" class="item">
+    <div class="head"><h2>The memory check for GitHub builds</h2><span class="pill ok">Available</span></div>
+    <div class="body">
+      <p>One file that you copy into your repository. It starts your web app, sends it requests, and fails the pull request when its .NET objects take more memory than you allow. The summary lists the types that grew.</p>
+      <ol>
+        <li>Copy <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/memory-check.yml">memory-check.yml</a> to <code>.github/workflows/memory-check.yml</code>.</li>
+        <li>Change the lines under <code>env</code>: your project, an address to call, and your limit.</li>
+        <li>Open a pull request, and the check runs.</li>
+      </ol>
+      <p>The dumps stay on GitHub's machine, which is deleted after the run. Other build systems can run <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/memory-checks.md#other-build-systems">the same four commands</a>.</p>
+      <p><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/memory-checks.md">How to set it up and choose a limit</a></p>
+    </div>
+  </section>
+
+  <section id="winget" class="item">
+    <div class="head"><h2>winget</h2><span class="pill wait">Coming</span></div>
+    <div class="body">
+      <p>HeapScope has been submitted to winget, the package manager of Windows, and is waiting to be accepted. <b>It cannot be installed this way yet.</b> Once it is accepted, the command will be <code>winget install heapscope</code>.</p>
+      <p><a href="https://github.com/microsoft/winget-pkgs/pull/519242">Follow the submission</a>. Until then, take the <a href="#app">Windows download</a>.</p>
+    </div>
+  </section>
+
+  <section id="verify" class="item">
+    <div class="head"><h2>Check your download</h2></div>
+    <div class="body">
+      <p>HeapScope's files are not signed. Each release has a list of checksums, <a href="https://github.com/klundt-org/HeapScope/releases/download/v5.5.3/SHA256SUMS">SHA256SUMS</a>, and a record that GitHub built the files from this repository.</p>
+      <h3>Windows, in PowerShell</h3>
+      <p>Compare the result with the file's line in <code>SHA256SUMS</code>. PowerShell shows it in capitals.</p>
+      <div class="cmd"><pre tabindex="0"><code>Get-FileHash .\HeapScope-v5.5.3-win-x64.zip</code></pre><button type="button" data-copy aria-label="Copy: Get-FileHash .\HeapScope-v5.5.3-win-x64.zip">Copy</button></div>
+      <h3>Linux</h3>
+      <div class="cmd"><pre tabindex="0"><code>sha256sum --check --ignore-missing SHA256SUMS</code></pre><button type="button" data-copy aria-label="Copy: sha256sum --check --ignore-missing SHA256SUMS">Copy</button></div>
+      <h3>Any system, with the GitHub CLI</h3>
+      <div class="cmd"><pre tabindex="0"><code>gh attestation verify &lt;file&gt; --repo klundt-org/HeapScope</code></pre><button type="button" data-copy aria-label="Copy: gh attestation verify &lt;file&gt; --repo klundt-org/HeapScope">Copy</button></div>
+    </div>
+  </section>
+
+  <section class="item">
+    <div class="head"><h2>License and source</h2></div>
+    <div class="body">
+      <p>HeapScope is free and open source under the <a href="https://github.com/klundt-org/HeapScope/blob/main/LICENSE">AGPL-3.0-only license</a> with <a href="https://github.com/klundt-org/HeapScope/blob/main/ADDITIONAL-TERMS.md">additional terms</a>. <a href="https://github.com/klundt-org/HeapScope/blob/main/COMMERCIAL.md">Commercial licenses</a> exist too. Those files say what applies.</p>
+      <p>You can also build it yourself: <a href="https://github.com/klundt-org/HeapScope">the source is on GitHub</a>.</p>
+      <p>Something does not work? The <a href="https://github.com/klundt-org/HeapScope/blob/main/INSTALL.md">install guide</a> covers the common cases, and <a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">Getting help</a> says where to ask.</p>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer class="foot"><div class="wrap small">
+  <p>Powered by <a href="https://github.com/klundt-org/HeapScope">HeapScope</a> by Ray Klundt.</p>
+  <p class="links"><a href="https://github.com/klundt-org/HeapScope/blob/main/LICENSE">License</a><a href="https://github.com/klundt-org/HeapScope/blob/main/ADDITIONAL-TERMS.md">Additional terms</a><a href="https://github.com/klundt-org/HeapScope/blob/main/COMMERCIAL.md">Commercial licenses</a><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">User guide</a><a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">Getting help</a></p>
+</div></footer>
+<script>
+"use strict";
+for (const b of document.querySelectorAll("[data-copy]")) b.addEventListener("click", async () => {
+  const code = b.previousElementSibling.querySelector("code");
+  let ok = true;
+  try { await navigator.clipboard.writeText(code.textContent); }
+  catch { const s = getSelection(); s.selectAllChildren(code); ok = document.execCommand("copy"); if (ok) s.removeAllRanges(); }
+  b.textContent = ok ? "Copied" : "Select it";
+  setTimeout(() => { b.textContent = "Copy"; }, 1600);
+});
+</script>
+</body>
+</html>

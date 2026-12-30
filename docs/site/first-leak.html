@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<!--
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find your first leak with HeapScope</title>
+<meta name="description" content="A short walkthrough with the sample app that comes with HeapScope: capture it, see what piles up, and find what keeps it alive.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="28" height="28">HeapScope</a>
+  <nav aria-label="Pages"><a href="index.html">What it does</a><a href="first-leak.html" aria-current="page">First leak</a><a href="concepts.html">Concepts</a><a href="privacy.html">Privacy</a><a href="architecture.html">How it works</a><a href="get-it.html">Get it</a></nav>
+</div></header>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <h1>Find your first leak</h1>
+    <p class="lead">HeapScope comes with a sample app that leaks on purpose. Here you capture it, see what piles up, and find out what keeps it alive. You need no code and no dump of your own.</p>
+  </section>
+  <section class="item" id="open">
+    <div class="head"><span class="num" aria-hidden="true">1</span><h2>Get HeapScope and open it</h2></div>
+    <div class="body">
+      <p>Download it for your system, unpack it and start it. You do not need .NET. <a href="get-it.html#app">Downloads and first start</a></p>
+      <p class="small subtle">This works on Windows and Linux. On macOS it is built and checked on Linux, awaiting validation on a Mac. Run HeapScope as yourself: as administrator or root it does not start the sample.</p>
+    </div>
+  </section>
+  <section class="item" id="start">
+    <div class="head"><span class="num" aria-hidden="true">2</span><h2>Start the lesson</h2></div>
+    <div class="body">
+      <p>Open <b>Learn</b>, on the left. Choose <b>A cache that never lets go</b> and press <b>Start lesson</b>.</p>
+      <p>The sample app starts, and HeapScope shows the Processes page. The lesson's steps stay on the right while you work.</p>
+    </div>
+  </section>
+  <section class="item" id="capture">
+    <div class="head"><span class="num" aria-hidden="true">3</span><h2>Take a picture of its memory</h2></div>
+    <div class="body">
+      <p>On the <b>Processes</b> page, select the row that says <b>Sample</b> in the Kind column. Leave <b>As gcdump</b> unticked and press <b>Capture dump</b>.</p>
+      <p>The sample pauses while its memory is written to a file, a dump. When HeapScope asks to open it, say yes.</p>
+    </div>
+  </section>
+  <section class="item" id="types">
+    <div class="head"><span class="num" aria-hidden="true">4</span><h2>See what piles up</h2></div>
+    <div class="body">
+      <p>The dump opens on the <b>Snapshots</b> page, with a list of every type in memory. Do three things there:</p>
+      <ul>
+        <li>Tick <b>Retained sizes</b>. The first time, this can take a minute.</li>
+        <li>Type <code>Fixtures.Leaks</code> in the filter. The sample's own types start with that name.</li>
+        <li>Click the <b>Retained</b> column to sort by it, largest first.</li>
+      </ul>
+      <div class="scroll" tabindex="0" role="region" aria-label="The top rows of the list"><table class="nums">
+        <thead><tr><th scope="col">Name</th><th scope="col">Objects</th><th scope="col">Bytes</th><th scope="col">Retained</th></tr></thead>
+        <tbody><tr><td data-l="Name"><span class="ty">System.Collections.Generic.Dictionary&lt;System.Int32, Fixtures.Leaks.StaticCacheEntry&gt;</span></td><td data-l="Objects">1</td><td data-l="Bytes">80</td><td data-l="Retained">483,280</td></tr>
+        <tr><td data-l="Name"><span class="ty">System.Collections.Generic.Dictionary&lt;System.Int32, Fixtures.Leaks.StaticCacheEntry&gt;+Entry[]</span></td><td data-l="Objects">1</td><td data-l="Bytes">97,200</td><td data-l="Retained">466,980</td></tr>
+        <tr><td data-l="Name"><b class="ty mark">Fixtures.Leaks.StaticCacheEntry</b></td><td data-l="Objects">2,000</td><td data-l="Bytes">64,000</td><td data-l="Retained">369,780</td></tr>
+        <tr><td data-l="Name"><span class="ty">Fixtures.Leaks.EntryMetadata</span></td><td data-l="Objects">2,000</td><td data-l="Bytes">48,000</td><td data-l="Retained">129,780</td></tr></tbody>
+      </table></div>
+      <p class="small subtle">From a real capture of the sample. Your numbers can differ a little.</p>
+      <p>The first two rows are .NET's own: a dictionary and the array inside it. The first row whose name <b>starts</b> with <code>Fixtures.Leaks</code> is <b>StaticCacheEntry</b>. There are 2,000 of them. They take 64,000 bytes themselves, and keep 369,780 bytes in memory. <a href="concepts.html#retained">Why those two numbers differ</a></p>
+    </div>
+  </section>
+  <section class="item" id="why">
+    <div class="head"><span class="num" aria-hidden="true">5</span><h2>Ask why it is still there</h2></div>
+    <div class="body">
+      <p>Double-click that row to see its objects, then press <b>Why alive</b>. HeapScope looks for the chain that holds them:</p>
+      <figure>
+        <ol class="chain">
+          <li class="root"><b>Static field</b><span class="ty">Fixtures.Leaks.StaticCacheLeak.s_cache</span></li>
+          <li><b>Dictionary</b><span class="ty">of Int32 and StaticCacheEntry</span></li>
+          <li class="far leak"><b>StaticCacheEntry</b><span>2,000 objects, all held this one way</span></li>
+        </ol>
+        <figcaption class="small subtle">What HeapScope answers for the sample. The dashed line is one step inside .NET, the dictionary's own array, which HeapScope folds away.</figcaption>
+      </figure>
+      <p>Tick <b>Diagram</b> to see it drawn. This is that screen for another leak, an event that nobody unsubscribed from:</p>
+      <a class="shot" href="../images/why-alive-light.png" aria-label="Open this picture in full size"><picture><source media="(prefers-color-scheme: dark)" srcset="../images/why-alive-dark.png"><img src="../images/why-alive-light.png" width="2880" height="1800" loading="lazy" alt="The Why alive screen for another type: a static field at the top, two publisher types under it, and 4,000 LeakySubscriber objects at the bottom."></picture></a>
+    </div>
+  </section>
+  <section class="item" id="answer">
+    <div class="head"><span class="num" aria-hidden="true">6</span><h2>Read the answer</h2></div>
+    <div class="body">
+      <p>Read the chain from the top. A static field lives as long as the app. It holds a dictionary, and the dictionary holds every entry. This is the line in the sample's code:</p>
+      <pre class="code" tabindex="0"><code>private static readonly Dictionary&lt;int, StaticCacheEntry&gt; s_cache = [];</code></pre>
+      <p>Entries are added, and nothing ever removes one. So .NET can never free them. That is the leak.</p>
+      <p>In your own app, the fix is to give a cache like this a limit: remove old entries, cap its size, or use a cache with expiration, such as <code>MemoryCache</code>.</p>
+      <p>Go back to <b>Learn</b>, choose <code>Fixtures.Leaks.StaticCacheEntry</code> and press <b>Check answer</b>. Then press <b>Stop lesson</b> to stop the sample.</p>
+    </div>
+  </section>
+  <section class="item" id="yours">
+    <div class="head"><h2>Now your own app</h2></div>
+    <div class="body">
+      <p>Capture it the same way, from the Processes page. Then open the <b>Inspections</b> tab first. It looks for known kinds of leaks for you, and names a likely cause and a fix.</p>
+      <a class="shot" href="../images/inspections-light.png" aria-label="Open this picture in full size"><picture><source media="(prefers-color-scheme: dark)" srcset="../images/inspections-dark.png"><img src="../images/inspections-light.png" width="2880" height="1800" loading="lazy" alt="The Inspections tab: leak detectors on the left with what each found, and the selected one with its cause, its fix and its rows on the right."></picture></a>
+      <p><b>One dump does not show growth.</b> From a single dump, HeapScope lists your static collections only from 10,000 elements up, so it does not report the sample's cache. Take a second dump later and choose the first one as <b>Baseline for growth</b>. Then it lists those that grew.</p>
+      <p>The Learn page has more lessons: events, timers, closures, async methods that never finish, and others. <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md#try-it-learn-on-heapscopes-own-sample">All lessons in the user guide</a></p>
+    </div>
+  </section>
+  <section class="item" id="terminal">
+    <div class="head"><h2>The same in a terminal</h2></div>
+    <div class="body">
+      <p>The command line finds the same leak. Start the sample. It prints its process id and keeps running:</p>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli sample start --scenarios StaticCache</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli sample start --scenarios StaticCache">Copy</button></div>
+      <p>In a second terminal, put that id in place of <code>&lt;pid&gt;</code>:</p>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli capture --pid &lt;pid&gt; --out sample.dmp</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli capture --pid &lt;pid&gt; --out sample.dmp">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli summary sample.dmp --retained --filter Fixtures.Leaks --sort retained</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli summary sample.dmp --retained --filter Fixtures.Leaks --sort retained">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli paths sample.dmp --type Fixtures.Leaks.StaticCacheEntry</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli paths sample.dmp --type Fixtures.Leaks.StaticCacheEntry">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli sample stop --pid &lt;pid&gt;</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli sample stop --pid &lt;pid&gt;">Copy</button></div>
+      <p>With the .NET SDK, version 10 or later, you can skip the install: write <code>dnx HeapScope.Cli --</code> where it says <code>heapscope-cli</code>.</p>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer class="foot"><div class="wrap small">
+  <p>Powered by <a href="https://github.com/klundt-org/HeapScope">HeapScope</a> by Ray Klundt.</p>
+  <p class="links"><a href="https://github.com/klundt-org/HeapScope/blob/main/LICENSE">License</a><a href="https://github.com/klundt-org/HeapScope/blob/main/ADDITIONAL-TERMS.md">Additional terms</a><a href="https://github.com/klundt-org/HeapScope/blob/main/COMMERCIAL.md">Commercial licenses</a><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">User guide</a><a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">Getting help</a></p>
+</div></footer>
+<script>
+"use strict";
+for (const b of document.querySelectorAll("[data-copy]")) b.addEventListener("click", async () => {
+  const code = b.previousElementSibling.querySelector("code");
+  let ok = true;
+  try { await navigator.clipboard.writeText(code.textContent); }
+  catch { const s = getSelection(); s.selectAllChildren(code); ok = document.execCommand("copy"); if (ok) s.removeAllRanges(); }
+  b.textContent = ok ? "Copied" : "Select it";
+  setTimeout(() => { b.textContent = "Copy"; }, 1600);
+});
+</script>
+</body>
+</html>

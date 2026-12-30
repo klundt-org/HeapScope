@@ -865,6 +865,9 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
      the three files, `winget validate --manifest <folder>` checks them, and they go into one pull request to
      microsoft/winget-pkgs, under `manifests/r/RayKlundt/HeapScope/X.Y.Z/`. The first one also asks the owner to accept
      Microsoft's contributor agreement.
+  10. The website: `gh workflow run pages.yml --ref main` puts `docs/site` on https://klundt-org.github.io/HeapScope. It refuses a version that
+     is not released, since the download page links to its files. The version on that page is raised with `<Version>` (`ReleaseNotesTests`).
+     `bash build/site.sh <empty folder>` makes the same folder here, to look at first; CI makes it on every PR.
 - SkiaSharp native libraries (ADR-038, 2026-10-30): `.github/workflows/skia-native.yml` builds `libSkiaSharp` for win-x64,
   linux-x64 and macOS (one universal library for both macOS runtimes) from SkiaSharp's sources at a pinned commit, with
   only `skia_use_dng_sdk` and `skia_use_piex` off; it checks each library (`build/check-no-dng.sh`) and attests the set.

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<!--
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HeapScope: a memory profiler for .NET</title>
+<meta name="description" content="What HeapScope is, the problem it solves, and how you go from a running app to an answer.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="28" height="28">HeapScope</a>
+  <nav aria-label="Pages"><a href="index.html" aria-current="page">What it does</a><a href="first-leak.html">First leak</a><a href="concepts.html">Concepts</a><a href="privacy.html">Privacy</a><a href="architecture.html">How it works</a><a href="get-it.html">Get it</a></nav>
+</div></header>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero split">
+    <div class="pitch">
+    <h1>See what is filling your .NET heap, why it is still there, and what grew.</h1>
+    <p class="lead">HeapScope is a free, open source memory profiler for .NET 8 to 11. It is a desktop app and a command line tool, and your memory dumps never leave your machine.</p>
+    <div class="actions"><a class="btn primary" href="get-it.html">Get HeapScope</a><a class="btn" href="architecture.html">See how it works</a></div>
+    </div>
+    <figure>
+      <ol class="chain">
+        <li class="root"><b>A static field</b><span>the root: it lives as long as the app</span></li>
+        <li><b>LongLivedPublisher[]</b><span>an array the field points to</span></li>
+        <li><b>LongLivedPublisher</b><span>it has an event, Changed</span></li>
+        <li class="far leak"><b>LeakySubscriber</b><span>4,000 objects that never unsubscribed</span></li>
+      </ol>
+      <figcaption class="small subtle">A leak as HeapScope traces it, in the sample app of the pictures below. The dashed line stands for three steps inside .NET itself, which HeapScope folds away.</figcaption>
+    </figure>
+  </section>
+  <section class="problem">
+    <h2>Your app's memory climbs, and nothing looks wrong</h2>
+    <div class="two">
+      <p>.NET frees an object once nothing refers to it any more. So when memory only goes up, something is usually still holding on: an event nobody unsubscribed from, a cache without a limit, a timer that was never stopped.</p>
+      <p>The code that holds on is often far from the code that made the object. That is what makes a leak hard to find by reading. HeapScope shows you the chain between the two.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>From a running app to an answer</h2>
+    <ol class="steps">
+      <li><h3>Choose your app</h3><p>Pick it from the list of .NET processes. Or open a dump you already have, for example <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/containers.md">from a container</a>.</p></li>
+      <li><h3>Capture it</h3><p>One button, or one command. Your app needs no changes. It pauses while its memory is written, then goes on.</p></li>
+      <li><h3>Read the findings</h3><p>The Inspections tab comes first. Each finding names its likely cause and a fix.</p></li>
+      <li><h3>Follow the trail</h3><p>Open what looks wrong and ask the three questions below.</p></li>
+    </ol>
+    <p><a href="architecture.html#flow-capture">Watch a capture move through HeapScope, step by step</a></p>
+    <p class="note small subtle">The pictures below are real captures of HeapScope. The app in them is its test fixture, a small service that leaks on purpose.</p>
+  </section>
+
+  <section>
+    <h2>New here? Start with one of these</h2>
+    <div class="start">
+      <a href="first-leak.html"><b>Find your first leak</b><span>A short walkthrough with the sample app that comes with HeapScope.</span></a>
+      <a href="concepts.html"><b>What am I looking at?</b><span>Roots, retained size, generations: the words on the screen, explained.</span></a>
+      <a href="privacy.html"><b>Your dumps stay with you</b><span>What is kept on your machine, and what is never sent.</span></a>
+    </div>
+  </section>
+
+  <section class="question">
+    <h2>What is filling the heap?</h2>
+    <div class="cols">
+      <div class="say">
+        <h3>Inspections</h3>
+        <p>HeapScope looks for known leaks: event handlers, timers, growing static collections, disposed objects that are still referenced, async methods that never finish, and more. It checks for waste too, such as duplicate strings and collections far larger than what they hold.</p>
+        <p>The Snapshot tab adds it all up by type, namespace or assembly.</p>
+        <p class="subtle">A finding is a lead to check, not a verdict.</p>
+        <div class="cmd"><pre tabindex="0"><code>heapscope-cli inspect app.dmp</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli inspect app.dmp">Copy</button></div>
+        <div class="cmd"><pre tabindex="0"><code>heapscope-cli summary app.dmp</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli summary app.dmp">Copy</button></div>
+      </div>
+      <a class="shot" href="../images/inspections-light.png" aria-label="Open this picture in full size"><picture><source media="(prefers-color-scheme: dark)" srcset="../images/inspections-dark.png"><img src="../images/inspections-light.png" width="2880" height="1800" loading="lazy" alt="The Inspections tab with the leak detectors and what each one found."></picture></a>
+    </div>
+  </section>
+
+  <section class="question">
+    <h2>Why is it still there?</h2>
+    <div class="cols">
+      <div class="say">
+        <h3>Why alive</h3>
+        <p>Pick any object or type and follow the chain down from the GC roots, as a list or as one diagram. Steps inside .NET fold away, so your own types stand out.</p>
+        <div class="cmd"><pre tabindex="0"><code>heapscope-cli paths app.dmp --type &lt;type&gt;</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli paths app.dmp --type &lt;type&gt;">Copy</button></div>
+      </div>
+      <a class="shot" href="../images/why-alive-light.png" aria-label="Open this picture in full size"><picture><source media="(prefers-color-scheme: dark)" srcset="../images/why-alive-dark.png"><img src="../images/why-alive-light.png" width="2880" height="1800" loading="lazy" alt="The Why alive diagram: a static field at the top, the publisher types in the middle, and 4,000 LeakySubscriber objects at the bottom."></picture></a>
+    </div>
+    <div class="cols">
+      <div class="say">
+        <h3>Retainers</h3>
+        <p>The biggest type is not always the culprit. This tab ranks the objects that keep the most memory alive on their own. In the chart, a wider bar holds more.</p>
+        <div class="cmd"><pre tabindex="0"><code>heapscope-cli retainers app.dmp</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli retainers app.dmp">Copy</button></div>
+      </div>
+      <a class="shot" href="../images/retainers-light.png" aria-label="Open this picture in full size"><picture><source media="(prefers-color-scheme: dark)" srcset="../images/retainers-dark.png"><img src="../images/retainers-light.png" width="2880" height="1800" loading="lazy" alt="The Retainers tab: a chart of what holds the memory, over a tree of the biggest retainers with their retained bytes."></picture></a>
+    </div>
+  </section>
+
+  <section class="question">
+    <h2>What grew?</h2>
+    <div class="cols">
+      <div class="say">
+        <h3>Compare</h3>
+        <p>Take one dump before and one after, then sort by growth. The trend view lines up as many as 20 snapshots and shows how often each type grew.</p>
+        <div class="cmd"><pre tabindex="0"><code>heapscope-cli diff before.dmp after.dmp</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli diff before.dmp after.dmp">Copy</button></div>
+      </div>
+      <a class="shot" href="../images/compare-light.png" aria-label="Open this picture in full size"><picture><source media="(prefers-color-scheme: dark)" srcset="../images/compare-dark.png"><img src="../images/compare-light.png" width="2880" height="1800" loading="lazy" alt="The Compare tab: two dumps side by side, with each type and its growth in objects and bytes."></picture></a>
+    </div>
+    <div class="cols">
+      <div class="say">
+        <h3>Live</h3>
+        <p>Some leaks show up only after hours. Watch the heap while your app runs, and let a rule capture a dump for you: on a schedule, when the heap passes a size, or when it has grown by an amount you set.</p>
+        <div class="cmd"><pre tabindex="0"><code>heapscope-cli monitor --pid &lt;pid&gt;</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli monitor --pid &lt;pid&gt;">Copy</button></div>
+      </div>
+      <a class="shot" href="../images/live-light.png" aria-label="Open this picture in full size"><picture><source media="(prefers-color-scheme: dark)" srcset="../images/live-dark.png"><img src="../images/live-light.png" width="2880" height="1800" loading="lazy" alt="The Live page: a chart of a running process and its heap, growing over 45 seconds, and under it what the process allocates by type."></picture></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Who it is for</h2>
+    <dl class="who">
+      <div><dt>Developers with a climbing API</dt><dd>You run it on your machine, send it traffic and take snapshots along the way. This is the work HeapScope was built around.</dd></div>
+      <div><dt>Support engineers with a dump</dt><dd>Someone sends you a file and asks what went wrong. The log keeps the reason for each result, so you can back up a finding later.</dd></div>
+      <div><dt>Teams that guard their builds</dt><dd>A <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/memory-checks.md">memory check</a> fails a pull request when your web app's memory grows too much.</dd></div>
+      <div><dt>Anyone new to memory</dt><dd>The Learn page starts a sample that leaks on purpose, shows you where to look, and checks your answer. <a href="first-leak.html">Walk through one here</a></dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Good to know before you start</h2>
+    <dl class="facts">
+      <div><dt>Windows and Linux</dt><dd>Everything works: capture, live view and analysis.</dd></div>
+      <div><dt>macOS</dt><dd>Built and checked on Linux, awaiting validation on a Mac.</dd></div>
+      <div><dt>.NET versions</dt><dd>Answers are checked for .NET 8 to 11. Dumps of .NET 5, 6 and 7 open with a note that theirs are not.</dd></div>
+      <div><dt>Size</dt><dd>It is built for dumps up to about 8 GB and 50 million objects, and measured so far up to 4.4 GB and 58 million.</dd></div>
+      <div><dt>Privacy</dt><dd>A dump can hold passwords, so HeapScope never uploads one. The one thing it can download is a part of .NET that a dump may need, and only if you allow it. <a href="privacy.html">All about privacy</a></dd></div>
+    </dl>
+    <div class="actions" style="margin-top:36px"><a class="btn primary" href="get-it.html">Get HeapScope</a><a class="btn" href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">Read the user guide</a></div>
+  </section>
+</div>
+</main>
+
+<footer class="foot"><div class="wrap small">
+  <p>Powered by <a href="https://github.com/klundt-org/HeapScope">HeapScope</a> by Ray Klundt.</p>
+  <p class="links"><a href="https://github.com/klundt-org/HeapScope/blob/main/LICENSE">License</a><a href="https://github.com/klundt-org/HeapScope/blob/main/ADDITIONAL-TERMS.md">Additional terms</a><a href="https://github.com/klundt-org/HeapScope/blob/main/COMMERCIAL.md">Commercial licenses</a><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">User guide</a><a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">Getting help</a></p>
+</div></footer>
+<script>
+"use strict";
+for (const b of document.querySelectorAll("[data-copy]")) b.addEventListener("click", async () => {
+  const code = b.previousElementSibling.querySelector("code");
+  let ok = true;
+  try { await navigator.clipboard.writeText(code.textContent); }
+  catch { const s = getSelection(); s.selectAllChildren(code); ok = document.execCommand("copy"); if (ok) s.removeAllRanges(); }
+  b.textContent = ok ? "Copied" : "Select it";
+  setTimeout(() => { b.textContent = "Copy"; }, 1600);
+});
+</script>
+</body>
+</html>

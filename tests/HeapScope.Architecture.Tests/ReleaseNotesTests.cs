@@ -64,6 +64,19 @@ public partial class ReleaseNotesTests
             .ShouldContain($"  HEAPSCOPE_VERSION: {version}", "docs/memory-check.yml must name the version in Directory.Build.props");
     }
 
+    /// <summary>The website's download page names the version and links to its files, and to no other version's.</summary>
+    [Fact]
+    public void The_websites_download_page_names_the_version()
+    {
+        var version = Version();
+        var page = File.ReadAllText(Path.Combine(RepoPaths.Root, "docs", "site", "get-it.html"));
+        page.ShouldContain($"The current version is {version}.");
+        ReleaseFile().Matches(page).Select(m => m.Groups[1].Value).Distinct().ShouldBe([version]);
+    }
+
+    [GeneratedRegex(@"(?:/download/|HeapScope-)v(\d+\.\d+\.\d+)")]
+    private static partial Regex ReleaseFile();
+
     [GeneratedRegex("<Version>([^<]+)</Version>")]
     private static partial Regex VersionElement();
 }

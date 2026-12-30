@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<!--
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How HeapScope works</title>
+<meta name="description" content="An interactive map of HeapScope: its parts, what crosses each line, and why it is built that way.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/architecture.css">
+</head>
+<body>
+<a class="skip" href="#after">Skip the diagram</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="28" height="28">HeapScope</a>
+  <nav aria-label="Pages"><a href="index.html">What it does</a><a href="first-leak.html">First leak</a><a href="concepts.html">Concepts</a><a href="privacy.html">Privacy</a><a href="architecture.html" aria-current="page">How it works</a><a href="get-it.html">Get it</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="intro">
+    <h1>How HeapScope works</h1>
+    <p class="lead">A light front end talks to a separate worker that does the heavy work. Every box and every line here explains itself: point at it, tap it, or reach it with Tab.</p>
+  </div>
+
+  <div class="flows" id="flows" role="group" aria-label="Choose what the diagram shows"></div>
+  <div class="stage">
+    <div>
+      <div class="map" id="map"></div>
+      <ul class="legend">
+        <li><svg width="34" height="12" aria-hidden="true"><path d="M1 6H33" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="6" r="4" fill="var(--window)" stroke="currentColor" stroke-width="1.6"/></svg>Stays on your machine</li>
+        <li><svg width="34" height="12" aria-hidden="true"><path d="M1 6H33" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 5"/></svg>Goes over the network, off by default</li>
+      </ul>
+    </div>
+    <aside class="panel rest" id="panel" tabindex="-1" aria-live="polite" aria-label="Description"></aside>
+  </div>
+  <noscript><p class="lead">The diagram needs JavaScript. The same information is in the <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/ARCHITECTURE.md">architecture document</a>.</p></noscript>
+
+  <section class="below" id="after">
+    <h2>Four choices behind the picture</h2>
+    <div class="ideas">
+      <div><h3>The heavy work has its own process</h3><p>Reading a dump of several gigabytes can use up memory or meet a damaged file. That happens in the worker, so the window keeps responding. <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/architecture/process-model.md">Process model</a></p></div>
+      <div><h3>The heap becomes arrays, not objects</h3><p>A profiler that made one object for every object it studies would need more memory than your app. HeapScope keeps numbers in arrays. <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/adr/ADR-005-compact-struct-of-arrays-object-graph.md">ADR-005</a></p></div>
+      <div><h3>A dump is read once</h3><p>The first load leaves an index cache beside the dump. Later opens use the cache, and check first that it still belongs to that dump. <a href="https://github.com/klundt-org/HeapScope/blob/main/docs/architecture/index-cache.md">Index cache</a></p></div>
+      <div><h3>Your dumps stay with you</h3><p>There is no upload and no usage tracking. The one download HeapScope can make is off until you allow it. <a href="privacy.html">Your dumps stay with you</a></p></div>
+    </div>
+  </section>
+
+  <details class="astext" id="astext"><summary>The whole diagram as text</summary></details>
+</main>
+
+<footer class="foot"><div class="wrap small">
+  <p>Powered by <a href="https://github.com/klundt-org/HeapScope">HeapScope</a> by Ray Klundt.</p>
+  <p class="links"><a href="https://github.com/klundt-org/HeapScope/blob/main/LICENSE">License</a><a href="https://github.com/klundt-org/HeapScope/blob/main/ADDITIONAL-TERMS.md">Additional terms</a><a href="https://github.com/klundt-org/HeapScope/blob/main/COMMERCIAL.md">Commercial licenses</a><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">User guide</a><a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">Getting help</a></p>
+</div></footer>
+<script>
+"use strict";
+(function () {
+  const REPO = "https://github.com/klundt-org/HeapScope/blob/main/";
+  const DOC = {
+    arch: ["Architecture overview", "docs/ARCHITECTURE.md"],
+    process: ["Process model", "docs/architecture/process-model.md"],
+    code: ["Code map", "docs/architecture/code-map.md"],
+    snapshots: ["Snapshots", "docs/architecture/snapshots.md"],
+    graph: ["Graph format", "docs/architecture/graph-format.md"],
+    cache: ["Index cache", "docs/architecture/index-cache.md"],
+    security: ["Security and privacy", "docs/architecture/security-privacy.md"],
+    threading: ["Threading model", "docs/architecture/threading.md"],
+    memory: ["Worker memory", "docs/architecture/worker-memory.md"],
+    json: ["The JSON output", "docs/cli-output.md"],
+    containers: ["A dump from a container", "docs/containers.md"],
+    dac: ["Install guide: a missing DAC", "INSTALL.md#a-missing-dac"],
+    a002: ["ADR-002: which .NET versions", "docs/adr/ADR-002-target-processes-modern-net-only.md"],
+    a003: ["ADR-003: two kinds of snapshot", "docs/adr/ADR-003-snapshot-types-full-dumps-and-gcdumps-behind-one-abstraction.md"],
+    a005: ["ADR-005: the compact graph", "docs/adr/ADR-005-compact-struct-of-arrays-object-graph.md"],
+    a006: ["ADR-006: the index cache", "docs/adr/ADR-006-on-disk-index-cache.md"],
+    a007: ["ADR-007: the separate worker", "docs/adr/ADR-007-out-of-process-worker.md"],
+    a008: ["ADR-008: a command line for everything", "docs/adr/ADR-008-headless-core-and-cli.md"],
+    a010: ["ADR-010: the diagnostics libraries", "docs/adr/ADR-010-diagnostics-libraries.md"],
+    a013: ["ADR-013: leaks with known answers", "docs/adr/ADR-013-leaky-fixtures-as-source-of-truth.md"],
+    a014: ["ADR-014: administrator rights", "docs/adr/ADR-014-elevation.md"],
+    a015: ["ADR-015: memory modes", "docs/adr/ADR-015-adaptive-memory-modes.md"],
+    a016: ["ADR-016: the shared vocabulary", "docs/adr/ADR-016-contracts-owns-the-wire-vocabulary.md"],
+    a017: ["ADR-017: no network by default", "docs/adr/ADR-017-no-network-access-for-symbols-or-dac-by-default.md"],
+    a020: ["ADR-020: inspections", "docs/adr/ADR-020-inspections-are-analysis-plugins-with-declared-capabilities.md"],
+    a021: ["ADR-021: live monitoring", "docs/adr/ADR-021-live-monitoring-reads-eventcounters-in-the-front-end-s-proce.md"],
+    a024: ["ADR-024: what retained means", "docs/adr/ADR-024-retention-semantics-shared-by-paths-and-dominators.md"],
+    a025: ["ADR-025: Avalonia", "docs/adr/ADR-025-ui-platform-avalonia-on-windows-linux-and-macos.md"],
+    a028: ["ADR-028: allocation traces", "docs/adr/ADR-028-allocation-traces-read-in-the-worker-from-eventpipe-allocati.md"],
+    a033: ["ADR-033: one capture at a time", "docs/adr/ADR-033-one-capture-per-process-at-a-time-runs-recorded-in-their-ses.md"],
+    a035: ["ADR-035: trusting a DAC", "docs/adr/ADR-035-a-dac-next-to-a-dump-is-loaded-only-once-trusted.md"],
+    a036: ["ADR-036: signed caches", "docs/adr/ADR-036-index-caches-signed-with-a-per-user-key.md"],
+    a037: ["ADR-037: live sources", "docs/adr/ADR-037-live-sources.md"],
+    a042: ["ADR-042: the sample process", "docs/adr/ADR-042-tutorial-sample-and-lessons-as-catalogs.md"],
+  };
+
+  // w and n are the wide and the narrow drawing: [x, y, width, height].
+  const ZONES = [
+    { t: "Front end process", w: [12, 12, 346, 444], n: [8, 8, 344, 184] },
+    { t: "Worker process", c: "main", w: [456, 12, 532, 444], n: [56, 226, 296, 336] },
+    { t: "Your app's process", w: [12, 540, 346, 128], n: [8, 726, 172, 86], bottom: true },
+    { t: "Files on your disk", w: [456, 540, 532, 128], n: [56, 592, 296, 90], bottom: true, end: true },
+  ];
+
+  const NODES = [
+    { id: "ui", t: "Desktop app", s: "The window", w: [28, 52, 144, 66], n: [20, 38, 172, 46],
+      what: "The window you work in, built with Avalonia for Windows, Linux and macOS. It starts work and shows results. It never opens a dump itself. On macOS it is built and checked on Linux, awaiting validation on a Mac.",
+      why: "Keeping the heavy work out of this process is what keeps the window responding while a big dump loads.",
+      more: ["a025", "threading"] },
+    { id: "cli", t: "Command line", s: "heapscope-cli", w: [182, 52, 160, 66], n: [202, 38, 138, 46],
+      what: "The same analysis without a window, as tables, CSV or JSON. It is made for terminals, scripts and builds.",
+      why: "A feature is built in the shared layers first, and then gets a screen and a command. So both front ends give the same answers.",
+      more: ["a008", "json"] },
+    { id: "app", t: "Application layer", s: "Sessions, jobs, settings", w: [28, 168, 314, 70], n: [140, 124, 200, 54],
+      what: "Everything the two front ends share: sessions, captures, running jobs, monitoring, settings, and starting and watching the worker.",
+      why: "The logic lives in one place, so the app and the command line cannot drift apart. An automated test checks which layer may use which.",
+      more: ["arch", "code"] },
+    { id: "capture", t: "Capture", s: "Dumps, counters, traces", ns: "", w: [28, 362, 314, 72], n: [20, 124, 88, 54],
+      what: "Finds the .NET processes on your machine and asks one for a full dump, a gcdump, live counters or an allocation trace. Before a full dump it checks your rights and the free disk space.",
+      why: "It runs here and not in the worker, because it is light and needs your own rights. And an app that misbehaves during a capture cannot take your open snapshots with it.",
+      more: ["a037", "a014"] },
+    { id: "target", t: "Your .NET app", s: ".NET 8 to 11", w: [28, 556, 314, 70], n: [20, 736, 148, 50],
+      what: "The process you want to understand, for example an ASP.NET Core API on your own machine. You add nothing to it: the .NET runtime inside it already answers diagnostics requests.",
+      why: "HeapScope promises answers for .NET 8 to 11, because those are the versions its results are checked against. It also ships a sample process that leaks on purpose, so you can practice.",
+      more: ["a002", "a042"] },
+    { id: "files", t: "Captures", s: "Dumps and traces", ns: "Dumps, traces", w: [472, 556, 170, 70], n: [64, 602, 92, 50],
+      what: "A full dump (.dmp) holds everything in the process's memory. A gcdump holds the objects, their types and sizes, and what refers to what. A trace (.nettrace) holds samples of what was allocated over time.",
+      why: "They are ordinary files on your disk. A full dump can hold passwords and customer data, so HeapScope makes the ones it captures readable by you alone, and never uploads one.",
+      more: ["a003", "snapshots", "containers"] },
+    { id: "dac", t: "DAC", s: "From .NET", w: [654, 556, 134, 70], n: [164, 602, 76, 50],
+      what: "The data access component: a library that belongs to one exact build of .NET and knows how that build lays out its memory. Only full dumps need it.",
+      why: "It is native code, so where it comes from matters. HeapScope takes it from the .NET installed on your machine or a folder you chose, and asks before it uses one that came with someone's dump.",
+      more: ["dac", "a035"] },
+    { id: "cache", t: "Index cache", s: "Beside the dump", ns: ".hsidx", w: [800, 556, 172, 70], n: [248, 602, 96, 50],
+      what: "The loaded graph, saved in an .hsidx file beside the dump, or in HeapScope's own folder when the dump's folder cannot be written. More files join it when you ask for paths or retained sizes.",
+      why: "It is signed with a key that belongs to you, so a cache made by someone else is never used. It holds names, addresses and sizes, but no field values and no text from the dump.",
+      more: ["cache", "a036"] },
+    { id: "worker", t: "Request handlers", s: "Open a file, run a query, hand out rows", ns: "Open, query, hand out rows", w: [472, 52, 500, 66], n: [64, 258, 280, 48],
+      what: "The front door of the worker. It takes requests, reports progress, and keeps large results so the front end can read them page by page.",
+      why: "Each running app or command has one worker of its own. If a damaged dump brings the worker down, the window stays open, and the next request starts a new worker.",
+      more: ["a007", "process"] },
+    { id: "analysis", t: "Analysis", s: "Types, paths, retainers, inspections, compare", ns: "Types, paths, retainers", w: [530, 160, 384, 62], n: [98, 342, 212, 48],
+      what: "The methods behind the answers: totals by type, paths from the GC roots, who retains what, the leak detectors, and what changed between two snapshots.",
+      why: "Most of it works on the compact graph alone, so it does not depend on the kind of file. The tests run it on dumps with planted leaks, where the right answer is known.",
+      more: ["a024", "a020", "a013"] },
+    { id: "graph", t: "Object graph", s: "Compact arrays", w: [530, 264, 384, 62], n: [98, 424, 212, 48],
+      what: "The heap as HeapScope holds it. Every object is a number, and its type, size and references sit in plain arrays.",
+      why: "A heap can have tens of millions of objects. Making one .NET object for each would cost 50 to 100 bytes or more apiece. Arrays stay small and are quick to walk.",
+      more: ["a005", "graph"] },
+    { id: "loaders", t: "Loaders", s: "Full dump, gcdump, trace", w: [472, 368, 316, 66], n: [64, 502, 176, 48],
+      what: "Three readers, one for each kind of file. Two of them turn a full dump or a gcdump into the object graph. The third turns a trace into allocations by type and call stack.",
+      why: "Each file format stays in its own corner. The rest of HeapScope sees one kind of snapshot, with a list of what it can and cannot answer.",
+      more: ["a003", "a010", "a028"] },
+    { id: "storage", t: "Cache access", s: "Save, check, reopen", ns: "Save, reopen", w: [800, 368, 172, 66], n: [248, 502, 96, 48],
+      what: "Writes a loaded graph to disk and brings it back. When memory is short, it maps the file into memory piece by piece instead of reading all of it.",
+      why: "The first load of a big dump takes a while. Opening it again should not.",
+      more: ["a006", "a015"] },
+    { id: "symbols", t: "Microsoft's symbol server", nt: "Symbol server", s: "Off unless you allow it", w: [596, 726, 250, 62], n: [190, 736, 156, 50], off: true,
+      what: "The one place on the network HeapScope may contact, and only after you turn it on. It has the DAC for the .NET builds that Microsoft makes.",
+      why: "Some dumps come from a .NET your machine does not have, such as the one in a Linux container. A request sends the DAC's name and the build id, or time stamp and size, that identifies it to Microsoft, never the dump's contents.",
+      more: ["a017", "security"] },
+  ];
+
+  // Icons in the app's own style: an outline over a tint, on a 20 px grid (ADR-040). Capture, target and loaders are the app's.
+  const ICONS = {
+    ui: ["M3 4h14v4H3z", "M3 4h14v12H3zM3 8h14"],
+    cli: ["M3 4h14v12H3z", "M3 4h14v12H3zM6 8l2.5 2L6 12M10.5 12.5H14"],
+    app: ["M10 3l7 3.5-7 3.5-7-3.5z", "M10 3l7 3.5-7 3.5-7-3.5zM3 10l7 3.5 7-3.5M3 13.5 10 17l7-3.5"],
+    capture: ["M13 11a3 3 0 1 1-6 0a3 3 0 1 1 6 0z", "M3 6.5h3.5L8 4h4l1.5 2.5H17v10H3zM13 11a3 3 0 1 1-6 0a3 3 0 1 1 6 0z"],
+    target: ["M6 6h8v8H6z", "M6 6h8v8H6zM8 3v3M12 3v3M8 14v3M12 14v3M3 8h3M3 12h3M14 8h3M14 12h3"],
+    files: ["M5 3h7l3 3v11H5z", "M5 3h7l3 3v11H5zM12 3v3h3M7.5 10h5M7.5 13h5"],
+    dac: ["M10.5 7a3.75 3.75 0 1 1-7.5 0a3.75 3.75 0 1 1 7.5 0z", "M10.5 7a3.75 3.75 0 1 1-7.5 0a3.75 3.75 0 1 1 7.5 0zM9.5 9.5 17 17M13 13l2-2"],
+    cache: ["M4 5.5c0 3 12 3 12 0v9c0 3-12 3-12 0z", "M4 5.5c0-3 12-3 12 0v9c0 3-12 3-12 0zM4 5.5c0 3 12 3 12 0"],
+    worker: ["M3 4h14v12H3z", "M3 7.5h13M13 4.5l3 3-3 3M17 13H4M7 10l-3 3 3 3"],
+    analysis: ["M13.5 8.5a5.25 5.25 0 1 1-10.5 0a5.25 5.25 0 1 1 10.5 0z", "M13.5 8.5a5.25 5.25 0 1 1-10.5 0a5.25 5.25 0 1 1 10.5 0zM12 12.5l5 4.5"],
+    graph: ["M12.500 5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z", "M12.5 5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0zM7.5 15a2.25 2.25 0 1 1-4.5 0a2.25 2.25 0 1 1 4.5 0zM17 15a2.25 2.25 0 1 1-4.5 0a2.25 2.25 0 1 1 4.5 0zM8.800 7.200 6.300 13M11.200 7.200l2.500 5.800M7.500 15h5"],
+    loaders: ["M3 16l2-7h13l-2 7z", "M3 16V4.5h5l2 2.5h7v2M3 16l2-7h13l-2 7z"],
+    storage: ["M3 12h14v5H3z", "M10 3v8M7 8l3 3 3-3M3 12v5h14v-5"],
+    symbols: ["M6 15.5h8.500a3 3 0 0 0 .3-6a5 5 0 0 0-9.600 1A2.600 2.600 0 0 0 6 15.5z", "M6 15.5h8.500a3 3 0 0 0 .3-6a5 5 0 0 0-9.600 1A2.600 2.600 0 0 0 6 15.5z"],
+  };
+
+  // Points run from the first box to the second; "both" also draws a head at the start. d is where the dot sits.
+  const EDGES = [
+    { id: "ui-app", a: "ui", b: "app", w: [[100, 118], [100, 168]], n: [[166, 84], [166, 124]], both: true, t: "The app asks, the shared layer answers",
+      what: "Out go requests such as \"open this dump\" or \"capture this process\". Back come progress, rows and plain messages.",
+      why: "The window knows only this layer and the shared contracts. It cannot reach the loaders or the analysis, and a test enforces that.", more: ["arch"] },
+    { id: "cli-app", a: "cli", b: "app", w: [[262, 118], [262, 168]], n: [[271, 84], [271, 124]], both: true, t: "The same calls, from a command",
+      what: "A command makes the same requests a click makes. Progress and notes go to the error output, so the normal output holds only the result.",
+      why: "A script can read the JSON without cleaning it up first.", more: ["json", "a008"] },
+    { id: "app-capture", a: "app", b: "capture", w: [[185, 238], [185, 362]], n: [[140, 151], [108, 151]], both: true, l: "capture this process",
+      t: "Which process, and how",
+      what: "Out go the process, the kind of capture and where to write it. Back come progress, the finished file, or a clear reason why it did not work.",
+      why: "The shared layer notes each capture in your session, and lets only one capture of a process run at a time.", more: ["a033"] },
+    { id: "app-worker", a: "app", b: "worker", w: [[342, 203], [407, 203], [407, 85], [472, 85]], d: [407, 144], n: [[240, 178], [240, 258]], nd: [240, 209], both: true, l: "named pipe", la: "middle", lo: [407, 225],
+      t: "Requests over a named pipe",
+      what: "Requests and answers, as JSON-RPC over a named pipe: open this file, group by type, give me the next page of rows. Never the dump itself, and never a huge result all at once.",
+      why: "This line keeps the heavy work away from the window. Only your own user can connect to the pipe, and each side notices when the other is gone.", more: ["process", "a007", "a016"] },
+    { id: "capture-target", a: "capture", b: "target", w: [[185, 434], [185, 556]], d: [185, 498], n: [[28, 178], [28, 736]], nd: [28, 480], both: true, l: "diagnostics channel",
+      t: "The runtime's diagnostics channel",
+      what: "HeapScope asks the .NET runtime inside your app to write a dump, to report its heap, or to stream counters and allocation samples.",
+      why: "This channel is part of .NET, so your app needs no changes. HeapScope must run as the same user as your app, or with more rights.", more: ["a010", "a021", "a014"] },
+    { id: "target-files", a: "target", b: "files", w: [[342, 606], [472, 606]], n: [[110, 736], [110, 652]], nd: [110, 705], l: "writes a full dump", la: "middle", lo: [407, 630],
+      t: "Your app's runtime writes the full dump",
+      what: "The memory of the whole process. The .NET runtime writes it, and your app is paused while it does.",
+      why: "The file has a temporary name until it is complete. So half a dump never looks like a good one.", more: ["arch"] },
+    { id: "capture-files", a: "capture", b: "files", w: [[342, 398], [407, 398], [407, 576], [472, 576]], d: [407, 498], n: [[44, 178], [44, 627], [64, 627]], nd: [44, 400], l: "gcdumps, traces", la: "middle", lo: [407, 476],
+      t: "HeapScope writes gcdumps and traces",
+      what: "A gcdump or a trace, which HeapScope writes from the events your app streams to it.",
+      why: "For a gcdump the runtime collects garbage first and then reports what survived. So a gcdump shows only what is really still in use, but no field values and no text.", more: ["snapshots", "a037"] },
+    { id: "files-loaders", a: "files", b: "loaders", w: [[557, 556], [557, 434]], d: [557, 498], n: [[110, 602], [110, 550]], nd: [110, 577], l: "reads",
+      t: "Only the worker reads a capture",
+      what: "The contents of the file. Only the worker reads them, the front end never does. For a field value or a text you ask to see, it goes back to the dump later.",
+      why: "A dump may come from anyone, so it is not trusted. HeapScope checks the sizes and counts a file claims before it believes them.", more: ["security", "snapshots"] },
+    { id: "dac-loaders", a: "dac", b: "loaders", w: [[721, 556], [721, 434]], d: [721, 498], n: [[202, 602], [202, 550]], nd: [202, 577], l: "helps read",
+      t: "The DAC finds the heap in a full dump",
+      what: "The loader runs this library to find the heap in the raw memory of a full dump.",
+      why: "Only .NET's own library knows the private layout of its build. It must match the exact .NET build your app ran on.", more: ["dac", "a017"] },
+    { id: "cache-storage", a: "storage", b: "cache", w: [[886, 434], [886, 556]], d: [886, 498], n: [[296, 550], [296, 602]], nd: [296, 577], both: true, l: "saves, reopens",
+      t: "Save once, reopen quickly",
+      what: "The saved graph: written after the first load, read on every later open.",
+      why: "The start of the file is written last, and only then does the file get its name. So a crash never leaves a cache that looks complete.", more: ["cache"] },
+    { id: "loaders-graph", a: "loaders", b: "graph", w: [[630, 368], [630, 326]], n: [[152, 502], [152, 472]], l: "builds",
+      t: "From a file to a graph",
+      what: "Every object's address, type, size and references, and the roots that keep objects alive.",
+      why: "Once the graph is built, most questions no longer need the dump.", more: ["graph", "a005"] },
+    { id: "storage-graph", a: "storage", b: "graph", w: [[857, 368], [857, 326]], n: [[279, 502], [279, 472]], both: true, 
+      t: "The same shape on disk and in memory",
+      what: "The arrays of the graph, laid out on disk exactly as they are in memory.",
+      why: "Nothing has to be converted, so reopening is quick. And on a machine with little memory, the file itself can stand in for it.", more: ["a015", "cache"] },
+    { id: "graph-analysis", a: "graph", b: "analysis", w: [[722, 264], [722, 222]], n: [[204, 424], [204, 390]], l: "read by",
+      t: "Plain arrays to walk",
+      what: "The arrays of the graph, to read. Objects are named by their number, and nothing is copied object by object.",
+      why: "Walking arrays is what makes it possible to answer questions about millions of objects while you wait.", more: ["a005", "graph"] },
+    { id: "analysis-worker", a: "analysis", b: "worker", w: [[722, 160], [722, 118]], n: [[204, 342], [204, 306]], l: "answers",
+      t: "Results stay here until you look",
+      what: "Rows and totals. They stay in the worker as numbers, and only the page you look at becomes text.",
+      why: "A list can have millions of rows. Sending all of them would fill the pipe and slow the window for rows nobody reads.", more: ["process"] },
+    { id: "worker-loaders", a: "worker", b: "loaders", w: [[500, 118], [500, 368]], d: [500, 243], n: [[80, 306], [80, 502]], nd: [80, 372], both: true,
+      t: "Read this file",
+      what: "The order to read a file, when no usable index cache exists for it. For a trace, the samples come back this way, without an object graph.",
+      why: "For a full dump the worker first sets aside the memory it expects to need, so other work does not count on the same memory.", more: ["memory", "a028"] },
+    { id: "worker-storage", a: "worker", b: "storage", w: [[944, 118], [944, 368]], d: [944, 243], n: [[328, 306], [328, 502]], nd: [328, 372], both: true,
+      t: "Is there a cache already?",
+      what: "The first question when a dump is opened: is there a valid index cache for exactly this file?",
+      why: "The cache must match the dump's size, time and content, its own checksums and your signature. If one of them is wrong, it is not used.", more: ["cache", "a036"] },
+    { id: "symbols-dac", a: "symbols", b: "dac", w: [[721, 726], [721, 626]], d: [721, 697], n: [[214, 736], [214, 652]], nd: [214, 705], off: true, l: "only if you allow it",
+      t: "A download you have to allow",
+      what: "When the DAC is nowhere on your machine, HeapScope asks for it. Out go its name and the build id, or time stamp and size, that identifies it. Back comes the DAC, which is kept in HeapScope's own folder for next time.",
+      why: "Downloads are off by default, and turning them on asks you first. The dump's contents are never sent.", more: ["a017", "dac"] },
+  ];
+
+  // An edge with a minus sign in front runs from its second box to its first.
+  const FLOWS = [
+    { id: "capture", t: "Capture and open a dump", steps: [
+      { t: "You ask for a capture", x: "Choose your app on the Processes page and press Capture dump, or run heapscope-cli capture. Both make the same request.", n: ["ui", "cli", "app"], e: ["ui-app", "cli-app"] },
+      { t: "HeapScope checks first", x: "May you capture this process? Is there room on the disk for the dump? If not, HeapScope says so now, and not halfway through.", n: ["app", "capture"], e: ["app-capture"] },
+      { t: "It asks the runtime in your app", x: "The request goes through the diagnostics channel that every modern .NET process has. Your app needs no changes.", n: ["capture", "target"], e: ["capture-target"] },
+      { t: "The runtime writes the dump", x: "Your app is paused while its memory is written, and then goes on. HeapScope also keeps a copy of the matching DAC beside the dump, so it can still be read after .NET is updated.", n: ["target", "files", "dac"], e: ["target-files"] },
+      { t: "The worker is asked to open it", x: "The request crosses the named pipe. If no worker is running yet, one is started now.", n: ["app", "worker"], e: ["app-worker"] },
+      { t: "Has this dump been opened before?", x: "The worker looks for an index cache that matches this file. The dump is new, so there is none.", n: ["worker", "storage", "cache"], e: ["worker-storage", "cache-storage"] },
+      { t: "The loader reads the dump", x: "With the help of the DAC, it finds every object on the heap, and the roots that keep objects alive.", n: ["worker", "loaders", "files", "dac"], e: ["worker-loaders", "files-loaders", "dac-loaders"] },
+      { t: "The graph is built and saved", x: "Millions of objects become a set of compact arrays. A copy goes to the index cache, so this work is done only once.", n: ["loaders", "graph", "storage", "cache"], e: ["loaders-graph", "-storage-graph", "cache-storage"] },
+      { t: "You see what fills the heap", x: "The analysis adds up objects and bytes by type. Only the rows on your screen cross the pipe.", n: ["graph", "analysis", "worker", "app", "ui", "cli"], e: ["graph-analysis", "analysis-worker", "-app-worker", "-ui-app", "-cli-app"] },
+    ] },
+    { id: "reopen", t: "Open it again", steps: [
+      { t: "You open the same dump", x: "The request goes to the worker, as it did the first time.", n: ["ui", "cli", "app", "worker"], e: ["ui-app", "cli-app", "app-worker"] },
+      { t: "The cache matches", x: "The worker compares the index cache with the dump, and checks its checksums and your signature. All of it fits.", n: ["worker", "storage", "cache"], e: ["worker-storage", "-cache-storage"] },
+      { t: "The graph is back", x: "The arrays come straight from the cache. The loader does not walk the dump again.", n: ["storage", "graph"], e: ["storage-graph"] },
+      { t: "The answers are there", x: "In the README's measurements, a 4.0 GB dump took 35 seconds or more to load the first time, and about 1 second to open again.", n: ["graph", "analysis", "worker", "app", "ui", "cli"], e: ["graph-analysis", "analysis-worker", "-app-worker", "-ui-app", "-cli-app"] },
+    ] },
+    { id: "live", t: "Watch allocations live", steps: [
+      { t: "You start a run on the Live page", x: "With Record allocations ticked, HeapScope watches the heap and samples what your app allocates.", n: ["ui", "app", "capture"], e: ["ui-app", "app-capture"] },
+      { t: "Your app streams events", x: "Its runtime sends counters, and about one sample for every 100 KB it allocates.", n: ["capture", "target"], e: ["-capture-target"] },
+      { t: "The samples go into a trace file", x: "They are written as they arrive, so the file is the record of the run.", n: ["capture", "files"], e: ["capture-files"] },
+      { t: "The worker follows the growing file", x: "The trace reader adds the samples up by time, type and call stack. No object graph is needed for this.", n: ["files", "loaders", "worker"], e: ["files-loaders", "-worker-loaders"] },
+      { t: "The page asks what is new", x: "The bars and the list of types grow while your app runs, usually less than a second behind it. The sizes are estimates, and the page says so.", n: ["worker", "app", "ui"], e: ["-app-worker", "-ui-app"] },
+    ] },
+    { id: "crash", t: "When the worker crashes", steps: [
+      { t: "The worker stops", x: "Say a damaged dump brings it down. The pipe breaks, and the shared layer notices at once.", n: ["worker", "app"], e: ["app-worker"] },
+      { t: "Your window stays open", x: "A banner says what happened. Requests that were running end with a plain message, and do not hang.", n: ["app", "ui"], e: ["-ui-app"] },
+      { t: "The next request starts a new worker", x: "You can also press Restart worker in the banner.", n: ["ui", "app", "worker"], e: ["ui-app", "app-worker"] },
+      { t: "Your snapshots come back", x: "They reopen from the index cache, not from the dump, so you can go on where you were.", n: ["worker", "storage", "cache", "graph"], e: ["worker-storage", "-cache-storage", "storage-graph"] },
+    ] },
+  ];
+
+  const nodeById = new Map(NODES.map(n => [n.id, n]));
+  const itemById = new Map([...NODES, ...EDGES].map(i => [i.id, i]));
+  const isEdge = i => "a" in i;
+  const map = document.getElementById("map");
+  const panel = document.getElementById("panel");
+  const flowBar = document.getElementById("flows");
+  const narrow = matchMedia("(max-width: 720px)");
+  const wide = matchMedia("(min-width: 1160px)");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const NS = "http://www.w3.org/2000/svg";
+  let flow = null, step = 0, shown = null, pinned = false, timer = 0;
+
+  function svg(name, attrs, parent, text) {
+    const el = document.createElementNS(NS, name);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    if (text !== undefined) el.textContent = text;
+    if (parent) parent.append(el);
+    return el;
+  }
+  function html(name, attrs, ...kids) {
+    const el = document.createElement(name);
+    for (const k in attrs) k === "onclick" ? el.addEventListener("click", attrs[k]) : el.setAttribute(k, attrs[k]);
+    el.append(...kids.filter(Boolean));
+    return el;
+  }
+
+  function rounded(p) {
+    let d = "M" + p[0];
+    for (let i = 1; i < p.length - 1; i++) {
+      const [q, c, r] = [p[i - 1], p[i], p[i + 1]];
+      const near = (from, to) => {
+        const len = Math.hypot(to[0] - from[0], to[1] - from[1]), k = Math.min(12, len / 2) / len;
+        return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
+      };
+      d += "L" + near(c, q) + "Q" + c + " " + near(c, r);
+    }
+    return d + "L" + p[p.length - 1];
+  }
+  function head(tip, from, size) {
+    const a = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+    const at = (back, side) => [tip[0] - back * Math.cos(a) - side * Math.sin(a), tip[1] - back * Math.sin(a) + side * Math.cos(a)].map(v => v.toFixed(1));
+    return "M" + tip + "L" + at(size, size * .5) + "L" + at(size, -size * .5) + "Z";
+  }
+
+  function draw() {
+    const small = narrow.matches, k = small ? "n" : "w";
+    map.replaceChildren();
+    map.classList.toggle("narrow", small);
+    const root = svg("svg", { viewBox: small ? "0 0 360 820" : "0 0 1000 800", role: "group", "aria-label": "Diagram of HeapScope's parts and the lines between them" }, map);
+    for (const z of ZONES) {
+      const [x, y, w, h] = z[k], g = svg("g", { class: "zone " + (z.c || "") }, root);
+      svg("rect", { x, y, width: w, height: h, rx: 8 }, g);
+      const right = z.end && small;
+      svg("text", { x: right ? x + w - 10 : x + (small ? 12 : 16), y: z.bottom ? y + h - (small ? 10 : 15) : y + (small ? 20 : 26), "text-anchor": right ? "end" : "start" }, g, z.t);
+    }
+    // Lines first in the drawing, so boxes cover their ends. The tab order is boxes, then lines: see the sort below.
+    const lines = svg("g", {}, root), boxes = svg("g", {}, root);
+    for (const e of EDGES) {
+      const p = e[k], size = small ? 8 : 10;
+      const dot = (small ? e.nd : e.d) || [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2];
+      const g = item(e, lines, "edge", "Line from " + nodeById.get(e.a).t + " to " + nodeById.get(e.b).t + ": " + e.t);
+      svg("path", { class: "hit", d: rounded(p), style: small ? "stroke-width:14" : "" }, g);
+      svg("path", { class: "line", d: rounded(p) }, g);
+      svg("path", { class: "head", d: head(p[p.length - 1], p[p.length - 2], size) }, g);
+      if (e.both) svg("path", { class: "head", d: head(p[0], p[1], size) }, g);
+      svg("circle", { class: "hitdot", cx: dot[0], cy: dot[1], r: small ? 13 : 15 }, g);
+      svg("circle", { class: "dot", cx: dot[0], cy: dot[1], r: small ? 4.5 : 5 }, g);
+      if (e.l && !small) {
+        const at = e.lo || [dot[0] + 13, dot[1] + 4.5];
+        const inside = (at[1] < 456 && (at[0] < 358 || at[0] > 456));
+        svg("text", { class: "lab" + (inside ? " in" : ""), x: at[0], y: at[1], "text-anchor": e.la || "start" }, g, e.l);
+      }
+    }
+    for (const n of NODES) {
+      const [x, y, w, h] = n[k], g = item(n, boxes, "node", n.t + ", box");
+      svg("rect", { class: "box", x, y, width: w, height: h, rx: 6 }, g);
+      const sub = small && "ns" in n ? n.ns : n.s, cy = y + h / 2, tx = small ? x + w / 2 : x + 41, anchor = small ? "middle" : "start";
+      if (!small) {
+        const icon = svg("g", { class: "icon", transform: "translate(" + (x + 12) + " " + (cy - 10) + ")" }, g);
+        svg("path", { class: "tint", d: ICONS[n.id][0] }, icon);
+        svg("path", { class: "ink", d: ICONS[n.id][1] }, icon);
+      }
+      svg("text", { class: "t", x: tx, y: cy + (sub ? (small ? -2 : -3) : 5), "text-anchor": anchor }, g, small && n.nt ? n.nt : n.t);
+      if (sub) svg("text", { class: "s", x: tx, y: cy + (small ? 13 : 17), "text-anchor": anchor }, g, sub);
+    }
+    mark();
+  }
+
+  function item(i, parent, cls, label) {
+    const g = svg("g", { class: cls + (i.off ? " off" : ""), "data-id": i.id, tabindex: 0, role: "button", "aria-label": label }, parent);
+    g.addEventListener("pointerenter", ev => {
+      if (ev.pointerType !== "mouse" || pinned) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => show(i), 70);
+    });
+    g.addEventListener("pointerleave", ev => { if (ev.pointerType === "mouse") clearTimeout(timer); });
+    g.addEventListener("focus", () => { if (g.matches(":focus-visible")) { pinned = false; show(i); } });
+    g.addEventListener("click", () => {
+      clearTimeout(timer);
+      if (pinned && shown === i) { close(); return; }
+      pinned = true;
+      show(i);
+      reveal([i.id]);
+    });
+    g.addEventListener("keydown", ev => {
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      ev.preventDefault();
+      pinned = true;
+      show(i);
+      panel.focus({ preventScroll: true });
+    });
+    return g;
+  }
+
+  // Marks what the panel talks about: one box or line with its neighbors, or a step's boxes and lines.
+  function mark() {
+    const on = new Set(), near = new Set(), back = new Set();
+    if (shown) {
+      on.add(shown.id);
+      if (isEdge(shown)) { near.add(shown.a); near.add(shown.b); }
+      else for (const e of EDGES) if (e.a === shown.id || e.b === shown.id) { near.add(e.id); near.add(e.a === shown.id ? e.b : e.a); }
+    } else if (flow) {
+      const s = flow.steps[step];
+      s.n.forEach(id => on.add(id));
+      s.e.forEach(id => { const r = id[0] === "-"; id = r ? id.slice(1) : id; on.add(id); if (r) back.add(id); });
+    }
+    map.classList.toggle("busy", on.size > 0);
+    map.classList.toggle("flowing", !shown && !!flow);
+    for (const g of map.querySelectorAll("[data-id]")) {
+      const id = g.dataset.id;
+      g.classList.toggle("on", on.has(id));
+      g.classList.toggle("near", !on.has(id) && near.has(id));
+      g.classList.toggle("back", back.has(id));
+      g.setAttribute("aria-pressed", String(pinned && !!shown && shown.id === id));
+    }
+  }
+
+  function links(keys) {
+    return html("ul", { class: "more" }, ...keys.map(k => html("li", {}, html("a", { href: REPO + DOC[k][1] }, DOC[k][0]))));
+  }
+  function closer(label) { return html("button", { class: "x", type: "button", "aria-label": label, onclick: close }, "\u00d7"); }
+
+  function show(i) {
+    shown = i;
+    const edge = isEdge(i);
+    panel.className = "panel";
+    panel.replaceChildren(
+      closer(flow ? "Back to the step" : "Close the description"),
+      html("div", { class: "kind" }, edge ? nodeById.get(i.a).t + (i.both ? " \u2194 " : " \u2192 ") + nodeById.get(i.b).t : "Box"),
+      html("h2", {}, i.t),
+      html("h3", {}, edge ? "What crosses this line" : "What it is"), html("p", {}, i.what),
+      html("h3", {}, "Why it is built this way"), html("p", {}, i.why),
+      html("h3", {}, "Read more"), links(i.more),
+      flow ? html("div", { class: "nav" }, html("button", { class: "btn", type: "button", onclick: close }, "Back to step " + (step + 1)))
+           : html("p", { class: "hint" }, pinned ? "Kept open. Press Escape or choose it again to let go." : "Click, tap or press Enter to keep this open."));
+    panel.scrollTop = 0;
+    settle();
+  }
+
+  function rest() {
+    shown = null;
+    pinned = false;
+    panel.className = "panel rest";
+    panel.replaceChildren(
+      html("h2", {}, "Look around"),
+      html("p", {}, "Point at a box or a line to see what it is, what crosses it, and why it is built that way. Every line has a small circle that is easy to hit."),
+      html("p", { style: "margin-top:12px" }, "With the keyboard, press Tab to move along, and Enter to open a description."),
+      html("p", { style: "margin-top:12px" }, "Or follow one of the flows above, step by step."));
+    settle();
+  }
+
+  function showStep(n, move) {
+    step = n;
+    shown = null;
+    pinned = false;
+    const s = flow.steps[n], last = n === flow.steps.length - 1;
+    const next = html("button", { class: "btn primary", type: "button", onclick: () => last ? choose(null) : showStep(n + 1, true) }, last ? "Finish" : "Next");
+    const prev = html("button", { class: "btn", type: "button", onclick: () => showStep(n - 1, true) }, "Back");
+    prev.disabled = n === 0;
+    const bar = html("div", { class: "bar", "aria-hidden": "true" }, html("i", { style: "width:" + 100 * (n + 1) / flow.steps.length + "%" }));
+    const had = panel.contains(document.activeElement);
+    panel.className = "panel";
+    panel.replaceChildren(closer("Leave this flow"), html("div", { class: "kind" }, flow.t + ", step " + (n + 1) + " of " + flow.steps.length), bar,
+      html("h2", {}, s.t), html("p", {}, s.x), html("div", { class: "nav" }, prev, next));
+    panel.scrollTop = 0;
+    if (had) next.focus({ preventScroll: true });
+    settle();
+    if (move) reveal(s.n);
+  }
+
+  function choose(f) {
+    flow = f;
+    for (const b of flowBar.children) b.setAttribute("aria-pressed", String(b.dataset.flow === (f ? f.id : "")));
+    if (f) showStep(0, true); else rest();
+  }
+
+  function close() {
+    const from = shown, inside = panel.contains(document.activeElement);
+    if (shown && flow) showStep(step, false);
+    else if (flow) choose(null);
+    else rest();
+    if (inside && from) map.querySelector('[data-id="' + from.id + '"]').focus({ preventScroll: true });
+  }
+
+  function settle() {
+    document.body.classList.toggle("sheet", !wide.matches && !panel.classList.contains("rest"));
+    mark();
+  }
+
+  // On a small screen the panel covers the bottom, so what it talks about is scrolled into the part above it.
+  function reveal(ids) {
+    if (wide.matches) return;
+    const boxes = ids.map(id => map.querySelector('[data-id="' + id + '"]').getBoundingClientRect());
+    const top = Math.min(...boxes.map(b => b.top)), bottom = Math.max(...boxes.map(b => b.bottom));
+    const from = Math.max(0, document.querySelector(".top").getBoundingClientRect().bottom) + 12, to = innerHeight - panel.offsetHeight - 12;
+    if (top >= from && bottom <= to) return;
+    const by = bottom - top > to - from ? top - from : (top + bottom) / 2 - (from + to) / 2;
+    scrollBy({ top: by, behavior: calm.matches ? "auto" : "smooth" });
+  }
+
+  for (const f of [null, ...FLOWS]) {
+    flowBar.append(html("button", { class: "btn", type: "button", "data-flow": f ? f.id : "", "aria-pressed": "false", onclick: () => choose(f) }, f ? f.t : "Look around"));
+  }
+  map.addEventListener("pointerleave", () => {
+    clearTimeout(timer);
+    if (pinned) return;
+    if (flow && shown) showStep(step, false);
+  });
+  document.addEventListener("keydown", ev => {
+    if (ev.key === "Escape" && (shown || flow)) close();
+    if (!flow || shown || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (ev.key === "ArrowRight" && step < flow.steps.length - 1) showStep(step + 1, true);
+    if (ev.key === "ArrowLeft" && step > 0) showStep(step - 1, true);
+  });
+  narrow.addEventListener("change", draw);
+  wide.addEventListener("change", settle);
+
+  const text = document.getElementById("astext");
+  const part = (title, list) => text.append(html("h3", {}, title), html("dl", {}, ...list.flatMap(i => [
+    html("dt", {}, isEdge(i) ? nodeById.get(i.a).t + " to " + nodeById.get(i.b).t + ": " + i.t : i.t), html("dd", {}, i.what + " " + i.why)])));
+  part("Boxes", NODES);
+  part("Lines", EDGES);
+
+  draw();
+  function fromAddress() {
+    const id = location.hash.slice(1), f = FLOWS.find(x => "flow-" + x.id === id);
+    if (wide.matches && (f || itemById.has(id))) flowBar.scrollIntoView();
+    if (f) choose(f);
+    else if (itemById.has(id)) { choose(null); pinned = true; show(itemById.get(id)); reveal([id]); }
+    else if (!flow && !shown) choose(null);
+  }
+  addEventListener("hashchange", fromAddress);
+  fromAddress();
+})();
+</script>
+</body>
+</html>
