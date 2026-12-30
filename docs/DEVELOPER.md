@@ -705,7 +705,7 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
 - CI (`.github/workflows/ci.yml`, sprints 2.3.5, 2.3.6 and 3.6) runs on every PR into `develop` or `main` and on demand,
   on GitHub's hosted runners. Since 2026-11-17 it runs once per change: a PR's run tests the merge of the change into
   its target, which is what lands, so the push that merges it runs nothing. A PR that changes only Markdown files and
-  `docs/` (but not `docs/containers.md` or `docs/memory-check.yml`, which jobs run, so they count as code) runs the Linux job's tests (they check every Markdown file's links and text rules, and the info texts) and
+  `docs/` (but not `INSTALL.md`, `docs/containers.md`, `docs/memory-check.yml` or `docs/cli-output.md`, which jobs run or check, so they count as code) runs the Linux job's tests (they check every Markdown file's links and text rules, and the info texts) and
   skips the Windows, heavy and package jobs and the Linux fixture dump; the first job ("What changed") decides from the
   PR's file list. The last job, "CI passed", passes when every job passed (or, for a docs-only change, passed or was
   skipped), and is the one check the ruleset requires: a skipped matrix job never creates its named checks, so

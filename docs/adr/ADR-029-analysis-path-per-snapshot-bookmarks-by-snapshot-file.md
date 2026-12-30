@@ -20,4 +20,4 @@
   grid was shared by the paths and re-queried for the selected snapshot; since ADR-044 each open snapshot has a workspace
   of its own, its types grid included, and the worker keeps the shown snapshot's result sets first. Every change to the bookmarks file re-reads it
   under a lock file, so two HeapScope windows keep each other's marks (review H3). Several analyses side by side
-  (analysis tabs) are a Phase 4 candidate: the branching path covers coming back to an earlier one without more result sets. Bookmarks are not matched to objects of another dump.
+  (analysis tabs) came in sprint 4.10 (ADR-045); until then the branching path covered coming back to an earlier one. Bookmarks are not matched to objects of another dump.

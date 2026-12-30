@@ -82,7 +82,7 @@ public enum IndexSection
     /// <summary>Dominators sidecar: the dominator tree's row offsets, one per object plus two (the virtual root's and the end).</summary>
     DominatorChildStarts = 23,
 
-    /// <summary>Dominators sidecar: the dominator tree's children, each vertex's largest retained size first.</summary>
+    /// <summary>Dominators sidecar: the dominator tree's children, each vertex's in object index order.</summary>
     DominatorChildren = 24,
 }
 

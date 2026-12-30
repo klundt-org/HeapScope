@@ -39,7 +39,7 @@ public interface ISnapshot : IDisposable
 
     /// <summary>
     /// Takes a lease for the duration of a query (ARCHITECTURE.md 6.5). Spans over the graph must not be used after the
-    /// lease is disposed. Disposing the snapshot waits for outstanding leases.
+    /// lease is disposed. Disposing the snapshot returns at once; its memory is released when the last lease is disposed.
     /// </summary>
     SnapshotLease AcquireLease();
 

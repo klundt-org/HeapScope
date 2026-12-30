@@ -1,5 +1,5 @@
-5.5.2: A full dump on Linux could fail by chance.
+5.5.3: Downloads ask for the missing DAC only.
 
-- Fixed: about 1 in 700 full dumps of a .NET 8 or 9 app on Linux failed, and the message wrongly blamed the output folder. HeapScope now tries once more by itself, and says what happened if that fails too.
+- Fixed: with --allow-symbol-server, or downloads turned on in the settings, HeapScope could ask Microsoft's symbol server for other modules of a dump too, by name. It now asks only for the DAC, and only when it is missing. Downloads are off by default, and a dump's contents were never sent.
 
 All release notes: https://github.com/klundt-org/HeapScope/blob/main/RELEASE-NOTES.md

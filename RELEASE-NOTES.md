@@ -8,7 +8,8 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 | Version | Released |
 |---|---|
-| 5.5.2 | 2026-12-28, `v5.5.2` |
+| 5.5.3 | 2026-12-30, `v5.5.3` |
+| 5.5.2 | 2026-12-29, `v5.5.2` |
 | 5.5.1 | 2026-12-26, `v5.5.1` |
 | 5.5.0 | 2026-12-25, `v5.5.0` |
 | 5.3.1 | 2026-12-24, `v5.3.1` |
@@ -27,6 +28,12 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 | 2.2.0 | 2026-10-25, `v2.2.0` |
 
 Everything else was built on `develop` and first shipped in the next release above it.
+
+## 5.5.3: Downloads ask for the missing DAC only
+
+- **Fixed: with Download missing DACs from Microsoft turned on, HeapScope could ask Microsoft's symbol server for more than the DAC.** A request could
+  name any module of the dump, your own libraries included, even when the DAC was already on your computer. HeapScope now asks only when the DAC is
+  missing, and only for the DAC. The setting is off by default, and a dump's contents were never sent.
 
 ## 5.5.2: A full dump on Linux could fail by chance
 

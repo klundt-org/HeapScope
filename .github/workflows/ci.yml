@@ -71,9 +71,9 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
           count=$(printf '%s\n' "$files" | grep -c . || true)
-          # docs/containers.md and docs/memory-check.yml are run by jobs below (build/container-dump.sh, build/check-memory-workflow.sh), so they
-          # count as code.
-          other=$(printf '%s\n' "$files" | grep -vE '(\.md$|^docs/)' || true; printf '%s\n' "$files" | grep -xE 'docs/(containers\.md|memory-check\.yml)' || true)
+          # Jobs below run docs/containers.md, docs/memory-check.yml and INSTALL.md (build/container-dump.sh, build/check-memory-workflow.sh,
+          # build/check-install-steps.sh), and an integration test compares docs/cli-output.md, so they count as code.
+          other=$(printf '%s\n' "$files" | grep -vE '(\.md$|^docs/)' || true; printf '%s\n' "$files" | grep -xE '(INSTALL\.md|docs/(cli-output\.md|containers\.md|memory-check\.yml))' || true)
           if [ "$count" -eq 0 ] || [ "$count" -ge 3000 ] || [ -n "$other" ]; then
             echo "$count files; not only docs, so every job runs. For example:"
             printf '%s\n' "$other" | head -5

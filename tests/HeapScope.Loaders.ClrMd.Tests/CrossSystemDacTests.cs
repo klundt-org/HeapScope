@@ -100,6 +100,7 @@ public sealed class CrossSystemDacTests : IDisposable
             .Message.ShouldBe(DacLocator.OtherSystemNotDownloaded(OSPlatform.Linux, OSPlatform.Windows, null));
 
         locator.Asked.ShouldContain(a => a.Name == "mscordaccore.dll" && a.Platform == OSPlatform.Linux && a.BuildId.Length > 0);
+        locator.Asked.ShouldAllBe(a => a.Name == "mscordaccore.dll", "no other module's name leaves this machine");
     }
 
     [Fact]
