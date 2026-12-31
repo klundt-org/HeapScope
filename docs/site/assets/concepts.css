@@ -1,0 +1,92 @@
+/*
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+*/
+.small-lead { margin: 10px 0 24px; }
+.play { display: grid; gap: 24px 48px; align-items: start; }
+.graph { max-width: 580px; }
+.graph svg { display: block; width: 100%; height: auto; font-family: var(--font); overflow: visible; }
+.lost { fill: none; stroke: var(--strong); stroke-dasharray: 5 5; }
+.lostt { fill: var(--subtle); font-size: 12px; font-weight: 600; }
+.obj { cursor: pointer; outline: none; }
+.obj .box { fill: var(--surface); stroke: var(--strong); stroke-width: 1.2; }
+.obj.root .box { fill: var(--bar1); stroke: var(--accent); }
+.obj .t { fill: var(--text); font-size: 13.5px; font-weight: 650; letter-spacing: -.01em; }
+.obj .s { fill: var(--subtle); font-size: 12px; }
+.obj.root .s { fill: var(--text); }
+.hold .line { fill: none; stroke: var(--strong); stroke-width: 1.8; }
+.hold .head { fill: var(--strong); }
+.obj *, .hold * { transition: opacity .15s, fill .15s, stroke .15s; }
+.busy .obj:not(.kept):not(.way), .busy .hold:not(.kept):not(.way) { opacity: .42; }
+.obj.way .box { stroke: var(--accent); stroke-width: 2.4; }
+.obj.kept .box { fill: var(--path); stroke: var(--path-line); }
+.obj.kept .t, .obj.kept .s { fill: var(--path-text); }
+.obj.self .box { stroke-width: 3; }
+.obj.self:not(.kept) .box { stroke: var(--accent); }
+.hold.kept .line { stroke: var(--path-line); stroke-width: 2.4; }
+.hold.kept .head { fill: var(--path-line); }
+.hold.way .line { stroke: var(--accent); stroke-width: 3; }
+.hold.way .head { fill: var(--accent); }
+.obj:focus-visible .box { stroke: var(--accent); stroke-width: 4; }
+
+.keys, .parts { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 24px; color: var(--subtle); font-size: .88rem; }
+.keys li, .parts li { display: flex; align-items: center; gap: 8px; margin: 0; }
+.keys i, .parts i { flex: none; width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--strong); }
+.item .parts { padding: 0; }
+.item .parts li { margin: 0; }
+.k-root { background: var(--bar1); }
+.keys .k-on { background: var(--path); border-color: var(--path-line); }
+.keys .k-path { border: 2.5px solid var(--accent); }
+
+.tell { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 22px; display: grid; gap: 12px; align-content: start; min-height: 316px; }
+.tell dl { margin: 0; }
+.tell dt { color: var(--subtle); font-size: .88rem; font-weight: 600; }
+.tell dd { margin: 0 0 10px; }
+
+.astext { margin-top: 28px; border: 1px solid var(--border); border-radius: 8px; padding: 0 22px; }
+.astext summary { cursor: pointer; font-weight: 600; padding: 14px 0; }
+.astext dl { margin: 0 0 20px; }
+.astext dt { font-weight: 600; margin-top: 12px; }
+.astext dd { margin: 2px 0 0; color: var(--subtle); max-width: 80ch; }
+.after { margin-top: 16px; }
+
+.stack { display: flex; gap: 2px; height: 34px; max-width: 72ch; }
+.stack i { display: block; border-radius: 3px; border: 1px solid var(--strong); }
+.s1 { background: var(--path); }
+.s2 { background: var(--bar1); }
+.s3 { background: var(--bar2); }
+.s4 { background: var(--rail); }
+
+.item .gens { list-style: none; padding: 0; display: grid; gap: 26px; }
+.gens li { position: relative; display: grid; align-content: start; border: 1px solid var(--strong); border-radius: 6px; padding: 10px 16px; }
+.item .gens li { margin: 0; }
+.gens li + li::before { content: ""; position: absolute; left: 32px; top: -27px; height: 26px; border-left: 3px solid var(--strong); }
+.gens li:last-child { background: var(--bar1); border-color: var(--accent); }
+.gens span { font-size: .9rem; color: var(--subtle); }
+.gens li:last-child span { color: inherit; }
+@media (min-width: 760px) {
+  .item .gens { grid-template-columns: repeat(3, 1fr); gap: 36px; }
+  .gens li + li::before { left: -37px; top: 50%; width: 36px; height: 0; border-left: 0; border-top: 3px solid var(--strong); }
+}
+@media (min-width: 960px) { .play { grid-template-columns: minmax(0, 580px) minmax(0, 1fr); } }
+@media (max-width: 959.98px) { .tell { min-height: 270px; } }

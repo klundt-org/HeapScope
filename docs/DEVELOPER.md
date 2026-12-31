@@ -293,6 +293,12 @@ dotnet test --solution HeapScope.sln
   of the README. By hand: not in CI, and no test compares pictures. After a change to the look, copy the README's ten
   pictures to `docs/images/`: `09-inspections` as `inspections`, `08-why-alive-diagram` as `why-alive`, `10-retainers` as
   `retainers`, `11-compare` as `compare` and `13-live` as `live`, each with `-light` and `-dark`.
+  The website's walkthrough (`docs/site/first-leak.html`) also shows two crops, `learn-start` and `learn-capture`, which the run does
+  not make: its Processes rows are made up, and none is the sample's. Take them from the app itself, at twice the size, once per theme (`--Ui:Theme Light`
+  and `Dark`), with `HEAPSCOPE_DATA_FOLDER` set to an empty folder. `learn-start`: on the Learn page choose the first lesson, make the window just
+  tall enough for the navigation, and crop the navigation, the list and Start lesson. `learn-capture`: press Start lesson, sort the processes by Kind so
+  that the sample is the first row, select it, and crop from the page's title down to that row and left of the Command line column.
+  Below and right of that are the real processes and folders of your machine: look at the crop before it goes into `docs/images/`.
 - Live smoke run: `HeapScope --smoke-live 1800` charts 1,800 made-up samples on the Live page as fast as it can
   (no process, no timeline file) and exits with the same codes as the other smoke runs.
   `HeapScope --smoke-live-process <pid>` (4.3) watches a real .NET process for 30 s, records its allocations and checks the
@@ -865,6 +871,9 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
      the three files, `winget validate --manifest <folder>` checks them, and they go into one pull request to
      microsoft/winget-pkgs, under `manifests/r/RayKlundt/HeapScope/X.Y.Z/`. The first one also asks the owner to accept
      Microsoft's contributor agreement.
+  10. The website: `gh workflow run pages.yml --ref main` puts `docs/site` on https://klundt-org.github.io/HeapScope. It refuses a version that
+     is not released, since the download page links to its files. The version on that page is raised with `<Version>` (`ReleaseNotesTests`).
+     `bash build/site.sh <empty folder>` makes the same folder here, to look at first; CI makes it on every PR.
 - SkiaSharp native libraries (ADR-038, 2026-10-30): `.github/workflows/skia-native.yml` builds `libSkiaSharp` for win-x64,
   linux-x64 and macOS (one universal library for both macOS runtimes) from SkiaSharp's sources at a pinned commit, with
   only `skia_use_dng_sdk` and `skia_use_piex` off; it checks each library (`build/check-no-dng.sh`) and attests the set.

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<!--
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What am I looking at? HeapScope in plain words</title>
+<meta name="description" content="Roots, why alive, retained size, generations and unreachable objects, explained in plain words with a picture you can point at.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+<link rel="stylesheet" href="assets/concepts.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="28" height="28">HeapScope</a>
+  <nav aria-label="Pages"><a href="index.html">What it does</a><a href="first-leak.html">First leak</a><a href="concepts.html" aria-current="page">Concepts</a><a href="privacy.html">Privacy</a><a href="architecture.html">How it works</a><a href="get-it.html">Get it</a></nav>
+</div></header>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <h1>What am I looking at?</h1>
+    <p class="lead">HeapScope uses a few words again and again: root, why alive, retained size, generation, unreachable. Here is what they mean. You do not need to know how .NET memory works.</p>
+  </section>
+
+  <section class="first border" id="try">
+    <h2>The whole idea in one picture</h2>
+    <p class="lead small-lead">The two boxes at the top are roots, where .NET starts looking. Every other box is an object, and an arrow means "holds on to". Point at a box, tap it, or reach it with Tab.</p>
+    <div class="play">
+      <div><div id="graph" class="graph"></div>
+        <ul class="keys" aria-label="Colors">
+          <li><i class="k-root"></i>Root</li><li><i class="k-on"></i>What goes if this box goes</li><li><i class="k-path"></i>Why it is alive</li>
+        </ul>
+      </div>
+      <div class="tell" id="tell" tabindex="-1" aria-live="polite"></div>
+    </div>
+    <noscript><p>This picture needs JavaScript. The sections below explain the same words.</p></noscript>
+    <details class="astext" id="astext"><summary>The picture as text</summary></details>
+    <p class="small subtle after">A made-up app with round numbers. The numbers further down come from real captures.</p>
+  </section>
+  <section class="item" id="roots">
+    <div class="head"><h2>Roots</h2></div>
+    <div class="body">
+      <p>A root is something .NET holds on to by itself. When it cleans up, it starts at the roots and follows every reference. What it can reach stays. The rest can go.</p>
+      <p>The roots you will meet most:</p>
+      <ul>
+        <li><b>A static field.</b> It normally lives as long as the app, so many leaks start here.</li>
+        <li><b>A local variable</b> that a running method still uses.</li>
+        <li><b>A GC handle,</b> which .NET or a library uses to keep an object in place or alive. Weak handles are the exception: they keep nothing alive.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="item" id="why-alive">
+    <div class="head"><h2>Why alive</h2></div>
+    <div class="body">
+      <p>The chain from a root down to your object. It answers the question behind every leak: who is still holding this?</p>
+      <p>Read it from the top. Look for the first step that should have let go. That is where to look in your code, often far from the code that made the object.</p>
+      <p>Steps inside .NET fold into a dashed line, so your own types stand out.</p>
+      <a class="shot" href="../images/why-alive-light.png" aria-label="Open this picture in full size"><picture><source media="(prefers-color-scheme: dark)" srcset="../images/why-alive-dark.png"><img src="../images/why-alive-light.png" width="2880" height="1800" loading="lazy" alt="The Why alive diagram: a static field at the top, the publisher types in the middle, and 4,000 LeakySubscriber objects at the bottom."></picture></a>
+      <p class="small subtle">In HeapScope: open a type or an object and press <b>Why alive</b>. In a terminal: <code>heapscope-cli paths</code>.</p>
+    </div>
+  </section>
+  <section class="item" id="retained">
+    <div class="head"><h2>Retained size</h2></div>
+    <div class="body">
+      <p>An object has two sizes. <b>Bytes</b> is the object itself. <b>Retained</b> is what would go with it: the object, and everything that only it keeps alive.</p>
+      <p>This is one cache entry from HeapScope's sample app. It is 32 bytes, and it retains 180:</p>
+      <figure>
+        <div class="stack" aria-hidden="true"><i style="flex:32" class="s1"></i><i style="flex:88" class="s2"></i><i style="flex:36" class="s3"></i><i style="flex:24" class="s4"></i></div>
+        <ul class="parts"><li><i class="s1"></i>The entry itself: 32</li><li><i class="s2"></i>Its data, an array: 88</li><li><i class="s3"></i>Its name, a string: 36</li><li><i class="s4"></i>The object that holds the name: 24</li></ul>
+      </figure>
+      <p>So a small object can hold a lot. Sort by Retained when you want to know what to remove, not by Bytes.</p>
+      <p><b>Shared things count for neither.</b> When two objects hold the same third one, letting go of just one of them frees nothing. Its size shows up at the closest object that all the ways to it pass through.</p>
+      <p>For a whole type, the Retained column says "at least this much". <b>Objects retained by this set</b> gives the exact number.</p>
+      <a class="shot" href="../images/retainers-light.png" aria-label="Open this picture in full size"><picture><source media="(prefers-color-scheme: dark)" srcset="../images/retainers-dark.png"><img src="../images/retainers-light.png" width="2880" height="1800" loading="lazy" alt="The Retainers tab: a chart where a wider bar holds more, over a tree of the objects that retain the most."></picture></a>
+      <p class="small subtle">In HeapScope: the <b>Retainers</b> tab, or tick <b>Retained sizes</b> above the list of types. In a terminal: <code>heapscope-cli retainers</code>. <a href="first-leak.html#types">See it find a leak</a></p>
+    </div>
+  </section>
+  <section class="item" id="generations">
+    <div class="head"><h2>Generations</h2></div>
+    <div class="body">
+      <p>.NET sorts objects by age, because most objects are needed for a moment only. It cleans up the young ones often and the old ones rarely.</p>
+      <ol class="gens"><li><b>Gen0</b><span>New objects</span></li><li><b>Gen1</b><span>Survived a cleanup</span></li><li><b>Gen2</b><span>Survived again</span></li></ol>
+      <p>Some objects live apart:</p>
+      <dl class="facts">
+        <div><dt>LOH</dt><dd>Large objects, by default from 85,000 bytes up.</dd></div>
+        <div><dt>POH</dt><dd>Objects made with a promise that they never move.</dd></div>
+        <div><dt>Frozen</dt><dd>Objects that are never cleaned up, such as text written in your code.</dd></div>
+      </dl>
+      <p>Being in Gen2 is not a problem by itself: a good cache lives there too. What matters is Gen2 that <b>keeps growing</b> between two dumps. In the sample's dump, all 2,000 entries of the leaking cache are in Gen2.</p>
+      <p class="small subtle">In HeapScope: tick <b>Generations</b> above the list of types, or in Compare. It needs a full dump. A gcdump does not record generations.</p>
+    </div>
+  </section>
+  <section class="item" id="unreachable">
+    <div class="head"><h2>Unreachable objects</h2></div>
+    <div class="body">
+      <p>Objects that no root reaches. Usually they are garbage that .NET has not cleaned up yet, and it will. Some are held only weakly, which does not keep them.</p>
+      <p><b>They are not your leak.</b> A leak is the opposite: an object you are done with that a root still reaches.</p>
+      <p>A full dump counts them, so a heap can look bigger than it is. In the sample's dump they are 28 of 12,013 objects. A gcdump cleans up first, so it holds only what survived.</p>
+      <p class="small subtle">In HeapScope: press <b>Unreachable objects</b> above the list of types. It needs a full dump.</p>
+    </div>
+  </section>
+  <section class="item" id="words">
+    <div class="head"><h2>Other words you will meet</h2></div>
+    <div class="body">
+      <dl class="facts">
+        <div><dt>Heap</dt><dd>The memory where .NET keeps your app's objects.</dd></div>
+        <div><dt>Dump, or snapshot</dt><dd>A copy of a process's memory at one moment, in a file. HeapScope calls an open one a snapshot.</dd></div>
+        <div><dt>gcdump</dt><dd>A smaller kind of snapshot: objects, sizes and references, without the values. <a href="privacy.html#files">What each file holds</a></dd></div>
+        <div><dt>Garbage collection, GC</dt><dd>The cleanup: .NET frees the objects that no root reaches.</dd></div>
+        <div><dt>Dominator</dt><dd>The closest object that every way from a root to your object passes through. The Retainers tab puts each object under its dominator.</dd></div>
+        <div><dt>Finding</dt><dd>What an inspection reports. It is a lead to check, not a verdict.</dd></div>
+      </dl>
+      <div class="actions"><a class="btn primary" href="first-leak.html">Find your first leak</a><a class="btn" href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">Read the user guide</a></div>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer class="foot"><div class="wrap small">
+  <p>Powered by <a href="https://github.com/klundt-org/HeapScope">HeapScope</a> by Ray Klundt.</p>
+  <p class="links"><a href="https://github.com/klundt-org/HeapScope/blob/main/LICENSE">License</a><a href="https://github.com/klundt-org/HeapScope/blob/main/ADDITIONAL-TERMS.md">Additional terms</a><a href="https://github.com/klundt-org/HeapScope/blob/main/COMMERCIAL.md">Commercial licenses</a><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">User guide</a><a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">Getting help</a></p>
+</div></footer>
+<script>
+"use strict";
+for (const b of document.querySelectorAll("[data-copy]")) b.addEventListener("click", async () => {
+  const code = b.previousElementSibling.querySelector("code");
+  let ok = true;
+  try { await navigator.clipboard.writeText(code.textContent); }
+  catch { const s = getSelection(); s.selectAllChildren(code); ok = document.execCommand("copy"); if (ok) s.removeAllRanges(); }
+  b.textContent = ok ? "Copied" : "Select it";
+  setTimeout(() => { b.textContent = "Copy"; }, 1600);
+});
+</script>
+<script>
+"use strict";
+(function () {
+  const NODES = [
+    { id: "field", t: "Static field", s: "the cache", x: 9, y: 8, w: 174, root: true, say: "A root. A static field normally lives as long as the app, and so does all that it holds." },
+    { id: "local", t: "Local variable", s: "order", x: 194, y: 8, w: 104, root: true, say: "A root for now. When the method no longer needs this variable, it stops being one, and the order can go." },
+    { id: "cache", t: "Cache", b: 80, x: 55, y: 104, w: 82, say: "Small itself, but everything under it is alive because of it. This is what a leaking cache looks like." },
+    { id: "a", t: "Page A", b: 100, x: 9, y: 200, w: 82, say: "It retains its text, but not the logo: Page B holds the logo too." },
+    { id: "b", t: "Page B", b: 100, x: 101, y: 200, w: 82, say: "It holds the logo, but Page A does too. So removing Page B frees only Page B." },
+    { id: "text", t: "Text", b: 300, x: 9, y: 296, w: 82, say: "Only Page A holds it. If Page A goes, this goes too." },
+    { id: "logo", t: "Logo", b: 500, x: 101, y: 296, w: 82, say: "The largest object here, and two pages share it. So it counts for neither page, only for the cache above them both." },
+    { id: "order", t: "Order", b: 60, x: 202, y: 104, w: 88, say: "In use right now, and that is fine. It goes when the method is done with it." },
+    { id: "customer", t: "Customer", b: 90, x: 202, y: 200, w: 88, say: "Alive because the order holds it." },
+    { id: "old", t: "Old order", b: 60, x: 314, y: 104, w: 78, say: "No root reaches it. It is garbage that .NET has not cleaned up yet." },
+    { id: "invoice", t: "Invoice", b: 120, x: 314, y: 200, w: 78, say: "Something does hold it, the old order. But no root reaches either of them, so both can go." },
+  ];
+  const EDGES = [["field", "cache"], ["cache", "a"], ["cache", "b"], ["a", "text"], ["a", "logo"], ["b", "logo"], ["local", "order"], ["order", "customer"], ["old", "invoice"]];
+  const by = new Map(NODES.map(n => [n.id, n])), H = 50, roots = NODES.filter(n => n.root);
+  const graph = document.getElementById("graph"), tell = document.getElementById("tell");
+  let shown = null, pinned = false, timer = 0;
+
+  // Everything the roots reach when one box is taken away, with how it was reached.
+  function reach(without) {
+    const from = new Map(), queue = roots.filter(r => r.id !== without).map(r => r.id);
+    queue.forEach(id => from.set(id, null));
+    for (let i = 0; i < queue.length; i++) for (const [a, b] of EDGES) if (a === queue[i] && b !== without && !from.has(b)) { from.set(b, a); queue.push(b); }
+    return from;
+  }
+  // Every way from a root down to one box.
+  function ways(id) {
+    const above = EDGES.filter(e => e[1] === id && all.has(e[0]));
+    return above.length ? above.flatMap(e => ways(e[0]).map(w => [...w, id])) : [[id]];
+  }
+  const all = reach(null);
+  for (const n of NODES) {
+    const left = reach(n.id);
+    n.alive = all.has(n.id);
+    n.kept = n.alive ? NODES.filter(o => all.has(o.id) && !left.has(o.id)).map(o => o.id) : [];
+    n.retained = n.kept.reduce((sum, id) => sum + (by.get(id).b || 0), 0);
+    n.paths = n.alive ? ways(n.id) : [];
+  }
+
+  function svg(tag, attrs, parent, text) {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text) e.textContent = text;
+    if (parent) parent.append(e);
+    return e;
+  }
+  function el(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const k in attrs) k === "onclick" ? e.addEventListener("click", attrs[k]) : e.setAttribute(k, attrs[k]);
+    e.append(...kids);
+    return e;
+  }
+  const num = n => n.toLocaleString("en-US") + " bytes";
+  const names = ids => ids.map(id => by.get(id).t).join(", ");
+
+  const box = svg("svg", { viewBox: "0 0 400 354", role: "group", "aria-label": "Two roots and nine objects" }, graph);
+  svg("rect", { class: "lost", x: 306, y: 74, width: 93, height: 186, rx: 8 }, box);
+  svg("text", { class: "lostt", x: 352.5, y: 93, "text-anchor": "middle" }, box, "Unreachable");
+  for (const [a, b] of EDGES) {
+    const p = by.get(a), c = by.get(b), x2 = c.x + c.w / 2, x1 = p.root ? x2 : p.x + p.w / 2, y1 = p.y + H, y2 = c.y, g = svg("g", { class: "hold", "data-hold": a + " " + b }, box);
+    const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len, bx = x2 - ux * 9, ey = y2 - uy * 9;
+    svg("path", { class: "line", d: "M" + x1 + " " + y1 + "L" + bx + " " + ey }, g);
+    svg("path", { class: "head", d: "M" + x2 + " " + y2 + "L" + (bx - uy * 5) + " " + (ey + ux * 5) + "L" + (bx + uy * 5) + " " + (ey - ux * 5) + "Z" }, g);
+  }
+  for (const n of NODES) {
+    const g = svg("g", { class: "obj" + (n.root ? " root" : ""), "data-obj": n.id, tabindex: 0, role: "button", "aria-pressed": "false", "aria-label": n.t + (n.b ? ", " + num(n.b) : ", root") }, box);
+    svg("rect", { class: "box", x: n.x, y: n.y, width: n.w, height: H, rx: 6 }, g);
+    svg("text", { class: "t", x: n.x + n.w / 2, y: n.y + 22, "text-anchor": "middle" }, g, n.t);
+    svg("text", { class: "s", x: n.x + n.w / 2, y: n.y + 39, "text-anchor": "middle" }, g, n.root ? n.s : num(n.b));
+    g.addEventListener("pointerenter", ev => { if (ev.pointerType !== "mouse" || pinned) return; clearTimeout(timer); timer = setTimeout(() => show(n), 70); });
+    g.addEventListener("pointerleave", () => clearTimeout(timer));
+    g.addEventListener("focus", () => { if (g.matches(":focus-visible")) { pinned = false; show(n); } });
+    const pin = () => { clearTimeout(timer); if (pinned && shown === n) { pinned = false; rest(); } else { pinned = true; show(n); } };
+    g.addEventListener("click", pin);
+    g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pin(); } });
+  }
+
+  function mark() {
+    graph.classList.toggle("busy", !!shown);
+    for (const g of graph.querySelectorAll("[data-obj]")) {
+      const id = g.dataset.obj, self = !!shown && id === shown.id;
+      g.classList.toggle("self", self);
+      g.classList.toggle("kept", !!shown && (self || shown.kept.includes(id)));
+      g.classList.toggle("way", !!shown && !self && shown.paths.some(w => w.includes(id)));
+      g.setAttribute("aria-pressed", String(pinned && self));
+    }
+    for (const g of graph.querySelectorAll("[data-hold]")) {
+      const [a, b] = g.dataset.hold.split(" ");
+      g.classList.toggle("way", !!shown && shown.paths.some(w => w.includes(a) && w[w.indexOf(a) + 1] === b));
+      g.classList.toggle("kept", !!shown && shown.kept.includes(a) && shown.kept.includes(b));
+    }
+  }
+  function facts(n) {
+    const kept = n.kept.filter(id => id !== n.id), rows = [];
+    if (!n.root) rows.push(["Bytes", num(n.b)]);
+    if (!n.root) rows.push(["Retained", n.alive ? num(n.retained) + (kept.length ? ": itself, " + names(kept) : ": only itself") : "Nothing: it is not alive"]);
+    if (n.root) rows.push(["Kept alive by it", names(kept)]);
+    if (!n.root) rows.push(["Why alive", n.alive ? n.paths.map(w => w.map(id => by.get(id).t).join(" \u2192 ")).join(", and also ") : "No root reaches it"]);
+    return rows;
+  }
+  function show(n) {
+    shown = n;
+    tell.replaceChildren(el("h3", {}, n.t), el("p", {}, n.say),
+      el("dl", {}, ...facts(n).flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])),
+      el("p", { class: "small subtle" }, pinned ? "Kept open. Press Escape or choose it again to let go." : "Click, tap or press Enter to keep this open."));
+    mark();
+  }
+  function rest() {
+    shown = null;
+    tell.replaceChildren(el("h3", {}, "Try the logo first"),
+      el("p", {}, "It is the largest object, and two pages hold it. Then look at Page A, Page B and the cache, and compare what each one retains."),
+      el("p", {}, "The two boxes on the right are garbage: no arrow leads to them from a root."));
+    mark();
+  }
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && shown) { pinned = false; rest(); } });
+  document.getElementById("astext").append(el("dl", {}, ...NODES.flatMap(n => [el("dt", {}, n.t + (n.root ? " (root)" : "")), el("dd", {}, n.say + " " + facts(n).map(([k, v]) => k + ": " + v + ".").join(" "))])));
+  rest();
+})();
+</script>
+</body>
+</html>
