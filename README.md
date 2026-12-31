@@ -9,7 +9,7 @@ Powered by [HeapScope](https://github.com/klundt-org/HeapScope) by Ray Klundt.
 A free, open source memory profiler for .NET 8 to 11, as a desktop app and a command line tool. It runs on Windows and
 Linux, with macOS packages built and checked on Linux and awaiting validation on a Mac, and your memory dumps never leave your machine.
 
-[Install it](INSTALL.md) | [User guide](docs/USER-GUIDE.md) | [Release notes](RELEASE-NOTES.md)
+[Website](https://klundt-org.github.io/HeapScope/) | [Install it](INSTALL.md) | [User guide](docs/USER-GUIDE.md) | [Release notes](RELEASE-NOTES.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/inspections-dark.png">
