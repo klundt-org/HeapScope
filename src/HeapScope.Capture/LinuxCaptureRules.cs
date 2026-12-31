@@ -23,6 +23,7 @@
 
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace HeapScope.Capture;
 
@@ -55,7 +56,7 @@ internal sealed record LinuxTarget(
 /// tested on every system; the readers below read <c>/proc</c>. Each decision comes with the evidence it rests on, which
 /// the log keeps, and never with a variable's value other than <c>TMPDIR</c>.
 /// </summary>
-internal sealed class LinuxCaptureRules : ICaptureRules
+internal sealed partial class LinuxCaptureRules : ICaptureRules
 {
     public static LinuxCaptureRules Instance { get; } = new();
 
@@ -66,7 +67,7 @@ internal sealed class LinuxCaptureRules : ICaptureRules
     }
 
     /// <summary>
-    /// The rule for a refused read of the target's memory that no setting explains. .NET 8 and 9 start createdump and only then allow it
+    /// The rule for a refused read of the target's memory that no setting explains. Before .NET 10 the runtime starts createdump and only then allows it
     /// to examine the target, so now and then it asks too early (about 1 capture in 700); .NET 10 makes it wait.
     /// </summary>
     internal const string MemoryRefusedByChance = "the target's memory was refused, no setting explains it";
@@ -74,13 +75,16 @@ internal sealed class LinuxCaptureRules : ICaptureRules
     /// <summary>The rule for a thread of the target that ended between createdump's list of threads and its stopping them.</summary>
     internal const string ThreadEnded = "a thread of the target ended while it was stopped";
 
+    /// <summary>The rule for an answer that is an error number alone, with no setting that explains it: .NET 6 never sends what createdump reported.</summary>
+    internal const string NoReasonGiven = "the runtime gave an error number only";
+
     /// <summary>What createdump reported decides first; the ptrace rule and the container only explain a ptrace failure.</summary>
     public WriteFailureExplanation WhyNotWritten(string message, string account, string directory)
     {
         var scope = PtraceScope();
         var inContainer = InContainer();
         var reason = WriteFailure(message, scope, inContainer, account, directory, out var rule);
-        return new WriteFailureExplanation(reason, WriteEvidence(scope, inContainer, rule), ByChance: rule is MemoryRefusedByChance or ThreadEnded);
+        return new WriteFailureExplanation(reason, WriteEvidence(scope, inContainer, rule), ByChance: rule is MemoryRefusedByChance or ThreadEnded, TryAgain: rule is NoReasonGiven);
     }
 
     public string? LibraryRefusal(string name, int processId) => RootLibraryRefusal(name, processId);
@@ -139,7 +143,7 @@ internal sealed class LinuxCaptureRules : ICaptureRules
             if (memory && reason is null)
             {
                 rule = MemoryRefusedByChance;
-                return "the runtime was not allowed to read the process's memory. With .NET 8 and 9 this can happen by chance, so capture again. "
+                return "the runtime was not allowed to read the process's memory. Before .NET 10 this can happen by chance, so capture again. "
                     + "If it keeps failing, capture a gcdump, which does not need that access";
             }
 
@@ -147,9 +151,22 @@ internal sealed class LinuxCaptureRules : ICaptureRules
             return reason;
         }
 
+        // .NET 6 answers with the number alone, so the settings are all there is to go by; the caller adds what to check about the folder.
+        if (NumberOnly().IsMatch(message))
+        {
+            const string bare = "the runtime gave no reason, only an error number, as .NET 6 does";
+            var likely = WriteFailureReason(ptraceScope, inContainer);
+            rule = likely is null ? NoReasonGiven : NoReasonGiven + ", a setting may explain it";
+            return likely is null ? bare : $"{bare}. A likely cause: {likely}";
+        }
+
         rule = "none matched";
         return null;
     }
+
+    // "Write dump failed - HRESULT: 0x80004005.": the diagnostics client's whole message when the runtime sends no text.
+    [GeneratedRegex(@"HRESULT: 0x[0-9A-F]{8}\)?\.?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NumberOnly();
 
     /// <summary>The settings a write failure is judged by, for the log: they explain the reason given, or its absence.</summary>
     public static string WriteEvidence(int? ptraceScope, bool inContainer, string rule) => string.Create(

@@ -724,10 +724,12 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
     with the CLI and checks the known answers (`build/check-known-answers.sh`). Since 2026-10-31 a second Windows job
     runs the heavy collection (classes with the `Run=Heavy` trait: gigabyte heaps and dumps, the Ctrl+C capture, what counts the process's memory, run one
     at a time) beside it (`test.sh integration-heavy`; the first job runs `integration-light`), which halves the wait
-    for a PR. The local gate still runs the whole `integration` tier.
+    for a PR. The local gate still runs the whole `integration` tier. A third (since 5.6) runs the live counter, capture, gcdump and
+    allocation tests on .NET 6 to 9 and 11, which the known answers, on dumps only, do not cover.
   - Both run the known answers on .NET 8 and 9 as well (since 4.7), .NET 6 and 7 (since 5.6), and .NET 11 (since 5.2, when
     `build/check-roll-forward.sh` also runs the CLI and its worker on .NET 11, and the Linux job began to print each integration test as it
-    ends): the CLI's check and the known answer classes.
+    ends): the CLI's check and the known answer classes. Linux also checks what each runtime answers when it cannot write a dump
+    (`CaptureFailureTests`: .NET 6 sends an error number alone).
   - Linux builds the engine, the worker, the CLI and the Avalonia app, runs their tests (the view model and headless UI
     tests included, and since sprint 4.1 the capture tests) and (since 4.7) the light integration tier, shows the app's window
     under a virtual display (`xvfb-run`; exit 3, the dispatcher over its budget there, is a warning), captures the fixture with the CLI (`dotnet-dump` before

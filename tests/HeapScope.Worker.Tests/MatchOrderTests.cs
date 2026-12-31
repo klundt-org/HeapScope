@@ -24,6 +24,7 @@
 
 using HeapScope.Contracts;
 using HeapScope.Core;
+using HeapScope.Core.Graph;
 using HeapScope.Core.Synthetic;
 using HeapScope.Loaders.ClrMd;
 using HeapScope.Storage;
@@ -51,7 +52,9 @@ public sealed class MatchOrderTests : IDisposable
     [InlineData(SnapshotFacts.None, 1, false, "the baseline was captured after the current one")]
     [InlineData(SnapshotFacts.CaptureTimeFromFile, 1, true, "Make sure the baseline is the earlier one: if it is not, new objects show as dead")]
     [InlineData(SnapshotFacts.CaptureTimeFromFile, -1, true, null)]
-    public async Task A_baseline_that_is_later_only_by_its_files_time_is_matched_with_a_caution(SnapshotFacts facts, int baselineHours, bool matched, string? note)
+    [InlineData(SnapshotFacts.CaptureTimeFromFile, -1, true, "HeapScope cannot tell whether these dumps are of one run of the process", 0)]
+    [InlineData(SnapshotFacts.CaptureTimeFromFile, 1, true, "new objects show as dead and dead ones as new. HeapScope cannot tell whether", 0)]
+    public async Task A_baseline_that_is_later_only_by_its_files_time_is_matched_with_a_caution(SnapshotFacts facts, int baselineHours, bool matched, string? note, int frozen = 20)
     {
         Directory.CreateDirectory(_folder);
         var options = new WorkerOptions("unused", null) { DataFolder = _folder };
@@ -88,6 +91,11 @@ public sealed class MatchOrderTests : IDisposable
             var dump = Path.Combine(_folder, name);
             File.WriteAllBytes(dump, [.. "MDMP"u8, 0x93, 0xA7, 0, 0, (byte)orders]);
             var builder = new SyntheticGraphBuilder();
+            for (var i = 0; i < frozen; i++)
+            {
+                builder.Object("System.String", 32, HeapKind.Frozen);
+            }
+
             for (var i = 0; i < orders; i++)
             {
                 builder.Object("App.Order", 40, module: "App.dll", methodTable: 0x10);

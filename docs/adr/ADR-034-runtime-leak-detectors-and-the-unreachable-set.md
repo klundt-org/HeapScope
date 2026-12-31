@@ -40,4 +40,6 @@
 - Amended in sprint 5.3: a baseline is refused as captured later only when both dumps recorded their time. A Linux core dump does not, so its
   time is its file's, which a copy changes: `type-growth` (rule version 2) compares then, and says to check the order. Both growth
   detectors also say when the two dumps are of different runs with the same process id and name, as every container's process 1 is:
-  under half of the baseline's frozen objects are at their addresses (`ObjectIdentity.IsAnotherRun`, ADR-032's rule).
+  under half of the baseline's frozen objects are at their addresses (`RunCheck`, ADR-032's rule).
+- Amended in sprint 5.6: with too few frozen objects to go by (a dump of .NET 6 or 7 has none) both growth detectors say that HeapScope cannot
+  tell whether the dumps are of one run, instead of taking them for one.

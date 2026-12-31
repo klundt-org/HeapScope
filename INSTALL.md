@@ -197,7 +197,13 @@ read Windows dumps. See [docs/containers.md](docs/containers.md#open-it-on-windo
 HeapScope runs on.
 
 When none matches, the message names the version it needs and the folders it searched. The simplest fix is to install that
-.NET runtime. Otherwise copy the DAC from the machine the dump came from into a folder of your own, and choose that folder
+.NET runtime.
+
+**When that .NET is out of support**, as .NET 6 and 7 are, do not install it just for this: it gets no security updates. Turn on **Download
+missing DACs from Microsoft** instead (step 6). It fetches only the one file. If the .NET is
+installed here already, HeapScope finds it and there is nothing to do.
+
+Without a download, copy the DAC from the machine the dump came from into a folder of your own, and choose that folder
 on the Settings page:
 
 - From an installed runtime: the DAC is in `shared/Microsoft.NETCore.App/<version>/` under the dotnet folder, for example

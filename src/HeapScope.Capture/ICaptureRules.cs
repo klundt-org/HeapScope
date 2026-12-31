@@ -48,8 +48,9 @@ internal interface ICaptureRules
 /// <summary>
 /// Why a dump was not written: <see cref="Reason"/> for the user (null leaves the generic text), <see cref="Evidence"/> for the log.
 /// <see cref="ByChance"/>: nothing in the system explains it, and a second try is likely to work; the folder is not at fault.
+/// <see cref="TryAgain"/>: the runtime gave no reason and nothing in the system explains it, so a second try may work, and the folder may be at fault.
 /// </summary>
-internal sealed record WriteFailureExplanation(string? Reason, string? Evidence, bool ByChance = false);
+internal sealed record WriteFailureExplanation(string? Reason, string? Evidence, bool ByChance = false, bool TryAgain = false);
 
 internal static class CaptureRulesExtensions
 {

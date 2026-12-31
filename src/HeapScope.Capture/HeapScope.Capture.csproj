@@ -21,5 +21,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HeapScope.Capture.Tests" />
+    <InternalsVisibleTo Include="HeapScope.Integration.Tests" />
   </ItemGroup>
 </Project>

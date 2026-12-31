@@ -246,7 +246,7 @@ public sealed class DumpCapturer(
             {
                 await _writer.WriteAsync(process.ProcessId, file.PartialPath).ConfigureAwait(false);
             }
-            catch (DiagnosticsClientException ex) when (!cancellationToken.IsCancellationRequested && WhyNotWritten(process, file.Directory, ex) is { ByChance: true } chance)
+            catch (DiagnosticsClientException ex) when (!cancellationToken.IsCancellationRequested && WhyNotWritten(process, file.Directory, ex) is { } chance && (chance.ByChance || chance.TryAgain))
             {
                 retried?.Invoke($"{ex.Message.Trim()} ({chance.Evidence})");
                 started = _time.GetUtcNow();
@@ -310,7 +310,7 @@ public sealed class DumpCapturer(
         if (ex is DiagnosticsClientException)
         {
             // The dump is written by createdump under the target's own account, not HeapScope's.
-            var (reason, evidence, byChance) = WhyNotWritten(process, directory, ex);
+            var (reason, evidence, byChance, _) = WhyNotWritten(process, directory, ex);
             var folder = byChance ? string.Empty : " The target process writes the dump itself, under its own account; choose a folder it can write to (--out), and check free space.";
             return new DumpWriteFailedException(
                 $"The dump of {process.Name} (pid {process.ProcessId}) could not be written: {reason ?? "the runtime refused the request"}.{folder} Details: {ex.Message}",

@@ -771,11 +771,56 @@ public sealed class LeakDetectorTests
         result.Count.ShouldBe(1);
         result.Note!.Contains("looks like another run of dotnet, though both have process id 1", StringComparison.Ordinal).ShouldBe(!sameRun);
 
+        // A baseline that records no process id is still checked.
+        var unnamed = Run("type-growth", Heap(2_000, 0), new FakeReader(), new InspectionBaseline(Heap(100, sameRun ? 0 : 50), pid1 with { ProcessId = null }, null), info: pid1);
+        (unnamed.Note!.Contains("looks like another run of dotnet, and not both dumps record a process id", StringComparison.Ordinal)).ShouldBe(!sameRun);
+
         // Copied out in the other order, both are said.
         var file = pid1 with { CapturedAtUtc = new DateTimeOffset(2026, 12, 24, 11, 0, 0, TimeSpan.Zero), Facts = SnapshotFacts.CaptureTimeFromFile };
         var copied = Run("type-growth", Heap(2_000, 0), new FakeReader(), new InspectionBaseline(Heap(100, sameRun ? 0 : 50), file with { CapturedAtUtc = file.CapturedAtUtc!.Value.AddHours(1) }, null), info: file);
         copied.Note!.ShouldContain("Make sure the baseline is the earlier one");
         copied.Note!.Contains("looks like another run", StringComparison.Ordinal).ShouldBe(!sameRun);
+    }
+
+    /// <summary>A dump of .NET 6 or 7 has no frozen objects, so nothing tells two runs with one process id apart: said, never taken for one run.</summary>
+    [Theory]
+    [InlineData(0, "type-growth")]
+    [InlineData(19, "type-growth")]
+    [InlineData(0, "growing-static-collections")]
+    public void Growth_that_cannot_be_checked_for_one_run_says_so(int frozen, string detector)
+    {
+        HeapGraph Heap(int orders)
+        {
+            var builder = new SyntheticGraphBuilder();
+            for (var i = 0; i < frozen; i++)
+            {
+                builder.Object("System.String", 32, HeapKind.Frozen);
+            }
+
+            var root = builder.Object("App.Root", 24);
+            builder.Root(root, detail: "App.Root.s_cache");
+            for (var i = 0; i < orders; i++)
+            {
+                builder.Reference(root, builder.Object("App.Order", 32));
+            }
+
+            return builder.Build();
+        }
+
+        var pid1 = s_info with { ProcessId = 1, ProcessName = "dotnet" };
+        var result = Run(detector, Heap(2_000), new FakeReader(), new InspectionBaseline(Heap(100), pid1, new FakeReader()), info: pid1);
+
+        result.Note!.ShouldContain("HeapScope cannot tell whether both dumps are of one run of dotnet");
+        result.Note!.ShouldNotContain("looks like another run");
+        result.Basis!.ShouldContain($"run check: cannot tell whether one run ({frozen} of the baseline's {frozen} frozen objects at their address)");
+
+        // So for dumps that record no process id. Another process id says it already.
+        var unnamed = Run(detector, Heap(2_000), new FakeReader(), new InspectionBaseline(Heap(100), pid1 with { ProcessId = null }, new FakeReader()), info: pid1);
+        unnamed.Note!.ShouldContain("HeapScope cannot tell whether both dumps are of one run");
+        var other = Run(detector, Heap(2_000), new FakeReader(), new InspectionBaseline(Heap(100), pid1 with { ProcessId = 7 }, new FakeReader()), info: pid1);
+        other.Note!.ShouldContain("The baseline is from another process");
+        other.Note!.ShouldNotContain("cannot tell");
+        other.Basis!.ShouldContain("run check: not made (the dumps are of two processes)");
     }
 
     [Fact]
@@ -851,6 +896,12 @@ public sealed class LeakDetectorTests
         reader.Fields[(map.Address, "_freeCount")] = Integer(10);
         var other = builder.Object("App.Settings");
         builder.Root(other, detail: "App.Settings.s_current");
+        for (var i = 0; i < 20; i++)
+        {
+            // Enough frozen objects to tell one run of the process from another.
+            builder.Object("System.String", 32, HeapKind.Frozen);
+        }
+
         return (builder.Build(), reader);
     }
 

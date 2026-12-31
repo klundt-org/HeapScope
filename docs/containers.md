@@ -71,5 +71,5 @@ the file that reads it does not load on an ordinary Linux system, so open it on 
 ## Comparing two dumps
 
 A Linux dump does not record when it was taken. HeapScope shows the file's time, which copying the file changes: choose the earlier dump as
-the baseline yourself. Take both dumps from one run of the container. After a restart it is another process, though it has number 1 again,
-and HeapScope says so when it can tell.
+the baseline yourself. Take both dumps from one run of the container. After a restart it is another process, though it has number 1 again.
+HeapScope says so from .NET 8 on. It cannot tell in dumps of .NET 6 or 7, and says that instead.

@@ -125,9 +125,10 @@ internal sealed class GrowingStaticCollectionsDetector : IInspection
 
         var ordered = rows.OrderByDescending(r => r.Growth ?? r.Collection.Count).ThenBy(r => r.Field, StringComparer.Ordinal).ToArray();
         var (unnamed, unnamedTypes) = Unnamed(context.Graph, Readers.Of(context), baseline is null ? MinLarge : MinGrowth, ct);
+        RunCheck? run = null;
         var note = baseline is null
             ? string.Create(CultureInfo.InvariantCulture, $"No baseline snapshot: these are the application's static collections of at least {MinLarge:N0} elements (the framework's own are left out); whether they grow is unknown. Choose an earlier snapshot of the same process as the baseline (in the CLI, --baseline) to see growth.")
-            : BaselineWarning(context, context.Baseline!);
+            : BaselineWarning(context, context.Baseline!, out run);
         if (unnamed > 0)
         {
             // Statics of closed generic types are in the runtime's storage, but no static field names them.
@@ -137,7 +138,7 @@ internal sealed class GrowingStaticCollectionsDetector : IInspection
 
         var basis = string.Create(
             CultureInfo.InvariantCulture,
-            $"{unnamed} collections in static storage without a named field ({unnamedTypes}); {current.Count} static collections counted{(baseline is null ? string.Empty : $", {baseline.Count} in the baseline")}; {skipped}; reported: {Describe(ordered)}; largest growth below the thresholds: {Describe(nearMisses.OrderByDescending(r => r.Growth).Take(5))}");
+            $"{unnamed} collections in static storage without a named field ({unnamedTypes}); {current.Count} static collections counted{(baseline is null ? string.Empty : $", {baseline.Count} in the baseline; {RunBasis(run)}")}; {skipped}; reported: {Describe(ordered)}; largest growth below the thresholds: {Describe(nearMisses.OrderByDescending(r => r.Growth).Take(5))}");
         return new InspectionResult(
             ordered.Length,
             ordered.Sum(r => r.Collection.Bytes),
@@ -156,9 +157,13 @@ internal sealed class GrowingStaticCollectionsDetector : IInspection
             basis, Counts: new(current.Count, skipped.Total, ListsRows: true), Unread: new(unread, countable, "static collections"));
     }
 
-    /// <summary>Why a growth comparison may mislead: a baseline captured later, from another process, or from another run with the same process id.</summary>
-    internal static string? BaselineWarning(InspectionContext context, InspectionBaseline baselineContext)
+    /// <summary>
+    /// Why a growth comparison may mislead: a baseline captured later, from another process, or from another run with the same process id,
+    /// or one HeapScope cannot tell from another run. <paramref name="run"/> is null when the process ids already say it.
+    /// </summary>
+    internal static string? BaselineWarning(InspectionContext context, InspectionBaseline baselineContext, out RunCheck? run)
     {
+        run = null;
         var (current, baseline) = (context.Info, baselineContext.Info);
         if (baseline.CapturedAfter(current))
         {
@@ -169,23 +174,36 @@ internal sealed class GrowingStaticCollectionsDetector : IInspection
         var order = baseline.FileIsLater(current)
             ? "Going by their files' times, the baseline is the later dump, but copying a file can change its time. Make sure the baseline is the earlier one: if it is not, what grew shows as shrinking."
             : null;
-        return AnotherProcess(context, baselineContext) is { } another ? order is null ? another : order + " " + another : order;
+        return AnotherProcess(context, baselineContext, out run) is { } another ? order is null ? another : order + " " + another : order;
     }
 
-    private static string? AnotherProcess(InspectionContext context, InspectionBaseline baselineContext)
+    /// <summary>The run check for a detector's basis, which goes to the log.</summary>
+    internal static string RunBasis(RunCheck? run) => "run check: " + (run?.Basis ?? "not made (the dumps are of two processes)");
+
+    private static string? AnotherProcess(InspectionContext context, InspectionBaseline baselineContext, out RunCheck? run)
     {
+        run = null;
         var (current, baseline) = (context.Info, baselineContext.Info);
         if (current.ProcessId is { } pid && baseline.ProcessId is { } basePid && (pid != basePid || current.ProcessName != baseline.ProcessName))
         {
             return string.Create(CultureInfo.InvariantCulture, $"The baseline is from another process ({baseline.ProcessName} {basePid}; this one is {current.ProcessName} {pid}): growth compares two runs, not one process over time.");
         }
 
-        if (current.ProcessId is { } same && ObjectIdentity.IsAnotherRun(baselineContext.Graph, context.Graph))
+        var check = RunCheck.Of(baselineContext.Graph, context.Graph);
+        run = check;
+        var name = current.ProcessName ?? "the process";
+        if (check.IsAnotherRun)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"The baseline looks like another run of {current.ProcessName}, though both have process id {same}, as every container's main process does: its frozen objects, which never move, are not at their addresses here. Growth compares two runs, not one process over time.");
+            // A dump can lack its process id: then the ids say nothing, and the frozen objects still do.
+            var ids = current.ProcessId is { } same && baseline.ProcessId is not null
+                ? string.Create(CultureInfo.InvariantCulture, $"though both have process id {same}, as every container's main process does")
+                : "and not both dumps record a process id";
+            return $"The baseline looks like another run of {name}, {ids}: its frozen objects, which never move, are not at their addresses here. Growth compares two runs, not one process over time.";
         }
 
-        return null;
+        return check.CannotTell
+            ? $"HeapScope cannot tell whether both dumps are of one run of {name}: the baseline has too few objects that never move to check by (a dump of .NET 6 or 7 has none). Check that the process or its container did not restart between them. If it did, growth compares two runs: take both dumps from one run instead."
+            : null;
     }
 
     private static string Describe(IEnumerable<Row> rows)

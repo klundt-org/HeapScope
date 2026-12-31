@@ -24,6 +24,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime;
+using HeapScope.Analysis;
 using HeapScope.Contracts;
 using HeapScope.Core;
 using HeapScope.Core.Graph;
@@ -598,7 +599,7 @@ internal sealed class SnapshotOpener(IndexCacheLocator locator, IndexCacheSigner
     /// </summary>
     internal static string OlderCacheNote(string cause) =>
         $"Opened from the index cache an older version of HeapScope wrote, because a new one could not be built: {cause}. "
-        + "It can lack what this version reads: objects held only by a GC handle (in Server GC processes), a static field (in heap dumps of .NET 8) or a type (in collectible assemblies) can look unreachable. The process name was read again from the dump. "
+        + "It can lack what this version reads: objects held only by a GC handle (in Server GC processes), a static field (in heap dumps of .NET 7 or 8) or a type (in collectible assemblies) can look unreachable. The process name was read again from the dump. "
         + "Once the DAC can be used, close the snapshot and open the dump again to rebuild the cache.";
 
     /// <summary>
@@ -767,7 +768,8 @@ internal sealed class SnapshotOpener(IndexCacheLocator locator, IndexCacheSigner
             [.. notes],
             identity,
             info.Facts.HasFlag(SnapshotFacts.CaptureTimeFromFile),
-            Rpc.FeatureRules.List(snapshot));
+            Rpc.FeatureRules.List(snapshot),
+            RunUnknown: RunCheck.TooFewFrozen(graph));
     }
 
     private sealed class LoadProgressAdapter(Rpc.ThrottledProgress<JobProgress> target, bool rebuilding) : IProgress<LoadProgress>
