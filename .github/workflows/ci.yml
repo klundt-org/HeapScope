@@ -221,6 +221,9 @@ jobs:
         run: |
           version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
           grep -qF "| $version | " RELEASE-NOTES.md || { echo "RELEASE-NOTES.md's table has no row for $version: add it on develop before the release."; exit 1; }
+      - name: The website can be put together
+        # Every link between its pages and every picture resolves; pages.yml publishes the same folder after a release.
+        run: bash build/site.sh "$RUNNER_TEMP/site"
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         # .NET 8, 9 and 11 too: the fixtures run on each, and their known answers are checked (sprint 4.7, peer review 4.5 H1;
         # .NET 11 since 5.2). HeapScope is still built by the .NET 10 SDK of global.json.

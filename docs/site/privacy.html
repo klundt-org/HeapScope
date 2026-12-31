@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<!--
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HeapScope and privacy: your dumps stay with you</title>
+<meta name="description" content="What HeapScope keeps on your machine, what its logs hold, and what its one optional download sends.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="28" height="28">HeapScope</a>
+  <nav aria-label="Pages"><a href="index.html">What it does</a><a href="first-leak.html">First leak</a><a href="concepts.html">Concepts</a><a href="privacy.html" aria-current="page">Privacy</a><a href="architecture.html">How it works</a><a href="get-it.html">Get it</a></nav>
+</div></header>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <h1>Your dumps stay with you</h1>
+    <p class="lead">A full dump holds everything your app had in memory: passwords, tokens, customer data. HeapScope reads it on your machine and never uploads it. There is no telemetry.</p>
+  </section>
+
+  <section class="first border" aria-label="In short">
+    <div class="machine">
+      <div class="home">
+        <h2>On your machine</h2>
+        <ul class="chips"><li>Your app</li><li>Its dumps</li><li>The analysis</li><li>Saved indexes</li><li>Sessions</li><li>Settings</li><li>Logs</li></ul>
+        <p class="subtle">All of HeapScope's work happens here.</p>
+      </div>
+      <div class="wire"><span>Off until you turn it on</span></div>
+      <div class="away">
+        <h2>Microsoft's symbol server</h2>
+        <p class="subtle">The one place HeapScope can ask for a file. <a href="#download">What it sends</a></p>
+      </div>
+    </div>
+  </section>
+  <section class="item" id="files">
+    <div class="head"><h2>What is in each file</h2></div>
+    <div class="body">
+      <p>HeapScope writes files as you work. They differ a lot in what they hold.</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="What each file holds"><table>
+        <thead><tr><th scope="col">File</th><th scope="col">What it holds</th><th scope="col">Your app's values</th></tr></thead>
+        <tbody><tr><td data-l="File">Full dump</td><td data-l="What it holds">Everything in the process's memory</td><td data-l="Your app&#x27;s values"><span class="pill wait">Yes, treat it as a secret</span></td></tr>
+        <tr><td data-l="File">gcdump</td><td data-l="What it holds">Type names, sizes and references</td><td data-l="Your app&#x27;s values">No</td></tr>
+        <tr><td data-l="File">Saved index of a dump</td><td data-l="What it holds">Type names, names of static fields, addresses and sizes</td><td data-l="Your app&#x27;s values">No</td></tr>
+        <tr><td data-l="File">Allocation recording</td><td data-l="What it holds">Type and method names, times and sizes</td><td data-l="Your app&#x27;s values">No</td></tr>
+        <tr><td data-l="File">Bookmarks</td><td data-l="What it holds">The dump's path, an object's address and its type name</td><td data-l="Your app&#x27;s values">No</td></tr>
+        <tr><td data-l="File">CSV export</td><td data-l="What it holds">The rows of a table</td><td data-l="Your app&#x27;s values">Only if you say yes for that export</td></tr>
+        <tr><td data-l="File">Log</td><td data-l="What it holds">What HeapScope did and why</td><td data-l="Your app&#x27;s values"><a href="#logs">Only if you turn it on</a></td></tr></tbody>
+      </table></div>
+      <p>A value here means what a field or a string contained. Names can be private too: a type name or a path can say something about your company.</p>
+      <p>The command line's <code>trace</code> command also records events, such as the messages of exceptions.</p>
+    </div>
+  </section>
+  <section class="item" id="where">
+    <div class="head"><h2>Where it is kept</h2></div>
+    <div class="body">
+      <div class="scroll" tabindex="0" role="region" aria-label="The data folder on each system"><table>
+        <thead><tr><th scope="col">System</th><th scope="col">HeapScope's data folder</th></tr></thead>
+        <tbody><tr><td data-l="System">Windows</td><td data-l="HeapScope&#x27;s data folder"><code>%LOCALAPPDATA%\HeapScope</code></td></tr>
+        <tr><td data-l="System">Linux</td><td data-l="HeapScope&#x27;s data folder"><code>~/.local/share/HeapScope</code></td></tr>
+        <tr><td data-l="System">macOS</td><td data-l="HeapScope&#x27;s data folder"><code>~/Library/Application Support/HeapScope</code></td></tr></tbody>
+      </table></div>
+      <ul>
+        <li>The app keeps its captures in <code>sessions</code> and its logs in <code>logs</code>, inside that folder.</li>
+        <li>A saved index goes beside its dump, or into that folder when HeapScope cannot write there.</li>
+        <li>HeapScope makes a finished dump readable by you only. If it cannot, it says so.</li>
+        <li>To use another folder, set the environment variable <code>HEAPSCOPE_DATA_FOLDER</code>.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="item" id="logs">
+    <div class="head"><h2>What the logs hold</h2></div>
+    <div class="body">
+      <p>HeapScope keeps a log so that you can check a result later. It stays on your machine, and is kept for 14 days.</p>
+      <dl class="facts">
+        <div><dt>Always</dt><dd>File paths, which often include your user name. Names of types, methods and processes. Counts, sizes and addresses.</dd></div>
+        <div><dt>On, you can turn it off</dt><dd>The text you type in filters. It can be a value from your dump, such as an account number.</dd></div>
+        <div><dt>Off, you can turn it on</dt><dd>Values from your dumps: fields and strings. HeapScope asks you to confirm first, and each log says whether it holds them.</dd></div>
+      </dl>
+      <p>Both choices are on the Settings page. In a terminal, this turns the filter text off, and the next one deletes the logs:</p>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli settings --filter-text-in-logs off</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli settings --filter-text-in-logs off">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli purge logs</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli purge logs">Copy</button></div>
+    </div>
+  </section>
+  <section class="item" id="download">
+    <div class="head"><h2>The one optional download</h2></div>
+    <div class="body">
+      <p>To open a full dump, HeapScope needs a small part of the .NET version your app ran on, called the DAC. It is usually on your machine already. When it is not, HeapScope can get it from Microsoft.</p>
+      <p><b>This is off.</b> It starts only after you turn on <b>Download missing DACs from Microsoft</b> on the Settings page and confirm it, or allow it on the command line.</p>
+      <div class="sent">
+        <div><h3>What is sent</h3>
+          <ul>
+            <li>The DAC's <b>name</b></li>
+            <li>and the <b>build id</b>, or <b>time stamp and size</b>, that identifies it</li>
+          </ul></div>
+        <div><h3>What is never sent</h3>
+          <ul>
+            <li>The dump's contents</li>
+          </ul></div>
+      </div>
+      <p>HeapScope asks only when the DAC is nowhere on your machine, and only for the DAC. Versions before 5.5.3 could ask for more than the DAC. Update if you turned downloads on.</p>
+      <p>As with every download, the server also sees your network address.</p>
+      <p>What arrives is kept in <code>symbols</code> in the data folder and used again. Each request is written in the log. To check the setting, or to turn it off:</p>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli settings</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli settings">Copy</button></div>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli settings --symbol-server off</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli settings --symbol-server off">Copy</button></div>
+      <p>You can also avoid it: install that .NET version, or copy the file yourself. <a href="https://github.com/klundt-org/HeapScope/blob/main/INSTALL.md#a-missing-dac">How to get a missing DAC</a></p>
+      <p class="small subtle">Installing HeapScope with <code>dotnet tool</code> or <code>dnx</code> downloads it from nuget.org. The .NET SDK does that, not HeapScope.</p>
+      <p class="small subtle">This website is hosted by GitHub, which sees your network address when you visit.</p>
+    </div>
+  </section>
+  <section class="item" id="share">
+    <div class="head"><h2>Before you share something</h2></div>
+    <div class="body">
+      <ul>
+        <li><b>Never attach a dump to an issue.</b> Issues are public. The same goes for a gcdump, a recording or a saved index.</li>
+        <li><b>Paste only the log lines around the message,</b> after you have read them. Never a whole log.</li>
+        <li><b>Did you turn on dump values?</b> Turn them off and purge the logs first.</li>
+      </ul>
+      <p><a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">What to include when you ask for help</a></p>
+    </div>
+  </section>
+  <section class="item" id="others">
+    <div class="head"><h2>A dump from someone else</h2></div>
+    <div class="body">
+      <p>Opening a full dump runs a part of .NET that reads it, with your rights. A dump made to attack it could run code as you.</p>
+      <ul>
+        <li>Open it as yourself, never as administrator or root.</li>
+        <li>If a DAC came along with the dump, HeapScope asks before it uses it.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="item" id="delete">
+    <div class="head"><h2>Delete it all</h2></div>
+    <div class="body">
+      <p><b>Purge all</b> on the Settings page deletes the logs, the sessions with their dumps, the bookmarks and what was downloaded from Microsoft. It asks first. It does not touch dumps you opened from your own folders.</p>
+      <p>In a terminal, this only lists what would go. Add <code>--yes</code> to delete it:</p>
+      <div class="cmd"><pre tabindex="0"><code>heapscope-cli purge all</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli purge all">Copy</button></div>
+    </div>
+  </section>
+  <section class="item" id="check">
+    <div class="head"><h2>Check it yourself</h2></div>
+    <div class="body">
+      <p>The source is public, and so are the decisions behind this page:</p>
+      <ul>
+        <li><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/architecture/security-privacy.md">Security and privacy, in full</a></li>
+        <li><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/adr/ADR-017-no-network-access-for-symbols-or-dac-by-default.md">Why there is no network access by default</a></li>
+        <li><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/adr/ADR-043-dump-values-in-logs-by-consent.md">Why values are logged only with your consent</a></li>
+        <li><a href="https://github.com/klundt-org/HeapScope/blob/main/SECURITY.md">How to report a security problem</a></li>
+      </ul>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer class="foot"><div class="wrap small">
+  <p>Powered by <a href="https://github.com/klundt-org/HeapScope">HeapScope</a> by Ray Klundt.</p>
+  <p class="links"><a href="https://github.com/klundt-org/HeapScope/blob/main/LICENSE">License</a><a href="https://github.com/klundt-org/HeapScope/blob/main/ADDITIONAL-TERMS.md">Additional terms</a><a href="https://github.com/klundt-org/HeapScope/blob/main/COMMERCIAL.md">Commercial licenses</a><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">User guide</a><a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">Getting help</a></p>
+</div></footer>
+<script>
+"use strict";
+for (const b of document.querySelectorAll("[data-copy]")) b.addEventListener("click", async () => {
+  const code = b.previousElementSibling.querySelector("code");
+  let ok = true;
+  try { await navigator.clipboard.writeText(code.textContent); }
+  catch { const s = getSelection(); s.selectAllChildren(code); ok = document.execCommand("copy"); if (ok) s.removeAllRanges(); }
+  b.textContent = ok ? "Copied" : "Select it";
+  setTimeout(() => { b.textContent = "Copy"; }, 1600);
+});
+</script>
+</body>
+</html>

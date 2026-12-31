@@ -1,0 +1,116 @@
+/*
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+*/
+/* Colors are the app's own, from src/HeapScope.UI/Themes/Light.axaml and Dark.axaml (ADR-040). */
+:root {
+  color-scheme: light dark;
+  --window: #ffffff; --text: #1b1f24; --subtle: #5a6472; --border: #dde1e7; --surface: #ffffff;
+  --rail: #f5f6f8; --selection: #e9ebfd; --strong: #8c95a1; --accent: #4f46e5; --on-accent: #ffffff;
+  --info: #eef0fe; --worker: #f6f7ff; --note: #fff8c5; --note-border: #d4a72c; --ok: #146c2e; --growth: #c2212c;
+  --bar1: #c9cef7; --bar2: #dde2e9; --path: #f5ce85; --path-line: #a86500; --path-text: #1b1f24;
+  --shadow: 0 1px 2px rgb(27 31 36 / .05), 0 12px 32px -12px rgb(27 31 36 / .18);
+  --font: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --window: #14171b; --text: #e6eaf0; --subtle: #9ba5b1; --border: #2e343c; --surface: #1a1d22;
+    --rail: #111418; --selection: #2a2e52; --strong: #6b7480; --accent: #a5b4fc; --on-accent: #14171b;
+    --info: #20234a; --worker: #171a2b; --note: #3b3220; --note-border: #9e7b23; --ok: #3fb950; --growth: #ff7b72;
+    --bar1: #3b3f80; --bar2: #343a43; --path: #e0b15a; --path-line: #e0b15a; --path-text: #14171b;
+    --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 16px 40px -12px rgb(0 0 0 / .6);
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--window); color: var(--text); font: 400 17px/1.6 var(--font); }
+h1, h2, h3 { margin: 0; font-weight: 650; line-height: 1.15; letter-spacing: -.018em; text-wrap: balance; }
+h1 { font-size: clamp(2.1rem, 5vw, 3.5rem); letter-spacing: -.032em; line-height: 1.06; }
+h2 { font-size: clamp(1.55rem, 3vw, 2.15rem); letter-spacing: -.024em; }
+h3 { font-size: 1.12rem; letter-spacing: -.01em; line-height: 1.3; }
+p { margin: 0; text-wrap: pretty; }
+a { color: var(--accent); text-underline-offset: .18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+code, pre { font-family: var(--mono); font-size: .875em; }
+:not(pre) > code { background: var(--rail); border: 1px solid var(--border); border-radius: 4px; padding: .08em .34em; overflow-wrap: anywhere; }
+img { max-width: 100%; height: auto; }
+.wrap { width: min(100% - 48px, 1272px); margin-inline: auto; }
+.lead { font-size: clamp(1.08rem, 1.6vw, 1.26rem); color: var(--subtle); max-width: 62ch; }
+.subtle { color: var(--subtle); }
+.small { font-size: .9rem; line-height: 1.5; }
+.skip { position: absolute; left: 16px; top: -60px; z-index: 30; background: var(--accent); color: var(--on-accent); padding: 8px 14px; border-radius: 4px; }
+.skip:focus { top: 12px; }
+
+.top { position: sticky; top: 0; z-index: 10; background: var(--window); border-bottom: 1px solid var(--border); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 60px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 650; letter-spacing: -.01em; }
+.brand img { width: 28px; height: 28px; }
+.top nav { display: flex; gap: 4px 22px; align-self: stretch; }
+.top nav a { display: flex; align-items: center; color: var(--subtle); text-decoration: none; font-size: .95rem; border-block: 3px solid transparent; }
+.top nav a:hover { color: var(--text); }
+.top nav a[aria-current] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.foot { border-top: 1px solid var(--border); background: var(--rail); margin-top: 96px; padding: 32px 0 40px; }
+.foot .wrap { display: grid; gap: 10px; }
+.foot .links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 16px; border-radius: 4px; border: 1px solid var(--strong); background: var(--surface); color: var(--text); font: 600 .95rem/1.2 var(--font); text-decoration: none; cursor: pointer; }
+.btn:hover { background: var(--selection); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: .45; cursor: default; background: var(--surface); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.cmd { display: flex; align-items: stretch; background: var(--rail); border: 1px solid var(--border); border-radius: 6px; min-width: 0; }
+.cmd pre { margin: 0; padding: 11px 14px; overflow-x: auto; flex: 1; line-height: 1.55; min-width: 0; }
+.cmd button { flex: none; border: 0; border-left: 1px solid var(--border); background: none; color: var(--accent); font: 600 .85rem var(--font); min-width: 68px; cursor: pointer; border-radius: 0 6px 6px 0; }
+.cmd button:hover { background: var(--selection); }
+.shot { display: block; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; box-shadow: var(--shadow); background: var(--surface); }
+.shot img { display: block; width: 100%; }
+
+/* A picture opened over the page (pictures.js): as large as the window allows, never larger than it is. */
+.viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 60px 24px 24px; border: 0; background: none; overflow: hidden; }
+.viewer[open] { display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.viewer::backdrop { background: rgb(10 12 15 / .82); }
+.viewer img { max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 6px; background: var(--surface); }
+.viewer button { position: absolute; right: 12px; top: 8px; width: 44px; height: 44px; padding: 13px; border: 1px solid var(--strong); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
+.viewer button:hover { background: var(--selection); }
+.viewer svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+html:has(.viewer[open]) { overflow: hidden; scrollbar-gutter: stable; }
+@media (max-width: 640px) { .viewer { padding: 60px 8px 8px; } }
+
+/* Six pages do not fit beside the name on a small screen: they go below it, and the bar scrolls away with the page. */
+@media (max-width: 860px) {
+  html { scroll-padding-top: 20px; }
+  .top { position: static; }
+  .top .wrap { flex-wrap: wrap; padding: 10px 0 4px; }
+  .top nav { width: 100%; flex-wrap: wrap; gap: 0 20px; }
+  .top nav a { font-size: .95rem; min-height: 38px; }
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .wrap { width: min(100% - 32px, 1272px); }
+  .foot { margin-top: 64px; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }

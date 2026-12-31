@@ -31,7 +31,7 @@ public class TextRulesTests
     private const char EmDash = (char)0x2014;
 
     private static readonly string[] s_extensions =
-        [".cs", ".md", ".xaml", ".axaml", ".csproj", ".props", ".targets", ".json", ".ps1", ".yml", ".editorconfig", ".gitignore"];
+        [".cs", ".md", ".xaml", ".axaml", ".csproj", ".props", ".targets", ".json", ".ps1", ".yml", ".html", ".css", ".js", ".svg", ".editorconfig", ".gitignore"];
 
     [Fact]
     public void No_em_or_en_dashes_in_repository_text()

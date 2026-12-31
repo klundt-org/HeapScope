@@ -1,0 +1,121 @@
+/*
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+*/
+.intro { padding: 56px 0 32px; display: grid; gap: 16px; }
+.flows { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.flows .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.stage { display: grid; gap: 28px; align-items: start; }
+.map svg { display: block; width: 100%; height: auto; font-family: var(--font); overflow: visible; }
+.map.narrow { max-width: 460px; margin-inline: auto; }
+
+.zone rect { fill: var(--rail); stroke: var(--border); }
+.zone.net rect { fill: none; stroke: var(--strong); stroke-dasharray: 5 5; }
+.zone.main rect { fill: var(--worker); stroke: var(--bar1); }
+.zone text { fill: var(--subtle); font-weight: 600; font-size: 14px; }
+.narrow .zone text { font-size: 11.5px; }
+
+.node, .edge { cursor: pointer; outline: none; }
+.node .box { fill: var(--surface); stroke: var(--strong); stroke-width: 1.2; }
+.node .t { fill: var(--text); font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
+.node .s { fill: var(--subtle); font-size: 12.8px; }
+.icon { pointer-events: none; }
+.icon .tint { fill: var(--bar1); }
+.icon .ink { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.flowing .node.on .tint { fill: var(--surface); opacity: .55; }
+.flowing .node.on .ink { stroke: var(--path-text); }
+.narrow .node .t { font-size: 13px; }
+.narrow .node .s { font-size: 11px; }
+.node.off .box { stroke-dasharray: 5 4; }
+.edge .line { fill: none; stroke: var(--strong); stroke-width: 1.6; }
+.edge .head { fill: var(--strong); }
+.edge .dot { fill: var(--window); stroke: var(--strong); stroke-width: 1.6; }
+.edge .hit { fill: none; stroke: transparent; stroke-width: 20; pointer-events: stroke; }
+.edge .hitdot { fill: transparent; }
+.edge .lab { fill: var(--subtle); font-size: 12.5px; paint-order: stroke; stroke: var(--window); stroke-width: 5px; stroke-linejoin: round; pointer-events: none; }
+.edge .lab.in { stroke: none; }
+.edge.off .line { stroke-dasharray: 5 5; }
+.node *, .edge * { transition: opacity .15s, fill .15s, stroke .15s; }
+
+.busy .node:not(.on):not(.near), .busy .edge:not(.on):not(.near) { opacity: .42; }
+.node.near .box { stroke: var(--accent); }
+.edge.near .line { stroke: var(--accent); }
+.edge.near .head { fill: var(--accent); }
+.edge.near .dot { stroke: var(--accent); }
+.node.on .box { fill: var(--selection); stroke: var(--accent); stroke-width: 2.2; }
+.edge.on .line { stroke: var(--accent); stroke-width: 3; }
+.edge.on .head { fill: var(--accent); }
+.edge.on .dot { fill: var(--accent); stroke: var(--accent); }
+.edge.on .lab { fill: var(--text); font-weight: 600; }
+.node:focus-visible .box { stroke: var(--accent); stroke-width: 3.5; }
+.edge:focus-visible .dot { stroke: var(--accent); stroke-width: 6; }
+/* A step of a flow uses the amber the app gives to a selected path. */
+.flowing .node.on .box { fill: var(--path); stroke: var(--path-line); }
+.flowing .node.on .t, .flowing .node.on .s { fill: var(--path-text); }
+.flowing .edge.on .line { stroke: var(--path-line); }
+.flowing .edge.on .head { fill: var(--path-line); }
+.flowing .edge.on .dot { fill: var(--path-line); stroke: var(--path-line); }
+@media (prefers-reduced-motion: no-preference) {
+  .flowing .edge.on .line { stroke-dasharray: 9 6; animation: run .7s linear infinite; }
+  .flowing .edge.on.back .line { animation-direction: reverse; }
+  @keyframes run { to { stroke-dashoffset: -15; } }
+}
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 22px; font-size: .97rem; line-height: 1.55; }
+.panel:focus { outline: none; }
+.panel:focus-visible { outline: 2px solid var(--accent); }
+.panel h2 { font-size: 1.3rem; letter-spacing: -.015em; margin: 4px 0 12px; }
+.panel .kind { color: var(--accent); font-size: .85rem; font-weight: 600; }
+.panel h3 { font-size: .88rem; color: var(--subtle); font-weight: 600; margin: 14px 0 2px; letter-spacing: 0; }
+.panel ul.more { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.panel .hint { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--subtle); font-size: .87rem; }
+.panel .bar { height: 4px; border-radius: 2px; background: var(--bar2); margin: 2px 0 14px; overflow: hidden; }
+.panel .bar i { display: block; height: 100%; background: var(--path-line); }
+.panel .nav { display: flex; gap: 8px; margin-top: 18px; }
+.panel .x { float: right; margin: -10px -10px 0 8px; width: 40px; height: 40px; border: 0; background: none; color: var(--subtle); font: 400 1.5rem/1 var(--font); cursor: pointer; border-radius: 4px; }
+.panel .x:hover { background: var(--selection); color: var(--text); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--subtle); font-size: .88rem; }
+.legend li { display: flex; align-items: center; gap: 9px; }
+.legend svg { flex: none; }
+
+@media (min-width: 1160px) {
+  .stage { grid-template-columns: minmax(0, 1fr) 348px; }
+  .panel { position: sticky; top: 80px; min-height: 430px; max-height: calc(100vh - 100px); overflow-y: auto; }
+}
+@media (max-width: 1159.98px) {
+  .stage { display: block; }
+  .panel { position: fixed; z-index: 20; inset: auto 0 0 0; margin-inline: auto; max-width: 720px; max-height: 46vh; overflow-y: auto; border-radius: 12px 12px 0 0; padding: 18px 20px 22px; }
+  .panel.rest { display: none; }
+  body.sheet { padding-bottom: 46vh; }
+}
+
+.ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 40px 64px; margin-top: 32px; }
+.ideas p { margin-top: 8px; color: var(--subtle); }
+section.below { margin-top: 88px; }
+.astext { margin-top: 72px; border: 1px solid var(--border); border-radius: 8px; padding: 0 22px; }
+.astext summary { cursor: pointer; font-weight: 600; padding: 16px 0; }
+.astext h3 { margin-top: 22px; }
+.astext dl { margin: 10px 0 24px; }
+.astext dt { font-weight: 600; margin-top: 16px; }
+.astext dd { margin: 2px 0 0; color: var(--subtle); max-width: 80ch; }
