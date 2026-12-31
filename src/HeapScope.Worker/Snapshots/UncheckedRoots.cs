@@ -33,7 +33,7 @@ internal sealed record UncheckedRoots(string Reason, string HeldBy)
     public static readonly UncheckedRoots Handles = new("not all GC handles could be checked for this snapshot", "a handle");
 
     /// <summary>
-    /// The static fields were not checked (<c>SnapshotFacts.StaticsChecked</c> missing): none could be read, as in a heap dump of .NET 8
+    /// The static fields were not checked (<c>SnapshotFacts.StaticsChecked</c> missing): none could be read, as in a heap dump of .NET 7 or 8
     /// taken on Windows, or the cache is from before the check.
     /// </summary>
     public static readonly UncheckedRoots Statics = new("the static fields of this dump could not be checked", "a static field");

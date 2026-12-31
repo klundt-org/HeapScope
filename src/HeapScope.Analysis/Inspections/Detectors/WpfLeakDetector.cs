@@ -79,7 +79,7 @@ internal abstract class WpfLeakDetector : IInspection
 
     /// <summary>
     /// The statics read: every holder hangs off a static (WPF's thread statics, the descriptors' map), so a dump without them (a heap
-    /// dump of .NET 8 taken on Windows) would make every holder look unreachable and answer "0 found"; it is refused with what to capture.
+    /// dump of .NET 7 or 8 taken on Windows) would make every holder look unreachable and answer "0 found"; it is refused with what to capture.
     /// </summary>
     public SnapshotFacts RequiresFacts => SnapshotFacts.StaticsChecked;
 

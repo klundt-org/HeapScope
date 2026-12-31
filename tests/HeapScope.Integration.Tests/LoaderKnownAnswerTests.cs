@@ -437,7 +437,16 @@ public sealed class LoaderKnownAnswerTests(LoadedAllLeaksDump shared) : IClassFi
 
         var literal = shared.Source.Dump.ReadStatic("Fixtures.Leaks.RuntimeFixtures", "s_literal");
         Graph.TryGetIndex(literal.Address, out var literalIndex).ShouldBeTrue();
-        Graph.HeapKinds[literalIndex].ShouldBe(HeapKind.Frozen);
+        if (TestPaths.FixtureRuntimeMajor >= 8)
+        {
+            Graph.HeapKinds[literalIndex].ShouldBe(HeapKind.Frozen);
+        }
+        else
+        {
+            // The frozen heap came with .NET 8: before it a literal is an object like any other, in a generation.
+            Graph.HeapKinds[literalIndex].ShouldBeOneOf(HeapKind.Gen0, HeapKind.Gen1, HeapKind.Gen2);
+            Graph.HeapKinds.Span.ToArray().ShouldNotContain(HeapKind.Frozen);
+        }
 
         StackRoots("Fixtures.Leaks.StackRootedObject").ShouldContain(r => Graph.Strings[r.DetailId]!.StartsWith("thread ", StringComparison.Ordinal));
         StackRoots("Fixtures.Leaks.InteriorElement[]").ShouldContain(r => (r.Flags & RootFlags.Interior) != 0, "held only through a ref to an element");

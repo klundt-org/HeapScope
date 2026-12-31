@@ -103,7 +103,7 @@ public static class RuntimeFixtures
         var result = new List<object>(count);
         for (var i = 0; i < count; i++)
         {
-            result.Add(Activator.CreateInstance(type)!);
+            result.Add(Activator.CreateInstance(type!)!);
         }
 
         return result;

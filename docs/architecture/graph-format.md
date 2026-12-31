@@ -175,7 +175,7 @@ Full dump loader (sprint 1.2, `HeapScope.Loaders.ClrMd`: `ClrMdDumpLoader`, `Dac
   static)`, from `ClrType.ThreadStaticFields`). Statics of generic instantiations missing from a module's type map are not reported;
   their values stay reachable through the storage handle, and the growing static collections detector's note counts the collections
   it holds that no field names (peer review 4.5 H3).
-- Statics a dump does not hold (sprint 4.7): a heap dump of .NET 8 written on Windows leaves out the loader heap the statics are kept
+- Statics a dump does not hold (sprint 4.7): a heap dump of .NET 7 or 8 written on Windows leaves out the loader heap the statics are kept
   in, so none reads as initialized. The loader says so by leaving out `SnapshotFacts.StaticsChecked` (a positive fact, since loader version 8) when none of System.Private.CoreLib's
   reference statics is initialized (every running process has some): a note on open, the unreachable set refused, and the detectors
   over reachable objects noted, and the growing static collections detector refused, as for GC handles not checked (`SnapshotKindHandler.Unchecked`). Linux's createdump keeps them.

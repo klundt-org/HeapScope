@@ -26,7 +26,7 @@
   checked, or a cache from before loader version 5), every detector that counts reachable objects says it in its note, and `type-growth`
   refuses a baseline unless both snapshots have it (what a dump lacks depends on its heap count when it was taken).
 - Amended in 4.7: the same for a full dump without the fact `StaticsChecked` (none of CoreLib's reference statics read, as in a heap
-  dump of .NET 8 taken on Windows, or a cache from before loader version 8); the growing static collections detector, which finds
+  dump of .NET 7 or 8 taken on Windows, or a cache from before loader version 8); the growing static collections detector, which finds
   collections by the static fields that hold them, is refused there.
 - Amended in 5.2: runtime async is read. .NET 11 compiles a method so when its project opts in (`runtime-async=on`); it has no state
   machine box, and each suspended call is a continuation object named by its layout (`Continuation_16_0_2`), which the runtime

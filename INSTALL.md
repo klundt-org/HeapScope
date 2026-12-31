@@ -168,9 +168,9 @@ To update, put the new version's file in that folder and run `dotnet tool update
   with `dotnet-dump collect --process-id <pid> --type Full` (`dotnet tool install --global dotnet-dump` installs it) and open
   the file.
 
-HeapScope analyzes dumps of .NET 8 to 11: its answers are checked on every change against dumps of these versions. A full dump of
-.NET 5, 6 or 7, or of a newer version, opens with a note that its answers are not checked, and one older than .NET 5 with a note
-that HeapScope does not analyze it. A heap dump of .NET 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static
+HeapScope analyzes dumps of .NET 6 to 11: its answers are checked on every change against dumps of these versions. A full dump of
+.NET 5, or of a newer version, opens with a note that its answers are not checked, and one older than .NET 5 with a note
+that HeapScope does not analyze it. A heap dump of .NET 7 or 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static
 fields: take a full dump (`--type Full`, or HeapScope's own capture).
 
 ### A missing DAC

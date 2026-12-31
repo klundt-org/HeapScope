@@ -427,7 +427,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   interval). Cli: `trace --profile allocations` and `AllocationsCommand` (`allocations`). Benchmarks: `allocations`.
 - **Fixtures.** The leak fixtures and known answers (ADR-013), `WasteFixtures` (LeakyConsole `--waste`) and `Waste.json`
   [1.6]. `LeakyWpf` (a WPF app in code only, Windows targeting, run on Windows only: `--leak`, `--count`, `--clean`, `--live`) and `Wpf.json`,
-  checked by `WpfDetectorTests` [4.12; on .NET 8, 9 and 10 and the pile-up since 4.13; on .NET 11 since 5.2].
+  checked by `WpfDetectorTests` [4.12; on .NET 8, 9 and 10 and the pile-up since 4.13; on .NET 11 since 5.2, 6 and 7 since 5.6].
 - **build/.** The worker deployment targets [0.1]; since 3.6 the scripts CI and the local gate share: `gate.sh` (the
   full gate, bash, replacing 1.9's `gate.ps1`), `test.sh` (a test tier: `fast` or `integration`, projects found rather
   than listed, TRX results), `fixture-dump.sh` (start LeakyConsole, dump it), `publish.sh` (self-contained builds, 2.3.6),

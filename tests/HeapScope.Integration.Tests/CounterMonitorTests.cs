@@ -48,7 +48,9 @@ public sealed class CounterMonitorTests
         var before = samples.Last().GcHeapBytes;
         await api.PostWorkAsync(20, Ct);
 
-        // The heap size counter follows collections; a server GC may not run on its own within the wait (peer review P11).
+        // The heap size counter follows collections; a server GC may not run on its own within the wait (peer review P11). Twice: what
+        // survives its first collection is in gen 1, and up to .NET 8 there may have been none before.
+        await api.CollectGarbageAsync(Ct);
         await api.CollectGarbageAsync(Ct);
         var arrived = samples.Count;
         await WaitUntilAsync(() => samples.Count >= arrived + 3);

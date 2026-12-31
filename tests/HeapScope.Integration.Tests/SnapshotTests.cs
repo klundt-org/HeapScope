@@ -204,6 +204,7 @@ public sealed class SnapshotTests : IClassFixture<StaticCacheDump>, IAsyncDispos
     [Fact]
     public async Task An_older_cache_opened_for_an_untrusted_DAC_names_it_and_trusting_it_rebuilds_the_cache()
     {
+        Assert.SkipWhen(TestPaths.FixtureRuntimeMajor != Environment.Version.Major, "The DAC beside the dump is this test process's own, so the dump must be of the same runtime.");
         var first = (await _session.StartOpen(_dump).Result).Descriptor;
         await _host.RestartAsync(Ct);
         WriteOlderCache(3, "coreclr");

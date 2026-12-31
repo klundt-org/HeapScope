@@ -6,7 +6,7 @@
 
 Powered by [HeapScope](https://github.com/klundt-org/HeapScope) by Ray Klundt.
 
-A free, open source memory profiler for .NET 8 to 11, as a desktop app and a command line tool. It runs on Windows and
+A free, open source memory profiler for .NET 6 to 11, as a desktop app and a command line tool. It runs on Windows and
 Linux, with macOS packages built and checked on Linux and awaiting validation on a Mac, and your memory dumps never leave your machine.
 
 [Website](https://klundt-org.github.io/HeapScope/) | [Install it](INSTALL.md) | [User guide](docs/USER-GUIDE.md) | [Release notes](RELEASE-NOTES.md)
@@ -140,9 +140,9 @@ What works, and what to know first:
   which awaits validation on a Mac too.
 - **Unsigned builds.** Windows SmartScreen will warn you. [INSTALL.md](INSTALL.md) shows how to check a download against its
   checksums and build provenance.
-- **.NET 8 to 11.** Its answers are checked on every change against dumps of these versions. A full dump of .NET 5, 6 or 7, or of
+- **.NET 6 to 11.** Its answers are checked on every change against dumps of these versions. A full dump of .NET 5, or of
   a newer version, opens with a note that its answers are not checked. .NET Framework and .NET Core are not supported. A heap dump of
-  .NET 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static fields: take a full dump.
+  .NET 7 or 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static fields: take a full dump.
 - **A size limit.** It is built for dumps up to about 8 GB and 50 million objects, and measured so far up to 4.4 GB and 58
   million objects. Larger ones are not a target yet.
 

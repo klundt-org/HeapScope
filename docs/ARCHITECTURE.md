@@ -4,7 +4,7 @@ Status: living document. Every sprint updates it to match what was actually buil
 
 ## 1. Purpose, scope, non-goals
 
-**Purpose.** HeapScope is a desktop memory profiler for .NET applications (.NET 8 to 11; 5 to 7 open unchecked, ADR-002) on Windows,
+**Purpose.** HeapScope is a desktop memory profiler for .NET applications (.NET 6 to 11; 5 opens unchecked, ADR-002) on Windows,
 Linux and macOS (ADR-025; capture on Windows and Linux, and on macOS built and checked on Linux, awaiting validation on a Mac). It serves one primary
 workflow: a memory leak is suspected in an ASP.NET Core API, the developer runs the API locally, replays representative
 traffic, takes snapshots over time, and uses HeapScope to find what is growing and why it is retained.
@@ -202,7 +202,7 @@ perf/
 .github/workflows/skia-native.yml SkiaSharp's native library built without the DNG SDK and piex (ADR-038).
 fixtures/
   Leaks                        Shared leak implementations and semantic fixtures (namespace Fixtures.Leaks).
-                               Leaks, LeakyApi and LeakyConsole build for net8.0, net9.0 and net10.0 (sprint 4.7;
+                               Leaks, LeakyApi and LeakyConsole build for net6.0 to net10.0 (sprints 4.7 and 5.6;
                                HEAPSCOPE_FIXTURE_RUNTIME picks the one the tests run), and for net11.0 by its own SDK
                                (build/net11-fixtures.sh, sprint 5.2).
   LeakyApi                     ASP.NET Core API with switchable, scalable leaks.
@@ -211,7 +211,7 @@ fixtures/
   DenseHeap                    Grows a dense heap of real Roslyn compiler objects (about 3 references per object)
                                to a target size and waits to be dumped (sprint 1.2).
   LeakyWpf                     A WPF app in code only (no window shown) that makes the WPF leaks and their live look-alikes
-                               (sprint 4.12); net8.0, net9.0, net10.0 (4.13) and net11.0-windows (5.2) with Windows targeting, run on Windows only.
+                               (sprint 4.12); net6.0 to net10.0 (4.13, 5.6) and net11.0-windows (5.2) with Windows targeting, run on Windows only.
   KnownAnswers                 One JSON file per leak: what the analysis must find.
   scripts/                     Scripts producing Small and Medium sample dumps.
 ```
