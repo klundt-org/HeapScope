@@ -22,7 +22,7 @@
 #
 # Commercial licenses are available. See COMMERCIAL.md.
 
-# Puts the website (docs/site) together as GitHub Pages serves it: the pages, their styles, and the pictures of docs/images they show.
+# Puts the website (docs/site) together as GitHub Pages serves it: the pages, their styles and script, and the pictures of docs/images they show.
 # In the repository a page takes a picture from ../images/, which works when it is opened from disk; a website has nothing above
 # its root, so the pictures go into images/ and the pages point there. Refuses a file in docs/site that is not part of a page (notes
 # would become public) and a link to a page or file the website does not have. Changes nothing in the repository.
@@ -34,7 +34,7 @@ out=$(cd "$1" && pwd)
 [ -z "$(ls -A "$out")" ] || { echo "Not empty: $out" >&2; exit 64; }
 cd "$(dirname "${BASH_SOURCE[0]}")/../docs"
 
-other=$(find site -type f ! -name '*.html' ! -name '*.css' ! -name '*.svg')
+other=$(find site -type f ! -name '*.html' ! -name '*.css' ! -name '*.js' ! -name '*.svg')
 [ -z "$other" ] || { printf 'Not part of a page, and it would be published:\n%s\n' "$other" >&2; exit 1; }
 
 cp -r site/. "$out/"
