@@ -27,6 +27,8 @@
 .hero h1 { font-size: min(3.5rem, 7.6cqi); white-space: nowrap; }
 .hero .actions { margin-top: 6px; }
 .hero .hook { font-size: clamp(1.2rem, 2.2vw, 1.5rem); font-weight: 600; line-height: 1.35; max-width: 30ch; margin: 0; }
+/* On one line too where its column has the room; on a narrow one it would be too small to read. */
+@container (min-width: 640px) { .hero .hook { max-width: none; padding: 10px 0; font-size: min(1.5rem, 3cqi); white-space: nowrap; } }
 .pile svg { display: block; width: 100%; max-width: 420px; }
 .pile rect { stroke: var(--strong); stroke-width: 1.5; }
 .pile .a { fill: var(--bar1); }
