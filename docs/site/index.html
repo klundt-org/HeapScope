@@ -44,18 +44,35 @@
 <div class="wrap">
   <section class="hero split">
     <div class="pitch">
-    <h1>See what is filling your .NET heap, why it is still there, and what grew.</h1>
+    <h1>What the heap is going on?</h1>
+    <p class="hook">See what's filling your .NET heap, why it's still there, and what grew.</p>
     <p class="lead">HeapScope is a free, open source memory profiler for .NET 8 to 11. It is a desktop app and a command line tool, and your memory dumps never leave your machine.</p>
     <div class="actions"><a class="btn primary" href="get-it.html">Get HeapScope</a><a class="btn" href="architecture.html">See how it works</a></div>
     </div>
-    <figure>
-      <ol class="chain">
-        <li class="root"><b>A static field</b><span>the root: it lives as long as the app</span></li>
-        <li><b>LongLivedPublisher[]</b><span>an array the field points to</span></li>
-        <li><b>LongLivedPublisher</b><span>it has an event, Changed</span></li>
-        <li class="far leak"><b>LeakySubscriber</b><span>4,000 objects that never unsubscribed</span></li>
-      </ol>
-      <figcaption class="small subtle">From the test app in the pictures below. The dashed line is three steps inside .NET, folded away.</figcaption>
+    <figure class="pile">
+      <svg viewBox="8 134 408 202" role="img" aria-label="A heap of blocks, and a lens over the one that does not belong there.">
+          <rect class="a" x="13" y="284" width="78" height="32" rx="5"/>
+          <rect class="b" x="95" y="284" width="78" height="32" rx="5"/>
+          <rect class="a" x="177" y="284" width="78" height="32" rx="5"/>
+          <rect class="b" x="259" y="284" width="78" height="32" rx="5"/>
+          <rect class="a" x="333" y="287" width="78" height="32" rx="5" transform="rotate(8 372 303)"/>
+          <rect class="b" x="53" y="248" width="78" height="32" rx="5" transform="rotate(-3 92 264)"/>
+          <rect class="a" x="135" y="249" width="78" height="32" rx="5" transform="rotate(1 174 265)"/>
+          <rect class="b" x="217" y="248" width="78" height="32" rx="5"/>
+          <rect class="b" x="296" y="246" width="78" height="32" rx="5" transform="rotate(5 335 262)"/>
+          <rect class="a" x="87" y="212" width="78" height="32" rx="5" transform="rotate(-7 126 228)"/>
+          <rect class="leak" x="171" y="214" width="78" height="32" rx="5"/>
+          <rect class="a" x="253" y="211" width="78" height="32" rx="5" transform="rotate(4 292 227)"/>
+          <rect class="b" x="129" y="177" width="78" height="32" rx="5" transform="rotate(-4 168 193)"/>
+          <rect class="b" x="211" y="177" width="78" height="32" rx="5" transform="rotate(3 250 193)"/>
+          <rect class="a" x="169" y="141" width="78" height="32" rx="5" transform="rotate(-9 208 157)"/>
+          <path class="grip" d="M262 282 306 326"/>
+          <circle class="glass" cx="214" cy="232" r="66"/>
+          <g clip-path="url(#lens)"><rect class="b" x="98" y="152" width="112" height="46" rx="7" transform="rotate(-4 154 175)"/><rect class="b" x="218" y="151" width="112" height="46" rx="7" transform="rotate(3 274 174)"/><rect class="b" x="106" y="260" width="112" height="46" rx="7"/><rect class="a" x="226" y="260" width="112" height="46" rx="7"/><rect class="leak" x="156" y="206" width="116" height="48" rx="7"/></g>
+          <clipPath id="lens"><circle cx="214" cy="232" r="64"/></clipPath>
+          <circle class="ring" cx="214" cy="232" r="66"/>
+          <text x="214" y="238" text-anchor="middle">still here?</text>
+        </svg>
     </figure>
   </section>
   <section class="problem">
@@ -63,18 +80,29 @@
     <div class="two">
       <div class="say">
         <p>When memory only goes up, something is usually still holding on: a forgotten event handler, a cache without a limit, a timer never stopped.</p>
-        <p>HeapScope shows you the chain from that something down to your objects.</p>
+        <figure class="sketch">
+          <svg viewBox="0 0 400 196" role="img" aria-label="A sketch of memory over time. A healthy app rises and falls back to the same level after each cleanup. A leaking app falls back too, but each low is higher than the one before.">
+            <path class="axis" d="M8 8V188H392"/>
+            <path class="fine" d="M16 170 72 144V170L128 144V170L184 144V170L240 144V170L296 144V170L352 144V170"/>
+            <path class="leaks" d="M16 118 72 88V108L128 74V94L184 58V78L240 42V62L296 28V48L352 14V34"/>
+            <text x="18" y="36">Leaking: each low is higher</text>
+            <text x="384" y="130" text-anchor="end">Healthy: it falls back</text>
+          </svg>
+          <figcaption class="small subtle">Memory over time. A sketch, not a measurement.</figcaption>
+        </figure>
       </div>
-      <figure class="sketch">
-        <svg viewBox="0 0 400 196" role="img" aria-label="A sketch of memory over time. A healthy app rises and falls back to the same level after each cleanup. A leaking app falls back too, but each low is higher than the one before.">
-          <path class="axis" d="M8 8V188H392"/>
-          <path class="fine" d="M16 170 72 144V170L128 144V170L184 144V170L240 144V170L296 144V170L352 144V170"/>
-          <path class="leaks" d="M16 118 72 88V108L128 74V94L184 58V78L240 42V62L296 28V48L352 14V34"/>
-          <text x="18" y="36">Leaking: each low is higher</text>
-          <text x="384" y="130" text-anchor="end">Healthy: it falls back</text>
-        </svg>
-        <figcaption class="small subtle">Memory over time. A sketch, not a measurement.</figcaption>
-      </figure>
+      <div class="say">
+        <p>HeapScope shows you the chain from that something down to your objects.</p>
+        <figure>
+          <ol class="chain">
+            <li class="root"><b>A static field</b><span>the root: it lives as long as the app</span></li>
+            <li><b>LongLivedPublisher[]</b><span>an array the field points to</span></li>
+            <li><b>LongLivedPublisher</b><span>it has an event, Changed</span></li>
+            <li class="far leak"><b>LeakySubscriber</b><span>4,000 objects that never unsubscribed</span></li>
+          </ol>
+          <figcaption class="small subtle">From the test app in the pictures below. The dashed line is three steps inside .NET, folded away.</figcaption>
+        </figure>
+      </div>
     </div>
   </section>
 

@@ -126,13 +126,14 @@
             <li>The dump's contents</li>
           </ul></div>
       </div>
-      <p>HeapScope asks only when the DAC is nowhere on your machine, and only for the DAC.</p>
+      <p>HeapScope asks only when the DAC is nowhere on your machine, and only for the DAC. Versions before 5.5.3 could ask for more than the DAC. Update if you turned downloads on.</p>
       <p>As with every download, the server also sees your network address.</p>
       <p>What arrives is kept in <code>symbols</code> in the data folder and used again. Each request is written in the log. To check the setting, or to turn it off:</p>
       <div class="cmd"><pre tabindex="0"><code>heapscope-cli settings</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli settings">Copy</button></div>
       <div class="cmd"><pre tabindex="0"><code>heapscope-cli settings --symbol-server off</code></pre><button type="button" data-copy aria-label="Copy: heapscope-cli settings --symbol-server off">Copy</button></div>
       <p>You can also avoid it: install that .NET version, or copy the file yourself. <a href="https://github.com/klundt-org/HeapScope/blob/main/INSTALL.md#a-missing-dac">How to get a missing DAC</a></p>
       <p class="small subtle">Installing HeapScope with <code>dotnet tool</code> or <code>dnx</code> downloads it from nuget.org. The .NET SDK does that, not HeapScope.</p>
+      <p class="small subtle">This website is hosted by GitHub, which sees your network address when you visit.</p>
     </div>
   </section>
   <section class="item" id="share">
