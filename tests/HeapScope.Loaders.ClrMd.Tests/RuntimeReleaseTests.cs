@@ -33,11 +33,13 @@ public sealed class RuntimeReleaseTests
     [InlineData("9.0.625.26613", "9.0.6")]
     [InlineData("10.0.1626.57010", "10.0.16")]
     [InlineData("11.0.126.57004", "11.0.1")]
+    [InlineData("6.0.21.52210", "6.0.0")]
     [InlineData("10.0.16", "10.0.16")]
+    [InlineData("6.0.36", "6.0.36")]
     [InlineData("4.700.22.55902", "4.700.22.55902")]
     [InlineData("0.0.0.0", "0.0.0.0")]
     [InlineData("unknown", "unknown")]
-    public void A_file_version_names_its_release(string version, string release) => RuntimeComponentMissingException.Release(version).ShouldBe(release);
+    public void A_file_version_names_its_release(string version, string release) => RuntimeRelease.Of(version).ShouldBe(release);
 
     [Fact]
     public void The_message_says_which_runtime_to_look_for()
@@ -45,6 +47,8 @@ public sealed class RuntimeReleaseTests
         var message = new RuntimeComponentMissingException("6.0.3624.51421", "mscordaccore.dll", ["C:/dotnet"]).Message;
 
         message.ShouldStartWith("This dump was taken from .NET 6.0.36 (6.0.3624.51421), and the matching mscordaccore.dll");
-        message.ShouldContain("Install the .NET 6.0.36 runtime, or copy");
+        message.ShouldContain(".NET 6 gets no security updates any more, so rather than install it, let HeapScope download the file (see below), or copy mscordaccore.dll");
+        new RuntimeComponentMissingException("10.0.1626.57010", "mscordaccore.dll", []).Message.ShouldContain("Install the .NET 10.0.16 runtime, or copy");
+        new UntrustedDacException("C:/dumps/mscordaccore.dll", "abc", "6.0.3624.51421").Message.ShouldStartWith("The .NET 6.0.36 runtime's");
     }
 }

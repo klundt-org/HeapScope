@@ -503,7 +503,7 @@ of debuggable code) and exit when the process given as parent exits.
   HeapScope is built by the .NET 10 SDK, which cannot; its restore and lock files are under `obj/net11`, so the solution's stay as
   they are. `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests run (net10.0 when unset); the tests take full dumps of .NET 6 to 8: the heap
   dumps of 7 and 8 on Windows leave out the statics. The .NET 6 and 7 runtimes get no security updates any more, so rather than install them, unpack Microsoft's
-  into a folder of their own (`artifacts/test-runtimes`, with a copy of the .NET 10 runtime for the tests themselves), name it in `DOTNET_ROOT` and start the
+  into a folder of their own (`artifacts/test-runtimes`: the .NET, ASP.NET Core and desktop runtimes, with copies of the .NET 8 and 10 ones, which the tests also use), name it in `DOTNET_ROOT` and start the
   integration tests' program itself, not `dotnet test`; CI brings them with `setup-dotnet`.
 - `fixtures/LeakyWpf` (sprint 4.12): `LeakyWpf --leak all|none|binding,collection,dp,xname,pileup --count N [--clean] [--live]`, a WPF app
   in code only (no window shown) on its own dispatcher thread: each WPF leak N times, `--clean` the same work done right, `--live` the

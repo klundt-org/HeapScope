@@ -138,7 +138,7 @@ internal sealed class GrowingStaticCollectionsDetector : IInspection
 
         var basis = string.Create(
             CultureInfo.InvariantCulture,
-            $"{unnamed} collections in static storage without a named field ({unnamedTypes}); {current.Count} static collections counted{(baseline is null ? string.Empty : $", {baseline.Count} in the baseline; {RunBasis(run)}")}; {skipped}; reported: {Describe(ordered)}; largest growth below the thresholds: {Describe(nearMisses.OrderByDescending(r => r.Growth).Take(5))}");
+            $"{unnamed} collections in static storage without a named field ({unnamedTypes}); {current.Count} static collections counted{(baseline is null ? string.Empty : $", {baseline.Count} in the baseline; {RunBasis(run, context)}")}; {skipped}; reported: {Describe(ordered)}; largest growth below the thresholds: {Describe(nearMisses.OrderByDescending(r => r.Growth).Take(5))}");
         return new InspectionResult(
             ordered.Length,
             ordered.Sum(r => r.Collection.Bytes),
@@ -159,7 +159,7 @@ internal sealed class GrowingStaticCollectionsDetector : IInspection
 
     /// <summary>
     /// Why a growth comparison may mislead: a baseline captured later, from another process, or from another run with the same process id,
-    /// or one HeapScope cannot tell from another run. <paramref name="run"/> is null when the process ids already say it.
+    /// or one HeapScope cannot tell from another run. <paramref name="run"/> is null when the order of the dumps or the process ids already say it.
     /// </summary>
     internal static string? BaselineWarning(InspectionContext context, InspectionBaseline baselineContext, out RunCheck? run)
     {
@@ -178,7 +178,8 @@ internal sealed class GrowingStaticCollectionsDetector : IInspection
     }
 
     /// <summary>The run check for a detector's basis, which goes to the log.</summary>
-    internal static string RunBasis(RunCheck? run) => "run check: " + (run?.Basis ?? "not made (the dumps are of two processes)");
+    internal static string RunBasis(RunCheck? run, InspectionContext context) => "run check: " + (run?.Basis
+        ?? (context.Baseline?.Info.CapturedAfter(context.Info) == true ? "not made (the baseline was captured later)" : "not made (the dumps are of two processes)"));
 
     private static string? AnotherProcess(InspectionContext context, InspectionBaseline baselineContext, out RunCheck? run)
     {

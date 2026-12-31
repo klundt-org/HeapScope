@@ -821,6 +821,13 @@ public sealed class LeakDetectorTests
         other.Note!.ShouldContain("The baseline is from another process");
         other.Note!.ShouldNotContain("cannot tell");
         other.Basis!.ShouldContain("run check: not made (the dumps are of two processes)");
+        if (detector == "growing-static-collections")
+        {
+            // type-growth compares nothing then, and says so in its own words.
+            var noon = new DateTimeOffset(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
+            var later = Run(detector, Heap(2_000), new FakeReader(), new InspectionBaseline(Heap(100), pid1 with { CapturedAtUtc = noon.AddHours(1) }, new FakeReader()), info: pid1 with { CapturedAtUtc = noon });
+            later.Basis!.ShouldContain("run check: not made (the baseline was captured later)");
+        }
     }
 
     [Fact]
