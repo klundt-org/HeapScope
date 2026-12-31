@@ -35,7 +35,7 @@
 .pile .glass { fill: var(--window); }
 .pile .ring { fill: none; stroke: var(--accent); stroke-width: 9; }
 .pile .grip { stroke: var(--accent); stroke-width: 13; stroke-linecap: round; }
-.pile text { fill: var(--path-text); font: 700 17px var(--font); }
+.pile text { fill: var(--path-text); font: 700 26px var(--font); }
 .note { margin-top: 14px; }
 section { margin-top: 112px; }
 section.hero, section.first { margin-top: 0; }
