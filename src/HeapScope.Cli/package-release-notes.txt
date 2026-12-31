@@ -1,5 +1,8 @@
-5.5.3: Downloads ask for the missing DAC only.
+5.6.0: .NET 6 and 7.
 
-- Fixed: with --allow-symbol-server, or downloads turned on in the settings, HeapScope could ask Microsoft's symbol server for other modules of a dump too, by name. It now asks only for the DAC, and only when it is missing. Downloads are off by default, and a dump's contents were never sent.
+- Dumps of .NET 6 and 7 are supported: their answers are checked on every change, on Windows and Linux, as for .NET 8 to 11.
+- diff --match-objects, inspect --baseline and set --compared-with say when they cannot tell whether two dumps are of one run of the app, as with .NET 6 and 7.
+- capture: when a full dump of a .NET 6 app fails on Linux, the message names the likely cause.
+- A missing DAC is named by its release, such as .NET 6.0.36, and for a .NET that gets no security updates any more the advice is to download that one file, not to install it.
 
 All release notes: https://github.com/klundt-org/HeapScope/blob/main/RELEASE-NOTES.md

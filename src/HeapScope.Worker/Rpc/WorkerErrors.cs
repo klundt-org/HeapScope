@@ -80,7 +80,7 @@ internal static class WorkerErrors
     /// <summary>The error data a front end needs to act on a refusal (the DAC to trust), or null.</summary>
     public static object? DataOf(Exception exception) => exception switch
     {
-        UntrustedDacException { Path: { } path, Sha256: { } sha256 } untrusted => new DacTrustDetails(path, sha256, untrusted.RuntimeVersion ?? ""),
+        UntrustedDacException { Path: { } path, Sha256: { } sha256 } untrusted => new DacTrustDetails(path, sha256, RuntimeRelease.Of(untrusted.RuntimeVersion ?? "")),
         _ => null,
     };
 

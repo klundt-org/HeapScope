@@ -101,7 +101,8 @@ notes who can capture whom.
   snapshots, and the change per generation. The match is an estimate. A GC moves most young objects, so those usually
   count as dead and new. Survived means most for Gen2, LOH (unless compacted), POH and frozen objects, which keep their
   addresses, but a new object of the same type and size at a dead one's address still counts as survived. New and
-  survived objects can include garbage not yet collected. "Trend across snapshots" puts the
+  survived objects can include garbage not yet collected. Both dumps must be of one run of the process: HeapScope notices a restart
+  between them from .NET 8 on, and says when it cannot tell, as with .NET 6 and 7. "Trend across snapshots" puts the
   objects and bytes of up to 20 ticked snapshots side by side, with how often each type grew. The CLI's `diff`
   matches objects (`--match-objects`), adds retained bytes (`--retained`), and gates on one heap kind's growth
   (`--fail-on-growth 50MB --growth-of gen2`) or on each row (`--fail-on-growth-per-row`). For a stable gate, capture after a full GC in the target or compare
@@ -156,7 +157,7 @@ notes who can capture whom.
 - **A missing DAC.** A dump from a .NET version not installed here needs that runtime's DAC. Install the runtime, or copy
   its DAC into a folder of yours and choose it as the DAC folder on the Settings page (`heapscope-cli settings
   --saved-dac-folder <folder>`, or `--dac-folder` for one run). Download missing DACs from Microsoft, on the same page, gets
-  it from Microsoft's symbol server instead; it is off by default and asks first, since a download sends the DAC's name and the build id, or time stamp and size, that identifies it
+  it from Microsoft's symbol server instead, the better way for a .NET out of support, such as 6 and 7; it is off by default and asks first, since a download sends the DAC's name and the build id, or time stamp and size, that identifies it
   to Microsoft. [INSTALL](../INSTALL.md#a-missing-dac) says where HeapScope looks and how to copy one.
 - **A Linux dump on Windows.** It opens once Download missing DACs from Microsoft is on, when its .NET is one Microsoft built, as in
   Microsoft's container images. [A dump from a container](containers.md) shows how to take one and open it.

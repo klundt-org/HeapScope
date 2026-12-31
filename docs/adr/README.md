@@ -6,7 +6,7 @@ by" the later ADR. A new ADR takes the next number and a line in this index ([AR
 section 13 links here).
 
 - [ADR-001](ADR-001-platform-net-10-wpf-windows-x64.md) Platform: .NET 10, WPF, Windows x64 (amended by ADR-025: Avalonia on Windows, Linux and macOS)
-- [ADR-002](ADR-002-target-processes-modern-net-only.md) Target processes: modern .NET only (amended in 4.7, 5.2 and 5.3: the runtimes tested, 8 to 11)
+- [ADR-002](ADR-002-target-processes-modern-net-only.md) Target processes: modern .NET only (amended in 4.7, 5.2, 5.3 and 5.6: the runtimes tested, 6 to 11)
 - [ADR-003](ADR-003-snapshot-types-full-dumps-and-gcdumps-behind-one-abstraction.md) Snapshot types: full dumps and gcdumps behind one abstraction
 - [ADR-004](ADR-004-scale-target-medium.md) Scale target: Medium (amended 2026-10-22)
 - [ADR-005](ADR-005-compact-struct-of-arrays-object-graph.md) Compact, struct-of-arrays object graph

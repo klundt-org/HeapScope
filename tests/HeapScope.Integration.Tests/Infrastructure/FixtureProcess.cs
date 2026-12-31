@@ -55,7 +55,7 @@ public sealed partial class FixtureProcess : IDisposable
 
     public static Task<FixtureProcess> StartConsoleAsync(params string[] arguments) => StartConsoleOnAsync(TestPaths.FixtureRuntime, arguments);
 
-    /// <summary>Starts LeakyConsole on <paramref name="runtime"/> (net8.0, net9.0, net10.0 or net11.0) with <paramref name="arguments"/>.</summary>
+    /// <summary>Starts LeakyConsole on <paramref name="runtime"/> (net6.0 to net11.0) with <paramref name="arguments"/>.</summary>
     public static async Task<FixtureProcess> StartConsoleOnAsync(string runtime, params string[] arguments)
     {
         var child = ChildProcess.Start(TestPaths.LeakyConsoleExeOn(runtime), [.. arguments, "--parent-pid", Environment.ProcessId.ToString(CultureInfo.InvariantCulture)]);
@@ -116,7 +116,7 @@ public sealed partial class FixtureProcess : IDisposable
     public static DumpType DefaultDumpType => TestPaths.FixtureRuntimeMajor < 9 ? DumpType.Full : DumpType.WithHeap;
 
     /// <summary>
-    /// Writes a dump of the fixture: heap only by default, enough for ClrMD analysis from .NET 9 on. A heap dump of .NET 8 leaves out
+    /// Writes a dump of the fixture: heap only by default, enough for ClrMD analysis from .NET 9 on. A heap dump of .NET 7 or 8 leaves out
     /// the loader heap that holds its statics, so its default is a full dump (sprint 4.7).
     /// </summary>
     public void CaptureDump(string path, DumpType? type = null)

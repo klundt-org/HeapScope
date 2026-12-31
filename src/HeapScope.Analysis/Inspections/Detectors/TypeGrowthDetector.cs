@@ -166,14 +166,14 @@ internal sealed class TypeGrowthDetector : IInspection
             notes.Add("Each row's bytes and set are all of the type's reachable objects now, the baseline's included; Compare's new objects (by address) narrow them down. A cache filling up after a start grows by design.");
         }
 
-        if (GrowingStaticCollectionsDetector.BaselineWarning(context, baseline) is { } warning)
+        if (GrowingStaticCollectionsDetector.BaselineWarning(context, baseline, out var run) is { } warning)
         {
             notes.Add(warning);
         }
 
         var basis = string.Create(
             CultureInfo.InvariantCulture,
-            $"{current.Count} types with {currentObjects} reachable objects ({currentBytes} bytes) now, {before.Count} types with {beforeObjects} ({beforeBytes} bytes) in the baseline; {framework} framework types left out; reported: {Describe(ordered.Take(50))}{(ordered.Length > 50 ? $" and {ordered.Length - 50} more" : string.Empty)}; largest growth below the thresholds: {Describe(nearMisses.OrderByDescending(r => r.Growth).Take(5))}");
+            $"{current.Count} types with {currentObjects} reachable objects ({currentBytes} bytes) now, {before.Count} types with {beforeObjects} ({beforeBytes} bytes) in the baseline; {GrowingStaticCollectionsDetector.RunBasis(run, context)}; {framework} framework types left out; reported: {Describe(ordered.Take(50))}{(ordered.Length > 50 ? $" and {ordered.Length - 50} more" : string.Empty)}; largest growth below the thresholds: {Describe(nearMisses.OrderByDescending(r => r.Growth).Take(5))}");
         return new InspectionResult(ordered.Length, ordered.Sum(r => r.Bytes), null, notes.Count == 0 ? null : string.Join(" ", notes), Table(ordered), basis, Counts: new(current.Count, framework, ListsRows: true));
     }
 

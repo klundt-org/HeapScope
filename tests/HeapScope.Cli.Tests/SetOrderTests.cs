@@ -41,6 +41,17 @@ public sealed class SetOrderTests
         CliCommands.OrderWarning(Dump(null, fromFile), Dump(noon, fromFile)).ShouldBeNull("nothing is known of an unknown time");
     }
 
+    /// <summary>A compared set of dumps of .NET 6 or 7 says that they may be of two runs with one process id.</summary>
+    [Fact]
+    public void Dumps_that_do_not_tell_two_runs_apart_are_warned_about()
+    {
+        var (known, unknown) = (Dump(null, true), Dump(null, true) with { RunUnknown = true });
+
+        CliCommands.RunWarning(unknown, known).ShouldNotBeNull().ShouldContain("take both dumps from one run");
+        CliCommands.RunWarning(known, unknown).ShouldBeNull("the earlier dump's objects decide");
+        CliCommands.RunWarning(unknown, known with { ProcessId = 7 }).ShouldBeNull("the worker refuses another process");
+    }
+
     private static SnapshotDescriptor Dump(DateTimeOffset? captured, bool fromFile) => new(
         Guid.NewGuid(), "app.dmp", SnapshotKindDto.FullDump, default, "dotnet", 1, "10.0.16", captured,
         1000, 3000, 10, 5, 48_000, SnapshotMemoryMode.InMemory, false, "app.dmp.hsidx", 1.5, [],

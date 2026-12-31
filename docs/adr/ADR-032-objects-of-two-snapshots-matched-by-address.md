@@ -35,3 +35,7 @@
 - Amended in sprint 3.12 (ADR-041): a snapshot opened from an older index cache in place of a rebuild takes its process name from the dump again, so the identity rule compares the same names a rebuild would.
 - Amended in sprint 5.3: the current one captured later is required only of dumps that recorded their time. When a time is only the file's, the
   objects are matched and a caution says to check which dump is the earlier (`IdentityMatcher.OrderCaution`).
+- Amended in sprint 5.6: the check for one run has three answers (`RunCheck`): one run, another run, and cannot tell, when the baseline has under
+  20 frozen objects, as in every dump of .NET 6 and 7. Such dumps are matched with a caution (`IdentityMatcher.RunCaution`) in Compare, from which
+  the app opens its compared sets, and in the CLI's `diff`; its `set --compared-with` warns by `SnapshotDescriptor.RunUnknown`. Method table addresses were tried in its place and rejected: they can be the same in two runs (192 of 193 types on
+  .NET 8, about half on .NET 6; Windows, three runs of the fixture each).

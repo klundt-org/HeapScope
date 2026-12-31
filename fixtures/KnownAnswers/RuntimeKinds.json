@@ -14,5 +14,5 @@
     { "type": "Fixtures.Leaks.PohHolder", "field": "<Buffer>k__BackingField", "heapKind": "Pinned" },
     { "type": "Fixtures.Leaks.LohHolder", "field": "<Buffer>k__BackingField", "heapKind": "Large" }
   ],
-  "notes": "FinalizableResource: N instances, half registered for finalization (the others called GC.SuppressFinalize). PinnedPoint[]: N pinned GC handles. RuntimeFixtures.s_literal: a string literal in the frozen heap. A parked thread holds one StackRootedObject in a local and an InteriorElement[] only through a ref to its element 3. Fixtures.Collectible.Counter: N instances of a type with one long field from a RunAndCollect assembly, each holding the assembly's LoaderAllocator alive (sprint 3.12)."
+  "notes": "FinalizableResource: N instances, half registered for finalization (the others called GC.SuppressFinalize). PinnedPoint[]: N pinned GC handles. RuntimeFixtures.s_literal: a string literal in the frozen heap (from .NET 8 on; before it, in a generation like any object). A parked thread holds one StackRootedObject in a local and an InteriorElement[] only through a ref to its element 3. Fixtures.Collectible.Counter: N instances of a type with one long field from a RunAndCollect assembly, each holding the assembly's LoaderAllocator alive (sprint 3.12)."
 }

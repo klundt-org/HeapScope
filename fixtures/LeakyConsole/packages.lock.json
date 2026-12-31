@@ -6,6 +6,16 @@
         "type": "Project"
       }
     },
+    "net6.0": {
+      "leaks": {
+        "type": "Project"
+      }
+    },
+    "net7.0": {
+      "leaks": {
+        "type": "Project"
+      }
+    },
     "net8.0": {
       "leaks": {
         "type": "Project"

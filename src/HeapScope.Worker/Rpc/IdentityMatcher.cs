@@ -81,9 +81,14 @@ internal sealed class IdentityMatcher(SnapshotStore snapshots)
     /// fails here. Null when the match looks like one run.
     /// </summary>
     public static string? WhyNotOneRun(ObjectIdentity identity) =>
-        ObjectIdentity.IsAnotherRun(identity.BaselineFrozen, identity.FrozenSurvivors)
+        identity.Run.IsAnotherRun
             ? string.Create(CultureInfo.InvariantCulture, $"These dumps do not look like one run of the process: only {identity.FrozenSurvivors:N0} of the baseline's {identity.BaselineFrozen:N0} frozen objects, which never move, are at their addresses (the process id was probably reused). Comparing by type still works.")
             : null;
+
+    /// <summary>What to check about a match when nothing in the dumps says whether they are of one run, which refuses nothing; else null.</summary>
+    public static string? RunCaution(ObjectIdentity identity) => identity.Run.CannotTell
+        ? "HeapScope cannot tell whether these dumps are of one run of the process: the baseline has too few objects that never move to check by (a dump of .NET 6 or 7 has none). Check that the process or its container did not restart between them. If it did, new and dead objects mean nothing: take both dumps from one run instead."
+        : null;
 
     /// <summary>Matches two snapshots' objects inside a reservation of a bit per object of each.</summary>
     public async Task<ObjectIdentity> MatchAsync(Guid reserveIn, ISnapshot baseline, ISnapshot current, IProgress<JobProgress>? progress, CancellationToken cancellationToken)

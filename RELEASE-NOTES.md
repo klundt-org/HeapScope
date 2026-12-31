@@ -29,6 +29,17 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 5.6.0: .NET 6 and 7 (sprint 5.6)
+
+- **HeapScope now supports .NET 6 and 7**, for the apps still running on them. Its answers are checked against known results on every change, on
+  Windows and Linux, as for .NET 8 to 11. A dump of either opens without the note that its answers are not checked.
+- **It says when it cannot tell whether two dumps are of one run of an app.** From .NET 8 on, HeapScope notices when an app or its container restarted
+  between two dumps. A dump of .NET 6 or 7 does not show that, so the growth checks, Compare and `set --compared-with` ask you to check.
+- **A failed full dump of .NET 6 on Linux names the likely cause.** .NET 6 gives only an error number, so HeapScope looks at the system's settings, and
+  tries once more when nothing there explains it.
+- **A missing DAC is named by a version you can look up**, such as .NET 6.0.36, not only 6.0.3624.51421. For a .NET that gets no security updates any
+  more, HeapScope suggests downloading that one file from Microsoft instead of installing the old .NET.
+
 ## 5.5.3: Downloads ask for the missing DAC only
 
 - **Fixed: with Download missing DACs from Microsoft turned on, HeapScope could ask Microsoft's symbol server for more than the DAC.** A request could

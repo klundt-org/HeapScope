@@ -78,6 +78,8 @@ public sealed record SnapshotProbe(string Path, long FileBytes, SnapshotCacheSta
 /// <see cref="SnapshotAvailability"/>, which counts a feature missing from the list as unavailable.</param>
 /// <param name="UntrustedDac">The DAC next to the dump that was not trusted, when that is why field values and strings are
 /// refused: the app offers to trust it and open the dump again. Null otherwise.</param>
+/// <param name="RunUnknown">True when nothing in this snapshot, as the earlier of two, tells whether a later one is of the same run of
+/// the process: it has too few objects that never move, as every dump of .NET 6 and 7.</param>
 public sealed record SnapshotDescriptor(
     Guid SnapshotId,
     string Path,
@@ -100,4 +102,5 @@ public sealed record SnapshotDescriptor(
     ulong CacheIdentity = 0,
     bool CaptureTimeFromFile = false,
     IReadOnlyList<FeatureAvailability>? Availability = null,
-    DacTrustDetails? UntrustedDac = null);
+    DacTrustDetails? UntrustedDac = null,
+    bool RunUnknown = false);

@@ -49,8 +49,8 @@ walk=$(grep -rhoE "GC handles [A-Z][a-z]+: [^;]*;[^;]*" "$work/log" | head -1 ||
 echo "$walk"
 case "$walk" in
   "GC handles Recovered"*) ;;
-  # .NET 11's own walk leaves none out (sprint 5.2), and .NET 8 makes no handle in a table past its heaps.
-  "GC handles Complete"*) [ "$(nproc)" -le 2 ] || [[ "${HEAPSCOPE_FIXTURE_RUNTIME:-}" =~ ^net(8|11)\.0$ ]] || { echo "Nothing was left out, so nothing was checked"; exit 1; } ;;
+  # .NET 11's own walk leaves none out (sprint 5.2), and .NET 6 to 8 make no handle in a table past their heaps.
+  "GC handles Complete"*) [ "$(nproc)" -le 2 ] || [[ "${HEAPSCOPE_FIXTURE_RUNTIME:-}" =~ ^net(6|7|8|11)\.0$ ]] || { echo "Nothing was left out, so nothing was checked"; exit 1; } ;;
   *) echo "The walk of the GC handles is in doubt"; exit 1 ;;
 esac
 rm -f "$work"/handles.dmp*

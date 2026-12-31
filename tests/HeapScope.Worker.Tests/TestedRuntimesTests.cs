@@ -29,6 +29,8 @@ namespace HeapScope.Worker.Tests;
 public sealed class TestedRuntimesTests
 {
     [Theory]
+    [InlineData("6.0.3624.51421")]
+    [InlineData("7.0.2024.26716")]
     [InlineData("8.0.3426.52217")]
     [InlineData("9.0.23")]
     [InlineData("10.0.1526.53008")]
@@ -39,14 +41,13 @@ public sealed class TestedRuntimesTests
     public void A_tested_or_unknown_runtime_has_no_note(string? version) => TestedRuntimes.Note(version).ShouldBeNull();
 
     [Theory]
-    [InlineData("6.0.36")]
     [InlineData("5.0.17")]
     [InlineData("12.0.0")]
     public void Another_runtime_is_said_untested_with_its_version(string version)
     {
         var note = TestedRuntimes.Note(version).ShouldNotBeNull();
         note.ShouldContain($".NET {version}.");
-        note.ShouldContain(".NET 8 to 11");
+        note.ShouldContain(".NET 6 to 11");
     }
 
     [Theory]
@@ -54,6 +55,11 @@ public sealed class TestedRuntimesTests
     [InlineData("4.700.22.55902")]
     public void A_runtime_before_dotnet_5_is_said_not_supported(string version) =>
         TestedRuntimes.Note(version).ShouldNotBeNull().ShouldContain("older than .NET 5");
+
+    // The note names the first and the last version only.
+    [Fact]
+    public void The_tested_runtimes_leave_out_none_between_the_first_and_the_last() =>
+        TestedRuntimes.Majors.ShouldBe(Enumerable.Range(TestedRuntimes.Majors[0], TestedRuntimes.Majors[^1] - TestedRuntimes.Majors[0] + 1));
 
     // The fixtures are built for each tested runtime: the list and their TargetFrameworks stay in step.
     [Fact]

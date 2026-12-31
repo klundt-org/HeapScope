@@ -92,7 +92,7 @@ PackageUrl: $repository
 License: AGPL-3.0-only with additional terms
 LicenseUrl: $repository/blob/v$version/ADDITIONAL-TERMS.md
 Copyright: Copyright (C) 2026 Ray Klundt
-ShortDescription: A free, open source memory profiler for .NET 8 to 11, as a desktop app and a command line tool.
+ShortDescription: A free, open source memory profiler for .NET 6 to 11, as a desktop app and a command line tool.
 Description: See what is filling your .NET heap, why it is still there, and what grew. HeapScope captures and opens memory dumps, and your dumps never leave your machine.
 Moniker: heapscope
 Tags:

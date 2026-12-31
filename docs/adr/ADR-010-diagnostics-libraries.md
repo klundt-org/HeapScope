@@ -43,7 +43,7 @@
   library takes whatever lies there for a table; on Linux that can lead it in a circle for ever, and it keeps all it reads before it gives the
   first handle, so no limit of HeapScope's can stop it: the process grew until the machine had no memory left (at least 10 of 16 CI machines in one
   measurement; since 4.5). The tables are now counted first, and no walk goes past them: each starts with the same nine flags, one per kind of
-  handle, in the source of .NET 8 to 11 (checked on dumps of all four), and the list the runtime's own walk read is followed as long as it points to
+  handle, in the source of .NET 8 to 11 (checked on dumps of all four, and of .NET 6 and 7 since 5.6), and the list the runtime's own walk read is followed as long as it points to
   tables. So two things of the runtime are now relied on: the start of a table, and that a list has no gaps. A runtime that changes the first
   ends as `Unknown`; for the second, a table within 64 entries after the end, one whose memory the dump does not have, and
   fewer tables than heaps or recorded processors do. (A Linux core records no processors.) The number that drives the walk is the one that, shown as another, has the walk read that many tables. .NET 11's own walk

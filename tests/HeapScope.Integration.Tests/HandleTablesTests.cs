@@ -111,8 +111,8 @@ public sealed class HandleTablesTests(ITestOutputHelper output)
 
         if (server == "1" && heaps != "0" && Environment.ProcessorCount > 2)
         {
-            // Handles of more threads than tables walked: the case is real on this machine. .NET 8 makes them in the
-            // tables of its heaps only, and .NET 11 walks every table itself.
+            // Handles of more threads than tables walked: the case is real on this machine. .NET 6 to 8 make them in the
+            // tables of their heaps only, and .NET 11 walks every table itself.
             (walk.Added > 0).ShouldBe(TestPaths.FixtureRuntimeMajor is 9 or 10, walk.How);
             walk.Tables.ShouldBeGreaterThan(2, walk.How);
         }

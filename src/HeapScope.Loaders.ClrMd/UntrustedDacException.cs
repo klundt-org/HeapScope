@@ -46,10 +46,10 @@ public sealed class UntrustedDacException : Exception
 
     /// <param name="searched">The files the trusted folders held and why each was not used.</param>
     public UntrustedDacException(string path, string sha256, string runtimeVersion, IReadOnlyList<string>? searched = null)
-        : base($"The .NET {runtimeVersion} runtime's data access component (DAC) was found only next to the dump, at {path} (SHA-256 {sha256}). " +
+        : base($"The .NET {RuntimeRelease.Of(runtimeVersion)} runtime's data access component (DAC) was found only next to the dump, at {path} (SHA-256 {sha256}). " +
             "A DAC is native code HeapScope runs to read the dump, and one that came with a dump runs code from whoever made it. " +
             $"Trust it only if you know where it came from: in the app, open the dump and answer the question; on the command line, add --trust-dac {sha256}. " +
-            "Otherwise install that runtime, or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line). " +
+            "Otherwise put that runtime's DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line), or install that runtime. " +
             $"Trusted folders searched: {(searched is null || searched.Count == 0 ? "no matching file" : string.Join("; ", searched))}.")
     {
         Path = path;

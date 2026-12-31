@@ -76,10 +76,14 @@ public sealed class RuntimeComponentMissingException : Exception
     {
         // ClrMD reads some core files' runtime version as 0.0; such a version is not named.
         var known = !runtimeVersion.StartsWith("0.0", StringComparison.Ordinal);
-        var runtime = known ? $".NET {runtimeVersion}" : "a .NET runtime whose version it does not record";
+        var version = RuntimeRelease.Of(runtimeVersion);
+        var runtime = known ? $".NET {version}{(version == runtimeVersion ? string.Empty : $" ({runtimeVersion})")}" : "a .NET runtime whose version it does not record";
+        var install = RuntimeRelease.OutOfSupport(runtimeVersion) is { } old
+            ? $"{old} gets no security updates any more, so rather than install it, let HeapScope download the file (see below)"
+            : $"Install {(known ? $"the .NET {version} runtime" : "that runtime")}";
         return $"This dump was taken from {runtime}, and the matching {fileName} was not found on this machine. " +
             (hint is null ? "" : hint + " ") +
-            $"Install {(known ? $"the .NET {runtimeVersion} runtime" : "that runtime")}, or copy {fileName} from that runtime's folder into the DAC folder (on the Settings page in the app, or --dac-folder on the command line); a copy next to the dump is used once you trust it. " +
+            $"{install}, or copy {fileName} from that runtime's folder into the DAC folder (on the Settings page in the app, or --dac-folder on the command line); a copy next to the dump is used once you trust it. " +
             "Downloading it from Microsoft's symbol server is off by default: turn on Download missing DACs from Microsoft on the Settings page, or add --allow-symbol-server on the command line. " +
             // Run with sudo, a folder or opt-in saved in the app is ignored, so the command line is the way.
             (HeapScope.Core.InvokingUser.Current is null ? string.Empty : "Run with sudo, HeapScope ignores a DAC folder and a download choice saved in the app: give --dac-folder or --allow-symbol-server. ") +

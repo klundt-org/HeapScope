@@ -400,7 +400,8 @@ public sealed class KnownAnswerTests(AllLeaksDump shared) : IClassFixture<AllLea
             .ShouldBe(AllLeaksDump.RuntimeItems);
 
         var literal = Dump.ReadStatic("Fixtures.Leaks.RuntimeFixtures", "s_literal");
-        Dump.Heap.GetSegmentByAddress(literal.Address)!.Kind.ShouldBe(GCSegmentKind.Frozen);
+        // The frozen heap came with .NET 8: before it a literal is an object like any other.
+        (Dump.Heap.GetSegmentByAddress(literal.Address)!.Kind == GCSegmentKind.Frozen).ShouldBe(TestPaths.FixtureRuntimeMajor >= 8);
 
         var stackRoots = Dump.Heap.EnumerateRoots().Where(r => r.RootKind == ClrRootKind.Stack).ToList();
         var stackTypes = string.Join(" | ", Dump.Runtime.Threads.Select(t => $"thread {t.ManagedThreadId}: " +string.Join(", ", t.EnumerateStackTrace().Select(f => f.Method?.Name ?? f.Kind.ToString())) + " roots: " + string.Join(", ", t.EnumerateStackRoots().Select(r => r.Object.Type?.Name))));

@@ -40,9 +40,12 @@ internal static class DacRefusals
     {
         UntrustedDacException { Sha256: { } sha256 } =>
             $"{Prefix}{Cause(problem)}. Trust it to read them (on the command line, add --trust-dac {sha256}).",
+        // A failed download says so: it is on already.
+        RuntimeComponentMissingException { OpenStep: { } step } => $"{Prefix}{Cause(problem)}. {step}",
+        RuntimeComponentMissingException { RuntimeVersion: { } version } when RuntimeRelease.OutOfSupport(version) is not null =>
+            $"{Prefix}{Cause(problem)}. Turn on Download missing DACs from Microsoft (on the Settings page in the app, or --allow-symbol-server on the command line) or put its DAC in the DAC folder (on the Settings page too, or --dac-folder), then close the snapshot and open the dump again.",
         RuntimeComponentMissingException { RuntimeVersion: not null } =>
             $"{Prefix}{Cause(problem)}. Install that runtime or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line), then close the snapshot and open the dump again.",
-        RuntimeComponentMissingException { OpenStep: { } step } => $"{Prefix}{Cause(problem)}. {step}",
         _ => $"{Prefix}{Cause(problem)}. {problem.Message}",
     });
 
@@ -57,5 +60,5 @@ internal static class DacRefusals
     };
 
     // ClrMD reads some core files' runtime version as 0.0; such a version is not named.
-    private static string Runtime(string version) => version.StartsWith("0.0", StringComparison.Ordinal) ? ".NET" : ".NET " + version;
+    private static string Runtime(string version) => version.StartsWith("0.0", StringComparison.Ordinal) ? ".NET" : ".NET " + RuntimeRelease.Of(version);
 }

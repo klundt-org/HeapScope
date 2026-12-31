@@ -150,9 +150,25 @@ public sealed class LinuxCaptureRulesTests
         rule.ShouldBe("ptrace refused, no setting explains it");
         LinuxCaptureRules.WriteFailure("Writing dump failed (HRESULT: 0x80004005)", 3, inContainer: false, "app", "/data", out rule).ShouldNotBeNull().ShouldContain("ptrace_scope is 3");
         rule.ShouldBe("ptrace_scope 3");
-        LinuxCaptureRules.WriteFailure("Writing dump failed (HRESULT: 0x80004005)", 2, inContainer: true, "app", "/data", out rule).ShouldBeNull("nothing says ptrace");
+        LinuxCaptureRules.WriteFailure("Writing dump failed (HRESULT: 0x80004005)", 2, inContainer: true, "app", "/data", out rule).ShouldNotBeNull().ShouldStartWith("the runtime gave no reason");
+        LinuxCaptureRules.WriteFailure("something else", 2, inContainer: true, "app", "/data", out rule).ShouldBeNull("nothing says ptrace");
         rule.ShouldBe("none matched");
         LinuxCaptureRules.WriteEvidence(null, inContainer: true, rule).ShouldBe("ptrace_scope not present; container yes; rule: none matched");
+    }
+
+    /// <summary>.NET 6 answers a failed dump with its number alone: what may be at fault is said, and a second try is made only where no setting is.</summary>
+    [Theory]
+    [InlineData(1, false, null)]
+    [InlineData(null, false, null)]
+    [InlineData(2, false, "kernel.yama.ptrace_scope is 2")]
+    [InlineData(1, true, "--cap-add=SYS_PTRACE")]
+    public void An_answer_with_a_number_alone_names_the_likely_cause(int? scope, bool inContainer, string? cause)
+    {
+        var reason = LinuxCaptureRules.WriteFailure("Write dump failed - HRESULT: 0x80004005.", scope, inContainer, "app", "/data", out var rule).ShouldNotBeNull();
+
+        reason.ShouldStartWith("the runtime gave no reason, only an error number, as .NET 6 does");
+        (rule == LinuxCaptureRules.NoReasonGiven).ShouldBe(cause is null);
+        reason.ShouldContain(cause ?? "as .NET 6 does");
     }
 
     /// <summary>5.5.2: refused memory was taken for a folder the target cannot write to. The text is createdump's own, from CI.</summary>
