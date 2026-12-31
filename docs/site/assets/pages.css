@@ -32,6 +32,7 @@ section.hero, section.first { margin-top: 0; }
 .pitch { display: grid; gap: 22px; }
 .hero.split { gap: 48px 72px; align-items: center; }
 .problem h2 { margin-bottom: 18px; }
+.problem .say { align-content: start; }
 .two { display: grid; gap: 14px 64px; }
 figure { margin: 0; }
 .chain { list-style: none; margin: 0; padding: 0; display: grid; gap: 34px; max-width: 420px; }
@@ -45,10 +46,37 @@ figure { margin: 0; }
 .chain .leak span { color: inherit; }
 figcaption { margin-top: 16px; max-width: 46ch; }
 
-.steps { counter-reset: s; list-style: none; margin: 32px 0 28px; padding: 0; display: grid; gap: 28px 36px; }
-.steps li { counter-increment: s; border-top: 3px solid var(--accent); padding-top: 14px; }
-.steps h3::before { content: counter(s) ". "; color: var(--accent); }
-.steps p { margin-top: 6px; color: var(--subtle); font-size: .98rem; }
+.ico { width: 44px; height: 44px; padding: 9px; border: 1px solid var(--strong); border-radius: 8px; background: var(--surface); }
+.ico path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ico .tint { fill: var(--bar1); }
+.ico .ink { stroke: var(--text); stroke-width: 1.4; }
+
+/* Four steps joined by arrows: down on a small screen, to the right on a wide one. */
+.flow { counter-reset: s; list-style: none; margin: 32px 0 28px; padding: 0; display: grid; }
+.flow li { counter-increment: s; position: relative; padding: 0 0 34px 68px; min-height: 92px; }
+.flow li:last-child { padding-bottom: 0; }
+.flow .ico { position: absolute; left: 0; top: 0; width: 48px; height: 48px; padding: 10px; border: 2px solid var(--accent); }
+.flow h3::before { content: counter(s) ". "; color: var(--accent); }
+.flow p { margin-top: 6px; color: var(--subtle); font-size: .98rem; }
+.flow li:not(:last-child)::before { content: ""; position: absolute; left: 23px; top: 48px; bottom: 9px; border-left: 2px solid var(--strong); }
+.flow li:not(:last-child)::after { content: ""; position: absolute; left: 18px; bottom: 1px; border: 6px solid transparent; border-top: 9px solid var(--strong); border-bottom: 0; }
+
+.sketch svg { display: block; width: 100%; max-width: 480px; }
+.sketch path { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.sketch .axis { stroke: var(--strong); stroke-width: 1.5; }
+.sketch .fine { stroke: var(--accent); }
+.sketch .leaks { stroke: var(--path-line); stroke-width: 4; }
+.sketch text { fill: var(--text); font: 600 14px var(--font); }
+.sketch figcaption { margin-top: 10px; }
+
+.grew dl { margin: 0; display: grid; gap: 10px; }
+.grew dl div { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: .92rem; }
+.grew dt { font-weight: 600; }
+.grew dd { margin: 0; grid-column: 1 / -1; display: flex; height: 14px; }
+.grew dd.n { grid-column: 2; grid-row: 1; height: auto; color: var(--subtle); font-variant-numeric: tabular-nums; }
+.grew .was { background: var(--strong); min-width: 3px; }
+.grew .more { border: 2px solid var(--growth); background: repeating-linear-gradient(135deg, var(--growth) 0 2px, transparent 2px 6px); }
+.grew figcaption { margin-top: 10px; }
 
 .question > h2 { padding-bottom: 20px; border-bottom: 1px solid var(--border); }
 .cols { display: grid; gap: 28px 48px; margin-top: 36px; align-items: start; }
@@ -58,6 +86,8 @@ figcaption { margin-top: 16px; max-width: 46ch; }
 
 .who, .facts { margin: 28px 0 0; }
 .who { display: grid; gap: 28px 64px; }
+.who div { display: grid; grid-template-columns: 44px 1fr; column-gap: 18px; align-content: start; }
+.who .ico { grid-row: 1 / span 2; }
 .who dt, .facts dt { font-weight: 650; }
 .who dd, .facts dd { margin: 4px 0 0; color: var(--subtle); max-width: 62ch; }
 .facts div { border-top: 1px solid var(--border); padding: 14px 0; }
@@ -80,8 +110,11 @@ th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-al
 .item h3 { margin-top: 8px; }
 
 @media (min-width: 760px) {
-  .steps { grid-template-columns: repeat(4, 1fr); }
-  .who { grid-template-columns: 1fr 1fr; }
+  .flow { grid-template-columns: repeat(4, 1fr); }
+  .flow li, .flow li:last-child { padding: 66px 32px 0 0; }
+  .flow li:not(:last-child)::before { left: 48px; right: 9px; top: 23px; bottom: auto; border-left: 0; border-top: 2px solid var(--strong); }
+  .flow li:not(:last-child)::after { left: auto; right: 1px; top: 18px; bottom: auto; border: 6px solid transparent; border-left: 9px solid var(--strong); border-right: 0; }
+  .who { grid-template-columns: repeat(3, 1fr); gap: 28px 36px; }
   .facts div { display: grid; grid-template-columns: 220px 1fr; gap: 24px; }
   .facts dd { margin: 0; }
 }
@@ -105,6 +138,9 @@ th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-al
 @media (max-width: 460px) { .actions .btn { width: 100%; } }
 
 /* First leak and privacy pages. */
+.part { justify-self: start; width: 100%; }
+.start-part { max-width: 507px; }
+.capture-part { max-width: 774px; }
 .item .num { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 650; }
 .item .facts { margin: 0; }
 .item .chain { padding: 0; max-width: 460px; }
@@ -142,3 +178,5 @@ pre.code { margin: 0; padding: 12px 14px; overflow-x: auto; background: var(--ra
   .wire::before { left: 0; right: 0; top: 50%; bottom: auto; border-left: 0; border-top: 2px dashed var(--strong); }
 }
 @media (max-width: 759.98px) { .nums td:not(:first-child) { text-align: left; } }
+/* On a small screen the whole width would be too small to read: the part with the Sample row, Capture dump and As gcdump. */
+@media (max-width: 640px) { .capture-part img { aspect-ratio: 23 / 10; object-fit: cover; object-position: 78% 0; } }

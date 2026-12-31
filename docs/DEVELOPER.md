@@ -293,6 +293,12 @@ dotnet test --solution HeapScope.sln
   of the README. By hand: not in CI, and no test compares pictures. After a change to the look, copy the README's ten
   pictures to `docs/images/`: `09-inspections` as `inspections`, `08-why-alive-diagram` as `why-alive`, `10-retainers` as
   `retainers`, `11-compare` as `compare` and `13-live` as `live`, each with `-light` and `-dark`.
+  The website's walkthrough (`docs/site/first-leak.html`) also shows two crops, `learn-start` and `learn-capture`, which the run does
+  not make: its Processes rows are made up, and none is the sample's. Take them from the app itself, at twice the size, once per theme (`--Ui:Theme Light`
+  and `Dark`), with `HEAPSCOPE_DATA_FOLDER` set to an empty folder. `learn-start`: on the Learn page choose the first lesson, make the window just
+  tall enough for the navigation, and crop the navigation, the list and Start lesson. `learn-capture`: press Start lesson, sort the processes by Kind so
+  that the sample is the first row, select it, and crop from the page's title down to that row and left of the Command line column.
+  Below and right of that are the real processes and folders of your machine: look at the crop before it goes into `docs/images/`.
 - Live smoke run: `HeapScope --smoke-live 1800` charts 1,800 made-up samples on the Live page as fast as it can
   (no process, no timeline file) and exits with the same codes as the other smoke runs.
   `HeapScope --smoke-live-process <pid>` (4.3) watches a real .NET process for 30 s, records its allocations and checks the
