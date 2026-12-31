@@ -355,7 +355,10 @@ internal static class ClrMdDump
             fileName,
             $"The .NET {RuntimeRelease.Of(request.RuntimeVersion)} runtime's DAC ({fileName}) was not found locally and was not downloaded from Microsoft's symbol server: {why.TrimEnd('.')}. "
             + first + ", or install that runtime or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line).",
-            inner);
+            inner)
+        {
+            OpenStep = $"It could not be downloaded: {why.TrimEnd('.')}. {first}, or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line), then close the snapshot and open the dump again.",
+        };
 
     /// <summary>
     /// The DAC to load for <paramref name="clr"/>, or null when none is found locally: trusted folders first, then the

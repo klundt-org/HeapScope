@@ -161,6 +161,7 @@ public sealed class MissingDacTests : IDisposable
         refused.RuntimeVersion.ShouldNotBeNullOrEmpty();
         refused.Message.ShouldContain("HeapScope's folder for downloads cannot be used: " + blocked);
         refused.Message.ShouldContain("Make that folder usable, or install that runtime or put its DAC in the DAC folder");
+        refused.OpenStep.ShouldNotBeNull().ShouldContain(". Make that folder usable, or put its DAC in the DAC folder");
         told.ShouldHaveSingleItem().ShouldContain("the folder for downloads cannot be used");
     }
 

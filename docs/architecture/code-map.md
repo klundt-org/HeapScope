@@ -62,6 +62,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   with its most different paths, and a group's members by rank), `Retention/PathSignatures` (the interned key path
   signatures, shared by key paths and Similar Retention), `KeyPaths.ForMembers` (a set's key paths), and interface
   grouping in `TypeGroups` (`GroupKey.Interface`, `TypeInterfaces`, `MatchInterface`) and `TypeDiff` [3.2].
+  `RunCheck` (whether two dumps with one process id are of one run, from the frozen objects, or that it cannot tell; since 5.6),
   `ObjectIdentity` (two snapshots' objects matched by address and type in one merge, a bit per object of each side; since 3.11 an
   object a root pins is exempt from the generation test, and `PinnedYoungerSurvivors` and `YoungerUnpinned` count what that test decided, for `HeapQueryHandler`'s log line),
   `TypeDiff`'s `DiffExtras` (New and Dead per row, retained bytes per group of each side, bytes per heap kind) and
@@ -106,7 +107,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   the end of the file; such a core loses CompleteGraph and ExactCounts like a truncated minidump), a core's capture time
   from the file's write time marked `SnapshotFacts.CaptureTimeFromFile` with a note, loader version 3 [2.3.5]; `ClrMdDumpLoader.ProcessNameOf`: the executable's path the dump records, else its modules, and which rule chose it, loader version 4 [3.10]; `HandleTables` and `HeapCountReader`: the GC handles the runtime's walk leaves out, loader version 5 [4.5]; .NET 8's static storage named, thread statics named by their field (struct ones at their box) and `SnapshotFacts.StaticsChecked`, loader version 8 [4.7];
   `UnixLocalPath` (the local path rule on Linux and macOS: the mount holding the path, links resolved) [2.3.5];
-  `DacLocator` and `LocalOnlyFileLocator` (the matching DAC from local folders only, ADR-017, section 6.3) [0.1, 1.2], one downloaded
+  `DacLocator` and `LocalOnlyFileLocator` (the matching DAC from local folders only, ADR-017, section 6.3) [0.1, 1.2], `RuntimeRelease` (the release a file version is of, for messages) [5.6], one downloaded
   before and the words for a dump of another system, and `SymbolServerLocator` (ClrMD's downloading locator, each request and
   failure reported from its trace) [5.3];
   a DAC next to the dump only once trusted by its SHA-256 and loaded from a private copy (`BesideDumpDirectories`,
