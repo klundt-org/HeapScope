@@ -23,7 +23,8 @@
   Commercial licenses are available. See COMMERCIAL.md.
 */
 .hero { padding: 72px 0 48px; display: grid; gap: 22px; }
-.hero h1 { max-width: 19ch; }
+/* The headline stays on one line: its size follows the width of its column. */
+.hero h1 { font-size: min(3.5rem, 7.6cqi); white-space: nowrap; }
 .hero .actions { margin-top: 6px; }
 .hero .hook { font-size: clamp(1.2rem, 2.2vw, 1.5rem); font-weight: 600; line-height: 1.35; max-width: 30ch; margin: 0; }
 .pile svg { display: block; width: 100%; max-width: 420px; }
@@ -39,7 +40,7 @@
 section { margin-top: 112px; }
 section.hero, section.first { margin-top: 0; }
 
-.pitch { display: grid; gap: 22px; }
+.pitch { display: grid; gap: 22px; container-type: inline-size; }
 .hero.split { gap: 48px 72px; align-items: center; }
 .problem h2 { margin-bottom: 18px; }
 .problem .say { align-content: start; }
