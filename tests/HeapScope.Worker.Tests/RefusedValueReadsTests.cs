@@ -99,6 +99,17 @@ public sealed class RefusedValueReadsTests : IDisposable
     private HeapQueryHandler Heap => _services.GetRequiredService<HeapQueryHandler>();
 
     [Fact]
+    public void A_dump_of_a_runtime_out_of_support_is_told_to_download_its_DAC_unless_that_failed()
+    {
+        var off = DacRefusals.For(new RuntimeComponentMissingException("6.0.3624.51421", "mscordaccore.dll", [])).Reason;
+        off.ShouldContain("of this dump's .NET 6.0.36 runtime was not found. Turn on Download missing DACs from Microsoft");
+        off.ShouldNotContain("nstall");
+
+        var failed = DacRefusals.For(new RuntimeComponentMissingException("6.0.3624.51421", "mscordaccore.dll", "the open's own words", null) { OpenStep = "It could not be downloaded: no network." }).Reason;
+        failed.ShouldEndWith("runtime was not found. It could not be downloaded: no network.");
+    }
+
+    [Fact]
     public void A_Linux_dump_open_on_Windows_without_its_DAC_says_to_close_it_first()
     {
         // Sprint 5.3 review: the refusal of an open said "open the dump again" about a dump that was open.

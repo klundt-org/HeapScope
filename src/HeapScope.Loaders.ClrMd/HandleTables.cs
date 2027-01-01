@@ -60,7 +60,7 @@ internal static class HandleTables
 
     /// <summary>
     /// What a table starts with: a 32-bit flag per kind of handle, 1 for the kinds with a second value (variable, dependent, sized and the
-    /// native weak ones), the same for these nine kinds in .NET 8 to 11.
+    /// native weak ones), the same for these nine kinds in .NET 6 to 11.
     /// </summary>
     private static ReadOnlySpan<int> Marks => [0, 0, 0, 0, 1, 0, 1, 0, 1];
 

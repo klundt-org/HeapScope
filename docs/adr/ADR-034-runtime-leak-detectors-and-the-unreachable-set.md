@@ -26,7 +26,7 @@
   checked, or a cache from before loader version 5), every detector that counts reachable objects says it in its note, and `type-growth`
   refuses a baseline unless both snapshots have it (what a dump lacks depends on its heap count when it was taken).
 - Amended in 4.7: the same for a full dump without the fact `StaticsChecked` (none of CoreLib's reference statics read, as in a heap
-  dump of .NET 8 taken on Windows, or a cache from before loader version 8); the growing static collections detector, which finds
+  dump of .NET 7 or 8 taken on Windows, or a cache from before loader version 8); the growing static collections detector, which finds
   collections by the static fields that hold them, is refused there.
 - Amended in 5.2: runtime async is read. .NET 11 compiles a method so when its project opts in (`runtime-async=on`); it has no state
   machine box, and each suspended call is a continuation object named by its layout (`Continuation_16_0_2`), which the runtime
@@ -40,4 +40,6 @@
 - Amended in sprint 5.3: a baseline is refused as captured later only when both dumps recorded their time. A Linux core dump does not, so its
   time is its file's, which a copy changes: `type-growth` (rule version 2) compares then, and says to check the order. Both growth
   detectors also say when the two dumps are of different runs with the same process id and name, as every container's process 1 is:
-  under half of the baseline's frozen objects are at their addresses (`ObjectIdentity.IsAnotherRun`, ADR-032's rule).
+  under half of the baseline's frozen objects are at their addresses (`RunCheck`, ADR-032's rule).
+- Amended in sprint 5.6: with too few frozen objects to go by (a dump of .NET 6 or 7 has none) both growth detectors say that HeapScope cannot
+  tell whether the dumps are of one run, instead of taking them for one.

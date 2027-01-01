@@ -490,7 +490,12 @@ internal sealed class HeapQueryHandler(
                     var smaller = Math.Min(baseline.Graph.ObjectCount, current.Graph.ObjectCount);
                     if (smaller > 0 && identity.Survivors * 10 < smaller)
                     {
-                        comparison.IdentityNote = string.Create(CultureInfo.InvariantCulture, $"Only {identity.Survivors:N0} objects ({100.0 * identity.Survivors / smaller:N1}%) kept their address: a collection that compacted between the dumps (a forced GC, or a gcdump captured between them) moves most objects, which then count as dead and new.");
+                        comparison.IdentityNote = string.Create(CultureInfo.InvariantCulture, $"Only {identity.Survivors:N0} objects ({100.0 * identity.Survivors / smaller:N1}%) kept their address: a collection that compacted between the dumps (a forced GC, or a gcdump captured between them) moves most objects, which then count as dead and new{(identity.Run.CannotTell ? ", and so does a restart of the process" : string.Empty)}.");
+                    }
+
+                    if (IdentityMatcher.RunCaution(identity) is { } run)
+                    {
+                        comparison.IdentityNote = comparison.IdentityNote is null ? run : run + " " + comparison.IdentityNote;
                     }
                 }
 
@@ -502,7 +507,7 @@ internal sealed class HeapQueryHandler(
 
             // Who was compared and which rule decided, so a contested match can be backed up.
             Logger.LogInformation(
-                "Object matching of {Baseline} ({BaselineKind}, process {BaselineName} {BaselinePid}, captured {BaselineCaptured:O}) and {Current} ({CurrentKind}, process {CurrentName} {CurrentPid}, captured {CurrentCaptured:O}): {Outcome}; {Survivors} survivors ({PinnedYounger} of them pinned and in a younger generation), {YoungerUnpinned} addresses whose objects differ only in a younger generation, unpinned, {Reused} addresses holding another type, size, area or method table, {FrozenSurvivors} of {Frozen} frozen objects at their address",
+                "Object matching of {Baseline} ({BaselineKind}, process {BaselineName} {BaselinePid}, captured {BaselineCaptured:O}) and {Current} ({CurrentKind}, process {CurrentName} {CurrentPid}, captured {CurrentCaptured:O}): {Outcome}; {Survivors} survivors ({PinnedYounger} of them pinned and in a younger generation), {YoungerUnpinned} addresses whose objects differ only in a younger generation, unpinned, {Reused} addresses holding another type, size, area or method table, run check: {RunCheck}",
                 request.BaselineId,
                 baseline.Info.Kind,
                 baseline.Info.ProcessName ?? "unknown",
@@ -518,8 +523,7 @@ internal sealed class HeapQueryHandler(
                 comparison.Identity?.PinnedYoungerSurvivors,
                 comparison.Identity?.YoungerUnpinned,
                 comparison.Identity?.ReusedAddresses,
-                comparison.Identity?.FrozenSurvivors,
-                comparison.Identity?.BaselineFrozen);
+                comparison.Identity?.Run.Basis ?? "not made");
         }
 
         GroupRetained? baselineRetained = null, currentRetained = null;

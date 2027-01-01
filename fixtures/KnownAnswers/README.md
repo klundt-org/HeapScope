@@ -7,11 +7,11 @@ then tested against the same files.
 
 ## Runtimes
 
-Since sprint 4.7 the fixtures build for net8.0, net9.0 and net10.0, and since 5.2 for net11.0 (by the .NET 11 SDK, in a step of its own:
+Since sprint 4.7 the fixtures build for net8.0, net9.0 and net10.0, since 5.6 for net6.0 and net7.0, and since 5.2 for net11.0 (by the .NET 11 SDK, in a step of its own:
 `build/net11-fixtures.sh`), and `HEAPSCOPE_FIXTURE_RUNTIME` picks the one the tests
-and `build/fixture-dump.sh` run (net10.0 when unset). CI checks the answers on .NET 8, 9 and 11 as well as 10, on Windows and
-Linux (the known answer classes and `check-known-answers.sh`). An answer that differs by runtime is stated in its file: only a delegate's size does. LeakyWpf (sprint 4.12) builds for the same runtimes since 4.13, so `Wpf.json` is checked on Windows with each.
-A heap dump of .NET 8 taken on Windows leaves out the statics, so the tests take full dumps of .NET 8.
+and `build/fixture-dump.sh` run (net10.0 when unset). CI checks the answers on .NET 6 to 9 and 11 as well as 10, on Windows and
+Linux (the known answer classes and `check-known-answers.sh`). An answer that differs by runtime is stated in its file: a delegate's size, and the unbounded dictionary's path. A string literal is in the frozen heap from .NET 8 on, which the tests of `RuntimeKinds.json` know. LeakyWpf (sprint 4.12) builds for the same runtimes since 4.13, so `Wpf.json` is checked on Windows with each.
+A heap dump of .NET 7 or 8 taken on Windows leaves out the statics, so the tests take full dumps of .NET 6 to 8.
 
 ## Format version 1
 
@@ -27,6 +27,7 @@ A heap dump of .NET 8 taken on Windows leaves out the statics, so the tests take
 | `runtimeRoot` | leaks | How the runtime itself roots the static storage: GC root kind and the container that references the static value. |
 | `growingCollection` | leaks | The object that grows with the leak (what a "growing collection" detector names). |
 | `pathShape` | leaks, rooted semantics | Expected retention path from the first root to an item (grammar below). |
+| `pathShapeBeforeNet8` | where it differs | `pathShape` on .NET 6 and 7 (sprint 5.6): a `ConcurrentDictionary` keeps its nodes in a `Node[]` there, and in a `VolatileNode[]` from .NET 8 on. Optional, so the format version stays 1. |
 | `minRetainedBytesPerItem` | leaks, rooted semantics | Lower bound of the retained size of one `types[0]` instance: `base + payloadMultiplier * payloadBytes`. Retained size is the dominator definition: bytes that become unreachable when that instance is removed. Since sprint 2.3 HeapScope's own retained size of the first instance must equal the independent ClrMD computation and meet this bound (`RetainedSizesTests`); a leak type's retained lower bound must cover its items. |
 | `presentButUnreachable` | late garbage | Types present in the dump that no retaining root reaches. |
 | `heapKinds` | runtime kinds | For each listed type, the object in `field` must be in the given GC segment kind. |

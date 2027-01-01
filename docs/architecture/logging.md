@@ -306,7 +306,10 @@ references such as "ARCHITECTURE.md 11" still name the right section.
   state), what was left out and why, counted by reason (unreachable publisher, held by its own target, framework
   callback field, field not an event, one-shot or paused timer, unreadable field), every reported row with its counts,
   and the largest below the threshold, so a disputed finding is traced to its rule and inputs; the front end logs each
-  run with its snapshot and baseline, and each baseline choice.
+  run with its snapshot and baseline, and each baseline choice. Since sprint 5.6 the basis of both growth detectors, the "Object matching"
+  line and a compared set's line hold the run check: "one run", "another run" or "cannot tell whether one run" (under 20 frozen objects, as
+  in every dump of .NET 6 and 7), with how many of the baseline's frozen objects are at their address; "not made" says why:
+  the dumps are of two processes, or the baseline was captured later; for Compare, that they could not be matched at all.
 - Runtime leak detectors (sprint 3.5): each basis line counts what was scanned and left out (async state machines waiting,
   ended and unreadable, by the largest methods; finalizer queue objects by type; types reachable now and in the baseline,
   framework types left out, the largest growth below the thresholds); the unreachable set's line has its objects, bytes

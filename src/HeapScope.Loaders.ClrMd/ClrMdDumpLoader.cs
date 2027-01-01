@@ -819,7 +819,7 @@ public sealed class ClrMdDumpLoader(ClrMdLoaderOptions? options = null) : ISnaps
 
     // The addresses of the slots of every static that holds a reference (sorted), a thread static's on each live thread: where the
     // runtime keeps them. And whether the statics could be read at all: every process has System.Private.CoreLib's reference statics
-    // initialized by the time it can be dumped, so none of them means their memory is not in the dump (a heap dump of .NET 8 written
+    // initialized by the time it can be dumped, so none of them means their memory is not in the dump (a heap dump of .NET 7 or 8 written
     // on Windows leaves it out: 0 of 191 there, 106 in a full dump of the same process). CoreLib is the runtime's own module, not a file
     // name, which a single-file app may not give.
     private static StaticSlotsFound StaticSlots(ClrRuntime runtime, CancellationToken cancellationToken)

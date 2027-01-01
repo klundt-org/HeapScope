@@ -249,6 +249,8 @@ references such as "ARCHITECTURE.md 4" still name the right section.
   does not apply to the snapshot (a WPF detector on a process without WPF), apart from `Unavailable`; a run of one answers no rows
   with that reason. The WPF detectors `wpf-binding-leaks`, `wpf-collection-binding-leaks` and `wpf-value-changed-handlers` are in the
   catalog (catalog values alone bump nothing).
+  Version 29 (sprint 5.6, ADR-032 amended) added `RunUnknown` at the end of `SnapshotDescriptor`: the snapshot has too few frozen objects to
+  tell a later dump of the same run from one of another run, so the CLI's `set --compared-with` warns.
 - When to bump `WorkerProtocol.Version`: for a method added, removed or renamed, or a changed DTO shape (a field added, removed,
   renamed or retyped, a changed enum value). Not for new catalog values (an inspection, a detector) or new feature ids:
   front ends read those from the worker's own lists (`ListInspectionsAsync`, the availability list), and a feature id

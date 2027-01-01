@@ -206,7 +206,7 @@ internal sealed class SnapshotKinds
             // A cache from before loader version 7 recorded no check: its older cache note says it (SnapshotOpener.OlderCacheNote).
             if (metadata.LoaderVersion >= StaticsCheckedSince && !metadata.Info.Facts.HasFlag(SnapshotFacts.StaticsChecked))
             {
-                notes.Add("HeapScope could not read the runtime's own static fields in this dump, so it could not read the others either. A heap dump of .NET 8 taken on Windows (dotnet-dump collect --type Heap) leaves them out. Objects held only by a static field, and what they hold, can look unreachable, and leak detectors can miss them. If this is such a dump, capture a full dump instead (heapscope-cli capture, or dotnet-dump collect --type Full); HeapScope's log says what it found.");
+                notes.Add("HeapScope could not read the runtime's own static fields in this dump, so it could not read the others either. A heap dump of .NET 7 or 8 taken on Windows (dotnet-dump collect --type Heap) leaves them out. Objects held only by a static field, and what they hold, can look unreachable, and leak detectors can miss them. If this is such a dump, capture a full dump instead (heapscope-cli capture, or dotnet-dump collect --type Full); HeapScope's log says what it found.");
             }
 
             if (metadata.Info.Facts.HasFlag(SnapshotFacts.CaptureTimeFromFile))

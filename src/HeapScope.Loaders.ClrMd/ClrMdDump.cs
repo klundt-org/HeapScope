@@ -108,7 +108,7 @@ internal static class ClrMdDump
         catch (Exception ex) when (ex is ClrDiagnosticsException or InvalidOperationException or IOException or BadImageFormatException or DllNotFoundException)
         {
             throw new SnapshotFormatException(
-                $"The .NET {request.RuntimeVersion} runtime in the dump could not be opened with {path ?? fileName}: {ex.Message.TrimEnd('.')}. "
+                $"The .NET {RuntimeRelease.Of(request.RuntimeVersion)} runtime in the dump could not be opened with {path ?? fileName}: {ex.Message.TrimEnd('.')}. "
                 + (choice.Downloaded || choice.Rule == DacChoice.DownloadedBefore ? AfterDownload : "Make sure the DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line) is the one from that exact runtime version, then open the dump again."),
                 ex);
         }
@@ -353,9 +353,12 @@ internal static class ClrMdDump
         new(
             request.RuntimeVersion,
             fileName,
-            $"The .NET {request.RuntimeVersion} runtime's DAC ({fileName}) was not found locally and was not downloaded from Microsoft's symbol server: {why.TrimEnd('.')}. "
+            $"The .NET {RuntimeRelease.Of(request.RuntimeVersion)} runtime's DAC ({fileName}) was not found locally and was not downloaded from Microsoft's symbol server: {why.TrimEnd('.')}. "
             + first + ", or install that runtime or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line).",
-            inner);
+            inner)
+        {
+            OpenStep = $"It could not be downloaded: {why.TrimEnd('.')}. {first}, or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line), then close the snapshot and open the dump again.",
+        };
 
     /// <summary>
     /// The DAC to load for <paramref name="clr"/>, or null when none is found locally: trusted folders first, then the

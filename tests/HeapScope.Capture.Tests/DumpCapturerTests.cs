@@ -322,6 +322,17 @@ public sealed class DumpCapturerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_failure_without_a_reason_is_tried_once_more_and_the_folder_is_still_named()
+    {
+        CaptureSupported();
+        _writer.Behavior = _ => throw new DiagnosticsClientException("Write dump failed - HRESULT: 0x80004005.");
+        var capturer = new DumpCapturer(_elevation, _disk, _writer, _ => _estimate) { Rules = new FixedRules(new("the runtime gave no reason", null, TryAgain: true)) };
+
+        (await Should.ThrowAsync<DumpWriteFailedException>(() => capturer.CaptureAsync(Process(), Dump(), null, Ct))).Message.ShouldContain("gave no reason. The target process writes the dump itself");
+        _writer.Calls.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task A_write_failure_with_a_cause_or_a_canceled_capture_is_not_tried_again()
     {
         CaptureSupported();

@@ -168,9 +168,9 @@ To update, put the new version's file in that folder and run `dotnet tool update
   with `dotnet-dump collect --process-id <pid> --type Full` (`dotnet tool install --global dotnet-dump` installs it) and open
   the file.
 
-HeapScope analyzes dumps of .NET 8 to 11: its answers are checked on every change against dumps of these versions. A full dump of
-.NET 5, 6 or 7, or of a newer version, opens with a note that its answers are not checked, and one older than .NET 5 with a note
-that HeapScope does not analyze it. A heap dump of .NET 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static
+HeapScope analyzes dumps of .NET 6 to 11: its answers are checked on every change against dumps of these versions. A full dump of
+.NET 5, or of a newer version, opens with a note that its answers are not checked, and one older than .NET 5 with a note
+that HeapScope does not analyze it. A heap dump of .NET 7 or 8 taken on Windows (`dotnet-dump collect --type Heap`) leaves out the static
 fields: take a full dump (`--type Full`, or HeapScope's own capture).
 
 ### A missing DAC
@@ -197,7 +197,13 @@ read Windows dumps. See [docs/containers.md](docs/containers.md#open-it-on-windo
 HeapScope runs on.
 
 When none matches, the message names the version it needs and the folders it searched. The simplest fix is to install that
-.NET runtime. Otherwise copy the DAC from the machine the dump came from into a folder of your own, and choose that folder
+.NET runtime.
+
+**When that .NET is out of support**, as .NET 6 to 9 are, do not install it just for this: it gets no security updates. Turn on **Download
+missing DACs from Microsoft** instead (step 6). It fetches only the one file. If the .NET is
+installed here already, HeapScope finds it and there is nothing to do.
+
+Without a download, copy the DAC from the machine the dump came from into a folder of your own, and choose that folder
 on the Settings page:
 
 - From an installed runtime: the DAC is in `shared/Microsoft.NETCore.App/<version>/` under the dotnet folder, for example

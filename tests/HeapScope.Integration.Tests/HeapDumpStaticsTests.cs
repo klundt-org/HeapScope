@@ -30,9 +30,9 @@ using Microsoft.Diagnostics.NETCore.Client;
 namespace HeapScope.Integration.Tests;
 
 /// <summary>
-/// A heap dump of .NET 8 leaves out the memory its statics are kept in (sprint 4.7, found running the known answers on .NET 8): the
+/// A heap dump of .NET 7 or 8 leaves out the memory its statics are kept in (sprint 4.7, found running the known answers on .NET 8): the
 /// loader says so, by leaving out <see cref="SnapshotFacts.StaticsChecked"/>, instead of showing what statics hold as unreachable without a word.
-/// From .NET 9 on, a heap dump has them, and on Linux a heap dump of .NET 8 does too.
+/// A heap dump of .NET 6, and of .NET 9 or later, has them, and on Linux a heap dump of .NET 7 or 8 does too.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class HeapDumpStaticsTests
@@ -41,7 +41,16 @@ public sealed class HeapDumpStaticsTests
     [InlineData("net8.0", DumpType.WithHeap, true)]
     [InlineData("net8.0", DumpType.Full, false)]
     [InlineData("net10.0", DumpType.WithHeap, false)]
-    public async Task A_dump_without_its_statics_says_so(string runtime, DumpType type, bool unread)
+    public Task A_dump_without_its_statics_says_so(string runtime, DumpType type, bool unread) => CheckAsync(runtime, type, unread);
+
+    // On each runtime CI checks: the heap dumps of .NET 7 and 8 leave the statics out, those of 6 and of 9 on do not.
+    [Theory]
+    [InlineData(DumpType.WithHeap)]
+    [InlineData(DumpType.Full)]
+    public Task A_dump_of_the_fixtures_runtime_without_its_statics_says_so(DumpType type) =>
+        CheckAsync(TestPaths.FixtureRuntime, type, type == DumpType.WithHeap && TestPaths.FixtureRuntimeMajor is 7 or 8);
+
+    private static async Task CheckAsync(string runtime, DumpType type, bool unread)
     {
         // Linux's createdump keeps the loader heaps in a heap dump; the runtime's own writer on Windows does not.
         unread &= OperatingSystem.IsWindows();

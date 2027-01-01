@@ -292,7 +292,7 @@ public sealed class WpfLeakDetectorTests
     [Fact]
     public void The_wpf_detectors_need_the_statics_since_every_holder_hangs_off_one()
     {
-        // A heap dump of .NET 8 taken on Windows has no statics: every holder would look unreachable and the answer be "0 found".
+        // A heap dump of .NET 7 or 8 taken on Windows has no statics: every holder would look unreachable and the answer be "0 found".
         InspectionCatalog.All.Where(i => i.Name.StartsWith("wpf-", StringComparison.Ordinal))
             .ShouldAllBe(i => i.RequiresFacts == SnapshotFacts.StaticsChecked && i.ReadsThroughStatics == "finds what WPF keeps through its static fields");
     }

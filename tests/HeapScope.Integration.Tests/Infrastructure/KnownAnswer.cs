@@ -44,7 +44,8 @@ internal sealed record KnownAnswer(
     IReadOnlyList<FindingAnswer>? Findings,
     IReadOnlyList<DetectionAnswer>? Detections,
     IReadOnlyList<RetentionGroupAnswer>? RetentionGroups,
-    string Notes)
+    string Notes,
+    IReadOnlyList<string>? PathShapeBeforeNet8 = null)
 {
     public const int CurrentFormatVersion = 1;
 
@@ -52,9 +53,13 @@ internal sealed record KnownAnswer(
 
     public KnownRoot PrimaryRoot => Roots is { Count: > 0 } roots ? roots[0] : throw new InvalidOperationException($"{Name} has no roots.");
 
-    public static KnownAnswer Load(string name) =>
-        JsonSerializer.Deserialize<KnownAnswer>(File.ReadAllText(Path.Combine(TestPaths.KnownAnswers, name + ".json")), s_options)
-        ?? throw new InvalidOperationException($"Known answer {name} is empty.");
+    /// <summary>The answers of <paramref name="name"/>, with the path shape of the runtime the fixtures run on.</summary>
+    public static KnownAnswer Load(string name)
+    {
+        var answer = JsonSerializer.Deserialize<KnownAnswer>(File.ReadAllText(Path.Combine(TestPaths.KnownAnswers, name + ".json")), s_options)
+            ?? throw new InvalidOperationException($"Known answer {name} is empty.");
+        return TestPaths.FixtureRuntimeMajor < 8 && answer.PathShapeBeforeNet8 is { } before ? answer with { PathShape = before } : answer;
+    }
 
     public static IEnumerable<string> AllNames() =>
         Directory.EnumerateFiles(TestPaths.KnownAnswers, "*.json").Select(Path.GetFileNameWithoutExtension).Select(n => n!);

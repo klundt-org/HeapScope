@@ -60,7 +60,7 @@ public sealed class CaptureTests(RunningApi shared) : IClassFixture<RunningApi>,
 
         process.ShouldNotBeNull("LeakyApi must be listed");
         process.Name.ShouldBe("LeakyApi");
-        process.RuntimeVersion.ShouldNotBeNull().ShouldStartWith("10.");
+        process.RuntimeVersion.ShouldNotBeNull().ShouldStartWith($"{TestPaths.FixtureRuntimeMajor}.");
         process.CommandLine.ShouldNotBeNull().ShouldContain("LeakyApi");
         // A child of the test run shares its elevation (CI's runners run elevated, sprint 3.6); off Windows, its user.
         process.Elevation.ShouldBe(!OperatingSystem.IsWindows() ? ElevationState.NotElevated

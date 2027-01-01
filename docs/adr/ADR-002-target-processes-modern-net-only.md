@@ -15,3 +15,8 @@
   one and stopped a WPF detector; runtime async (ADR-034); and the runtime's own walk of the GC handles (ADR-010).
 - Amended in sprint 5.3 (owner, 2026-12-24): what HeapScope does with a dump of .NET 5 to 7 stands, and what it promises is what it
   checks: the docs say ".NET 8 to 11". Adding .NET 6 to the tested versions was looked at and parked.
+- Amended in sprint 5.6 (owner, 2026-12-31): .NET 6 and 7 are tested too, for the services still on them, and the docs say ".NET 6 to 11". Running the known
+  answers there found nothing HeapScope reads wrong. What differs: string literals are not in a frozen segment before .NET 8 (so the check for
+  two runs of one process id, ADR-032's and the growth detectors' of ADR-034, has nothing to go by and says so), a `ConcurrentDictionary` keeps its nodes in a plain array, and a heap dump taken on Windows
+  leaves out the statics on .NET 7 as on .NET 8, but not on .NET 6. .NET 6 keeps its heap in segments and 7 in regions: the object walk finds
+  the same objects as ClrMD's on both. A dump of .NET 5, or of one newer than 11, opens with the note.

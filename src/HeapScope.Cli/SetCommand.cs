@@ -194,9 +194,12 @@ internal static partial class CliCommands
 
                 // Dead objects are of the earlier dump, new and survived ones of the later.
                 var (before, after) = asked == ObjectChange.Dead ? (handle, baselineHandle) : (baselineHandle, handle);
-                if (before is not null && after is not null && OrderWarning(before.Descriptor, after.Descriptor) is { } warning)
+                if (before is not null && after is not null)
                 {
-                    await error.WriteLineAsync(warning).ConfigureAwait(false);
+                    foreach (var warning in new[] { OrderWarning(before.Descriptor, after.Descriptor), RunWarning(before.Descriptor, after.Descriptor) }.OfType<string>())
+                    {
+                        await error.WriteLineAsync(warning).ConfigureAwait(false);
+                    }
                 }
             }
 
@@ -359,5 +362,11 @@ internal static partial class CliCommands
     internal static string? OrderWarning(SnapshotDescriptor before, SnapshotDescriptor after) =>
         before.CapturedAtUtc > after.CapturedAtUtc && (before.CaptureTimeFromFile || after.CaptureTimeFromFile)
             ? "Warning: going by their files' times, the dumps are not in capture order, but copying a file can change its time. Dead objects are asked of the earlier dump, new and survived ones of the later; the other way round they are swapped."
+            : null;
+
+    /// <summary>What to check when nothing in <paramref name="before"/> tells one run of the process from another; the worker refuses dumps of other processes.</summary>
+    internal static string? RunWarning(SnapshotDescriptor before, SnapshotDescriptor after) =>
+        before.RunUnknown && before.ProcessId is not null && before.ProcessId == after.ProcessId
+            ? "Warning: HeapScope cannot tell whether these dumps are of one run of the process: the earlier one has too few objects that never move to check by (a dump of .NET 6 or 7 has none). Check that the process or its container did not restart between them. If it did, new, dead and survived objects mean nothing: take both dumps from one run instead."
             : null;
 }
