@@ -157,7 +157,7 @@ notes who can capture whom.
 - **A missing DAC.** A dump from a .NET version not installed here needs that runtime's DAC. Install the runtime, or copy
   its DAC into a folder of yours and choose it as the DAC folder on the Settings page (`heapscope-cli settings
   --saved-dac-folder <folder>`, or `--dac-folder` for one run). Download missing DACs from Microsoft, on the same page, gets
-  it from Microsoft's symbol server instead, the better way for a .NET out of support, such as 6 and 7; it is off by default and asks first, since a download sends the DAC's name and the build id, or time stamp and size, that identifies it
+  it from Microsoft's symbol server instead, the better way for a .NET out of support, such as 6 to 9; it is off by default and asks first, since a download sends the DAC's name and the build id, or time stamp and size, that identifies it
   to Microsoft. [INSTALL](../INSTALL.md#a-missing-dac) says where HeapScope looks and how to copy one.
 - **A Linux dump on Windows.** It opens once Download missing DACs from Microsoft is on, when its .NET is one Microsoft built, as in
   Microsoft's container images. [A dump from a container](containers.md) shows how to take one and open it.

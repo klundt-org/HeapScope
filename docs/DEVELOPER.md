@@ -861,6 +861,7 @@ and compares against the budget, returning exit code 1 when a budget is missed. 
      `RELEASE-NOTES.md` and `src/HeapScope.Cli/package-release-notes.txt` start with it (`ReleaseNotesTests`); the notes say what
      changed for a user, and a new JSON format if there is one (docs/cli-output.md). `RELEASE-NOTES.md`'s table has the version's row,
      dated the day of the release: `main` shows it until the next release, so CI refuses a PR into `main` without it.
+     `RuntimeRelease.OutOfSupport`, INSTALL.md and USER-GUIDE.md name every .NET whose support has ended (Microsoft's releases-index.json).
   4. The repository settings above are applied: the tag ruleset on `v*` and immutable releases (once on, a published release's
      files cannot change, so check the draft first).
   5. A PR from `develop` to `main`, merged with a merge commit once "CI passed"; then `git tag -a vX.Y.Z` on that commit of

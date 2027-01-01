@@ -37,9 +37,12 @@ public static class RuntimeRelease
             ? string.Create(CultureInfo.InvariantCulture, $"{version.Major}.{version.Minor}.{version.Build / 100}")
             : runtimeVersion;
 
-    /// <summary>The .NET whose runtime gets no security updates any more, such as ".NET 6", so that no advice is to install it; else null.</summary>
+    /// <summary>
+    /// The .NET whose runtime gets no security updates any more, such as ".NET 6", so that no advice is to install it; else null. Microsoft's
+    /// support of .NET 8 and 9 ended on 2026-11-10; that of .NET 10 and 11 ends on 2028-11-14.
+    /// </summary>
     public static string? OutOfSupport(string? runtimeVersion) =>
-        Version.TryParse(runtimeVersion, out var version) && version.Major is >= 5 and <= 7
+        Version.TryParse(runtimeVersion, out var version) && version.Major is >= 5 and <= 9
             ? string.Create(CultureInfo.InvariantCulture, $".NET {version.Major}")
             : null;
 }

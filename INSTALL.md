@@ -199,7 +199,7 @@ HeapScope runs on.
 When none matches, the message names the version it needs and the folders it searched. The simplest fix is to install that
 .NET runtime.
 
-**When that .NET is out of support**, as .NET 6 and 7 are, do not install it just for this: it gets no security updates. Turn on **Download
+**When that .NET is out of support**, as .NET 6 to 9 are, do not install it just for this: it gets no security updates. Turn on **Download
 missing DACs from Microsoft** instead (step 6). It fetches only the one file. If the .NET is
 installed here already, HeapScope finds it and there is nothing to do.
 

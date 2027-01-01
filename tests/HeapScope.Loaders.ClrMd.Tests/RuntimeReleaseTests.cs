@@ -41,6 +41,30 @@ public sealed class RuntimeReleaseTests
     [InlineData("unknown", "unknown")]
     public void A_file_version_names_its_release(string version, string release) => RuntimeRelease.Of(version).ShouldBe(release);
 
+    // Support of .NET 8 and 9 ended on 2026-11-10.
+    [Theory]
+    [InlineData("5.0.1722.21314", ".NET 5")]
+    [InlineData("6.0.3624.51421", ".NET 6")]
+    [InlineData("7.0.20", ".NET 7")]
+    [InlineData("8.0.3426.52217", ".NET 8")]
+    [InlineData("9.0.23", ".NET 9")]
+    [InlineData("10.0.1626.57010", null)]
+    [InlineData("11.0.1", null)]
+    [InlineData("0.0.0.0", null)]
+    [InlineData("unknown", null)]
+    [InlineData(null, null)]
+    public void A_runtime_without_security_updates_is_not_one_to_install(string? version, string? old)
+    {
+        RuntimeRelease.OutOfSupport(version).ShouldBe(old);
+
+        if (version is not null)
+        {
+            var message = new RuntimeComponentMissingException(version, "mscordaccore.dll", []).Message;
+            message.Contains("so rather than install it, let HeapScope download the file", StringComparison.Ordinal).ShouldBe(old is not null);
+            message.Contains(" Install ", StringComparison.Ordinal).ShouldBe(old is null);
+        }
+    }
+
     [Fact]
     public void The_message_says_which_runtime_to_look_for()
     {
