@@ -111,7 +111,7 @@
       <dl class="facts">
         <div><dt>LOH</dt><dd>Large objects, by default from 85,000 bytes up.</dd></div>
         <div><dt>POH</dt><dd>Objects made with a promise that they never move.</dd></div>
-        <div><dt>Frozen</dt><dd>Objects that are never cleaned up, such as text written in your code.</dd></div>
+        <div><dt>Frozen</dt><dd>Objects that are never cleaned up, such as text written in your code. From .NET 8 on.</dd></div>
       </dl>
       <p>Being in Gen2 is not a problem by itself: a good cache lives there too. What matters is Gen2 that <b>keeps growing</b> between two dumps. In the sample's dump, all 2,000 entries of the leaking cache are in Gen2.</p>
       <p class="small subtle">In HeapScope: tick <b>Generations</b> above the list of types, or in Compare. It needs a full dump. A gcdump does not record generations.</p>
