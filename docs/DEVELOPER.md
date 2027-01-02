@@ -292,9 +292,9 @@ dotnet test --solution HeapScope.sln
   Processes page, the Retainers chart's hover texts, and Purge all's question (answered Cancel, so nothing is deleted); a
   popup that does not open fails the run. The Live page's
   picture watches the running fixture under load for 45 s. The Processes page's rows are made up, so that picture stays out
-  of the README. By hand: not in CI, and no test compares pictures. After a change to the look, copy the README's ten
+  of the README. By hand: not in CI, and no test compares pictures. After a change to the look, copy the README's twelve
   pictures to `docs/images/`: `09-inspections` as `inspections`, `08-why-alive-diagram` as `why-alive`, `10-retainers` as
-  `retainers`, `11-compare` as `compare` and `13-live` as `live`, each with `-light` and `-dark`.
+  `retainers`, `11-compare` as `compare`, `13-live` as `live` and `20-memory` as `memory`, each with `-light` and `-dark`.
   The website's walkthrough (`docs/site/first-leak.html`) also shows two crops, `learn-start` and `learn-capture`, which the run does
   not make: its Processes rows are made up, and none is the sample's. Take them from the app itself, at twice the size, once per theme (`--Ui:Theme Light`
   and `Dark`), with `HEAPSCOPE_DATA_FOLDER` set to an empty folder. `learn-start`: on the Learn page choose the first lesson, make the window just

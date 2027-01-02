@@ -56,6 +56,11 @@ the icicle chart shows the shape of it at a glance. Click down until you reach t
 A large process is not always a large heap. The Memory tab splits everything a full dump's process used into objects, empty heap
 space, the runtime, thread stacks and the rest, says which part is largest, and shows which part grew since an earlier dump.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/memory-dark.png">
+  <img src="docs/images/memory-light.png" alt="The Memory tab: the process's memory as eight bars, from objects to everything else, each with its size and how much it grew since an earlier dump">
+</picture>
+
 ### Compare: what grew between this morning and now?
 
 Put two dumps side by side and sort by growth, per type, in objects and bytes, retained bytes or generation. Two dumps of
