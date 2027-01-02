@@ -62,12 +62,10 @@ a:hover > .play { background: #4338ca; }
 @media print { .top, .video, .foot .links { display: none !important; } .aid .step { break-inside: avoid; } }
 
 /* The list of lessons, training.html. */
-.lesson { display: grid; gap: 20px 48px; margin-top: 24px; align-items: center; }
-.lesson .shot { position: relative; }
-.lesson div { display: grid; gap: 14px; justify-items: start; }
-.lesson h3 { font-size: 1.45rem; }
-.lessons { margin: 24px 0 0; padding: 0; list-style: none; }
-.lessons li { border-top: 1px solid var(--border); padding: 14px 0; }
-.lessons b { display: block; font-weight: 650; }
-.lessons span { color: var(--subtle); }
-@media (min-width: 760px) { .lesson { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } .lessons li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 4px 48px; } }
+.lessons { margin: 20px 0 0; padding: 0; list-style: none; counter-reset: lesson; }
+.lessons li { counter-increment: lesson; position: relative; display: grid; gap: 2px 32px; border-top: 1px solid var(--border); padding: 14px 0 14px 40px; }
+.lessons li::before { content: counter(lesson); position: absolute; left: 0; top: 14px; color: var(--subtle); }
+.lessons b { font-weight: 650; }
+.lessons span, .lessons em { color: var(--subtle); }
+.lessons em { font-style: normal; font-size: .9rem; }
+@media (min-width: 760px) { .lessons li { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) 8rem; align-items: baseline; } }

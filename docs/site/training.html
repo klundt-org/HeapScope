@@ -45,41 +45,29 @@
 <div class="wrap">
   <section class="hero">
     <h1>Learn by finding a leak</h1>
-    <p class="lead">Each lesson hides a memory problem in the sample app that comes with HeapScope, and you find it. Watch the video, or follow the written steps below it.</p>
+    <p class="lead">Each lesson hides a memory problem in the sample app that comes with HeapScope, and you find it. Choose one to watch its video or follow its written steps.</p>
     <div class="actions"><a class="btn primary" href="https://www.youtube.com/playlist?list=PLDZ9grxeYneQ">Watch the playlist on YouTube</a><a class="btn" href="get-it.html">Get HeapScope</a></div>
   </section>
 
   <section class="first">
-    <h2>Video lessons</h2>
-    <div class="lesson">
-      <a class="shot" href="lesson-static-cache.html" tabindex="-1" aria-hidden="true"><img src="../images/lesson-static-cache-video.png" width="1280" height="720" alt=""><span class="play"></span></a>
-      <div>
-        <h3><a href="lesson-static-cache.html">A cache that never lets go</a></h3>
-        <p>Find what a static cache keeps in memory, and what stops .NET from freeing it.</p>
-        <p class="small subtle">A 6 minute video and 8 written steps.</p>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <h2>More lessons in the app</h2>
-    <p class="lead" style="margin-top:14px">These have no video yet. Open <b>Learn</b> in HeapScope, choose one and press <b>Start lesson</b>: the steps are beside you as you work.</p>
-    <ul class="lessons">
-      <li><b>Event handlers never removed</b><span>Find subscribers that a long-lived publisher keeps alive.</span></li>
-      <li><b>A closure that holds its data</b><span>Follow a retention path through a compiler-generated closure.</span></li>
-      <li><b>Objects that are never disposed</b><span>Find disposable objects a list keeps after they are no longer used.</span></li>
-      <li><b>A dictionary that grows with every request</b><span>Compare two captures to see which type grows.</span></li>
-      <li><b>Timers never stopped</b><span>Find the objects that running timers keep alive.</span></li>
-      <li><b>Disposed objects still referenced</b><span>Find objects that were disposed but are still held.</span></li>
-      <li><b>Async methods that never finish</b><span>Find async methods waiting on tasks that never complete.</span></li>
-      <li><b>A finalizer queue that never drains</b><span>Find objects waiting for a finalizer that never returns.</span></li>
-      <li><b>Memory wasted by shape</b><span>Find collections that hold nothing, or far less than they have room for.</span></li>
-      <li><b>Large arrays on the large object heap</b><span>Find which arrays are big enough for the large object heap.</span></li>
-      <li><b>Where allocations come from</b><span>Record allocations and find the type and call site that allocate most.</span></li>
-      <li><b>What a burst allocates</b><span>Watch allocations live and choose an interval to see what a burst is made of.</span></li>
-      <li><b>What was allocated between two snapshots</b><span>Compare two snapshots of a recorded run to see what was allocated and is gone again.</span></li>
-    </ul>
-    <p class="small" style="margin-top:20px"><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md#try-it-learn-on-heapscopes-own-sample">Where each lesson's answer shows, in the user guide</a></p>
+    <h2>Lessons</h2>
+    <ol class="lessons">
+      <li><b><a href="lesson-static-cache.html">A cache that never lets go</a></b><span>Find what a static cache keeps alive and why it is never collected.</span><em>Video and steps</em></li>
+      <li><b>Event handlers never removed</b><span>Find subscribers that a long-lived publisher keeps alive.</span><em>In the app</em></li>
+      <li><b>A closure that holds its data</b><span>Follow a retention path through a compiler-generated closure.</span><em>In the app</em></li>
+      <li><b>Objects that are never disposed</b><span>Find disposable objects a list keeps after they are no longer used.</span><em>In the app</em></li>
+      <li><b>A dictionary that grows with every request</b><span>Compare two captures to see which type grows.</span><em>In the app</em></li>
+      <li><b>Timers never stopped</b><span>Find the objects that running timers keep alive.</span><em>In the app</em></li>
+      <li><b>Disposed objects still referenced</b><span>Find objects that were disposed but are still held.</span><em>In the app</em></li>
+      <li><b>Async methods that never finish</b><span>Find async methods waiting on tasks that never complete.</span><em>In the app</em></li>
+      <li><b>A finalizer queue that never drains</b><span>Find objects waiting for a finalizer that never returns.</span><em>In the app</em></li>
+      <li><b>Memory wasted by shape</b><span>Find collections that hold nothing, or far less than they have room for.</span><em>In the app</em></li>
+      <li><b>Large arrays on the large object heap</b><span>Find which arrays are big enough for the large object heap.</span><em>In the app</em></li>
+      <li><b>Where allocations come from</b><span>Record allocations and find the type and call site that allocate most.</span><em>In the app</em></li>
+      <li><b>What a burst allocates</b><span>Watch allocations live and choose an interval to see what a burst is made of.</span><em>In the app</em></li>
+      <li><b>What was allocated between two snapshots</b><span>Compare two snapshots of a recorded run to see what was allocated and is gone again.</span><em>In the app</em></li>
+    </ol>
+    <p class="small subtle" style="margin-top:20px">Every lesson is in HeapScope too: open <b>Learn</b>, choose one and press <b>Start lesson</b>. Those marked "In the app" have no video yet.</p>
   </section>
 </div>
 </main>
