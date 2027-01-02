@@ -59,7 +59,12 @@ curl -sfI "$site/$name" > /dev/null || { cat "$work/server.log" >&2; fail "The l
 manifest() { bash "$here/winget-manifest.sh" "$1" "$(sha256sum < "$work/web/$2" | cut -d' ' -f1)" "$work/$1" "$site/$2" > /dev/null && cygpath -w "$work/$1"; }
 older=$(manifest 0.0.1 "$old_name.zip")
 folder=$(manifest "$version" "$name")
-winget validate --manifest "$folder" --disable-interactivity || fail "winget refuses the manifest files"
+# A winget older than the files' format (1.11 on GitHub's Windows machines) accepts them with a warning about each file's schema
+# header, and an exit code that is not 0. That warning alone passes: what such a winget does with them is checked below.
+checked=$(winget validate --manifest "$folder" --disable-interactivity | tr -d '\r') || true
+echo "$checked"
+grep -q "^Manifest validation succeeded" <<< "$checked" || fail "winget refuses the manifest files"
+! grep "^Manifest Warning:" <<< "$checked" | grep -v "The schema header URL does not match the expected pattern" || fail "winget warns about the manifest files"
 winget settings --enable LocalManifestFiles
 
 agree=(--accept-package-agreements --accept-source-agreements --disable-interactivity)
