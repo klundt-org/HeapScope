@@ -26,4 +26,17 @@ namespace HeapScope.Architecture.Tests;
 internal static class RepoPaths
 {
     public static string Root => global::HeapScope.Tests.Shared.RepoRoot.Path;
+
+    /// <summary>
+    /// Every file of this repository's working folder, without what tools write, packages, and folders that are repositories of their
+    /// own; the planning documents in <c>internal/</c> are one, and the text rules hold there too. Skipped folders are not walked.
+    /// </summary>
+    public static IEnumerable<string> Files() => Files(Root);
+
+    private static IEnumerable<string> Files(string folder) => Directory.EnumerateFiles(folder).Concat(
+        Directory.EnumerateDirectories(folder)
+            .Where(static d => Path.GetFileName(d) is var name
+                && name is not ("bin" or "obj" or ".git" or "artifacts" or ".vs" or "TestResults" or "node_modules")
+                && (name == "internal" || !Path.Exists(Path.Combine(d, ".git"))))
+            .SelectMany(Files));
 }

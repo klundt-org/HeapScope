@@ -610,6 +610,10 @@ public sealed class SnapshotSession(IWorkerClient worker, JobTracker jobs, Func<
     public Task<RetainedResult> QueryRetainedAsync(SnapshotHandle handle, ulong address, IProgress<JobProgress>? progress, CancellationToken cancellationToken) =>
         UseAsync(handle, (service, id, ct) => service.QueryRetainedAsync(new RetainedRequest(id, address), progress, ct), cancellationToken);
 
+    /// <summary>What the process used its memory for, heap and the rest.</summary>
+    public Task<ProcessMemoryResult> QueryProcessMemoryAsync(SnapshotHandle handle, IProgress<JobProgress>? progress, CancellationToken cancellationToken) =>
+        UseAsync(handle, (service, id, ct) => service.QueryProcessMemoryAsync(new ProcessMemoryRequest(id), progress, ct), cancellationToken);
+
     /// <summary>Why the objects of a type are alive: their key retention paths, largest first.</summary>
     public Task<TypePathsResult> QueryTypePathsAsync(SnapshotHandle handle, string typeName, string? module, int maxPaths, IProgress<JobProgress>? progress, CancellationToken cancellationToken)
     {

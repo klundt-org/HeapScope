@@ -44,6 +44,10 @@ internal static class ContractMapping
 
     public static GroupKey ToGroupKey(this TypeGrouping grouping) => (GroupKey)(int)grouping;
 
+    public static ProcessMemoryPartDto ToDto(this ProcessMemoryPart part) => (ProcessMemoryPartDto)(int)part;
+
+    public static ProcessMemoryLeadDto ToDto(this ProcessMemoryLead lead) => (ProcessMemoryLeadDto)(int)lead;
+
     /// <summary>Why <paramref name="missing"/> (its lowest flag) is unavailable on a snapshot of <paramref name="kind"/>.</summary>
     public static string ExplainMissing(SnapshotCapabilities missing, SnapshotKind kind) =>
         CapabilityDescriptions.ExplainMissing((SnapshotFeatures)(uint)LowestFlag((int)missing), kind.ToDto());

@@ -441,6 +441,55 @@ internal sealed class HeapQueryHandler(
             }
         });
 
+    public Task<ProcessMemoryResult> QueryProcessMemoryAsync(ProcessMemoryRequest request, IProgress<JobProgress>? progress, CancellationToken cancellationToken) =>
+        GuardAsync(request, async () =>
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            var stopwatch = Stopwatch.StartNew();
+            var (snapshot, lease) = access.Lease(request.SnapshotId);
+            using var _ = lease;
+            FeatureRules.Require(SnapshotFeatureIds.ProcessMemory, snapshot);
+            if (!snapshot.TryGetService<IProcessMemoryReader>(out var reader))
+            {
+                throw new InvalidOperationException("The snapshot offers its process's memory and has no reader for it.");
+            }
+
+            progress?.Report(new JobProgress("Reading the process's memory", 0, null));
+            var aggregation = await snapshots.GetAggregationAsync(request.SnapshotId, null, cancellationToken).ConfigureAwait(false)
+                ?? throw SnapshotAccess.NotLoaded(request.SnapshotId);
+            var (map, parts) = await Task.Run(
+                () =>
+                {
+                    var read = reader.ReadMemoryMap(cancellationToken);
+                    return (read, ProcessMemoryBreakdown.Compute(read, (long)aggregation.TotalBytes, snapshot.Info.FreeBytes?.Sum() ?? 0));
+                },
+                cancellationToken).ConfigureAwait(false);
+
+            // Where every figure came from, so a contested one can be checked against the system's own.
+            Logger.LogInformation(
+                "Process memory of snapshot {Id}: {Map}; {Parts}; total {Total} bytes, the system counted {SystemPrivate} private and {WorkingSet} in physical memory; free space {FreeSpace}",
+                request.SnapshotId,
+                map.Evidence,
+                parts.Evidence,
+                parts.TotalBytes,
+                map.SystemPrivateBytes,
+                map.WorkingSetBytes,
+                snapshot.Info.FreeBytes is null ? "not recorded, so it counts as kept by the GC" : "recorded when the dump was read");
+            return new ProcessMemoryResult(
+                [.. Enum.GetValues<ProcessMemoryPart>().Select(p => new ProcessMemoryPartBytes(p.ToDto(), parts[p]))],
+                parts.TotalBytes,
+                parts.FileBytes,
+                parts.UntouchedStackBytes,
+                map.Threads,
+                map.StacksNotSearched,
+                map.WorkingSetBytes,
+                map.PeakWorkingSetBytes,
+                parts.Lead.ToDto(),
+                parts.Of(parts.Lead),
+                map.IsMapped,
+                stopwatch.Elapsed.TotalSeconds);
+        });
+
     /// <summary>
     /// What a diff adds (decisions 1 to 5): object matches when asked and possible, retained bytes when asked, per-kind bytes
     /// when both snapshots have generations. The caller holds both snapshots' leases.

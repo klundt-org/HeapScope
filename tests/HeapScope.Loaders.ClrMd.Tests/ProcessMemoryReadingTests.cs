@@ -1,0 +1,280 @@
+// HeapScope
+// Copyright (C) 2026 Ray Klundt
+// https://github.com/klundt-org/HeapScope
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published
+// by the Free Software Foundation, version 3 only, with additional terms
+// under Section 7 of that license.
+//
+// Additional terms, including attribution requirements, apply.
+// See the ADDITIONAL-TERMS.md file distributed with this program.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program (see the LICENSE file). If not, see
+// <https://www.gnu.org/licenses/>.
+//
+// Commercial licenses are available. See COMMERCIAL.md.
+
+using System.Runtime.InteropServices;
+using System.Text;
+using HeapScope.Core;
+
+namespace HeapScope.Loaders.ClrMd.Tests;
+
+/// <summary>What the two kinds of dump files record of a process's memory, from files written here and damaged ones.</summary>
+public sealed class ProcessMemoryReadingTests : IDisposable
+{
+    private const int StackPointerAt = 112 + (19 * 8);
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("heapscope-memory-").FullName;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void A_minidump_lists_its_committed_regions_stacks_and_counters()
+    {
+        var memory = MinidumpMemory.Read(Write(Minidump()), Ct).ShouldNotBeNull();
+
+        memory.Regions.ShouldBe(
+        [
+            new(0x1000, 0x2000, MemoryRegionKind.Private),
+            new(0x9000, 0x1000, MemoryRegionKind.File),
+            new(0xA000, 0x1000, MemoryRegionKind.File, GeneratedCode: true),
+            new(0xC000, 0x1000, MemoryRegionKind.Private, GeneratedCode: true),
+        ]);
+        memory.StackPointers.ShouldBe([0x1800UL, 0x2800UL]);
+        (memory.PeakWorkingSetBytes, memory.WorkingSetBytes, memory.PrivateBytes).ShouldBe((900L, 800L, 700L));
+    }
+
+    [Fact]
+    public void A_minidump_without_the_region_list_gives_nothing() => MinidumpMemory.Read(Write(Minidump(regions: false)), Ct).ShouldBeNull();
+
+    [Fact]
+    public void An_elf_core_lists_its_ranges_files_and_stacks()
+    {
+        var memory = ElfCoreMemory.Read(Write(ElfCore()), StackPointerAt, Ct).ShouldNotBeNull();
+
+        memory.Regions.ShouldBe(
+        [
+            new(0x1000, 0x3000, MemoryRegionKind.Private),
+            new(0x8000, 0x1000, MemoryRegionKind.File),
+            new(0xA000, 0x1000, MemoryRegionKind.Private, GeneratedCode: true),
+        ], "the runtime's code pages have a name and no file behind it");
+        memory.StackPointers.ShouldBe([0x2345UL, 0x3456UL]);
+        ElfCoreMemory.Read(Write(ElfCore()), null, Ct).ShouldNotBeNull().StackPointers.ShouldBeEmpty("an architecture whose registers are not known");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_file_cut_or_changed_anywhere_is_answered_or_refused_and_never_crashes_the_read(bool windows)
+    {
+        var whole = windows ? Minidump() : ElfCore();
+        var random = new Random(61);
+        for (var i = 0; i < 400; i++)
+        {
+            var damaged = i < whole.Length ? whole[..(i * whole.Length / 400)] : [.. whole];
+            if (i % 2 == 1 || damaged.Length == 0)
+            {
+                damaged = [.. whole];
+                for (var change = 0; change < 4; change++)
+                {
+                    damaged[random.Next(damaged.Length)] = (byte)(random.Next(3) == 0 ? 0xFF : random.Next(256));
+                }
+            }
+
+            var path = Write(damaged);
+            Should.NotThrow(() => windows ? (object?)MinidumpMemory.Read(path, Ct) : ElfCoreMemory.Read(path, StackPointerAt, Ct), $"round {i}");
+        }
+    }
+
+    [Fact]
+    public void A_linux_stack_counts_from_the_deepest_page_it_reached_and_a_windows_one_whole()
+    {
+        // 16 pages: the thread is in page 14 and once reached page 10.
+        MemoryRegion[] regions = [new(0x10000, 16 * 4096, MemoryRegionKind.Private), new(0x90000, 4096, MemoryRegionKind.Private)];
+        ProcessMemoryMaps.ReadMemory read = (address, buffer) =>
+        {
+            buffer.Clear();
+            buffer[^1] = address >= 0x10000 + (10 * 4096) ? (byte)1 : (byte)0;
+            return buffer.Length;
+        };
+        var pointer = 0x10000UL + (14 * 4096) + 8;
+
+        List<MemoryClaim> linux = [], windows = [], over = [];
+        ProcessMemoryMaps.AddStacks(regions, [pointer, pointer + 64, 0x5], mappedWhole: true, read, long.MaxValue, linux, Ct).ShouldBe((1, 0));
+        ProcessMemoryMaps.AddStacks(regions, [pointer], mappedWhole: false, read, long.MaxValue, windows, Ct).ShouldBe((1, 0));
+        ProcessMemoryMaps.AddStacks(regions, [pointer], mappedWhole: true, read, 3 * 4096, over, Ct).ShouldBe((1, 1));
+
+        linux.ShouldBe([new(0x10000, 0x10000 + (10 * 4096), MemoryUse.UntouchedStack), new(0x10000 + (10 * 4096), 0x20000, MemoryUse.Stack)]);
+        windows.ShouldBe([new(0x10000, 0x20000, MemoryUse.Stack)]);
+        over[1].Start.ShouldBe(0x10000UL + (14 * 4096), "over the budget a stack counts from where the thread is");
+    }
+
+    [Fact]
+    public void The_stack_pointer_is_known_for_x64_and_arm64_only()
+    {
+        ElfCoreMemory.StackPointerOffset(Architecture.X64).ShouldBe(StackPointerAt);
+        ElfCoreMemory.StackPointerOffset(Architecture.Arm64).ShouldBe(360);
+        ElfCoreMemory.StackPointerOffset(Architecture.X86).ShouldBeNull();
+    }
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private string Write(byte[] bytes)
+    {
+        var path = Path.Combine(_folder, Guid.NewGuid().ToString("N"));
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    private static byte[] Minidump(bool regions = true)
+    {
+        var threads = Bytes(w =>
+        {
+            w.Write(2u);
+            foreach (var stack in new[] { 0x1800UL, 0x2800UL })
+            {
+                w.Write(new byte[24]);
+                w.Write(stack);
+                w.Write(new byte[16]);
+            }
+        });
+        var list = Bytes(w =>
+        {
+            w.Write(16u);
+            w.Write(48u);
+            w.Write(6UL);
+            Region(w, 0x1000, 0x2000, state: 0x1000, protect: 0x04, type: 0x20000);
+            Region(w, 0x3000, 0x6000, state: 0x2000, protect: 0, type: 0x20000);
+            Region(w, 0x9000, 0x1000, state: 0x1000, protect: 0x20, type: 0x1000000);
+            Region(w, 0xA000, 0x1000, state: 0x1000, protect: 0x20, type: 0x40000);
+            Region(w, 0xB000, 0x1000, state: 0x10000, protect: 0x01, type: 0);
+            Region(w, 0xC000, 0x1000, state: 0x1000, protect: 0x40, type: 0x20000);
+        });
+        var counters = new byte[80];
+        BitConverter.TryWriteBytes(counters.AsSpan(8), 900L);
+        BitConverter.TryWriteBytes(counters.AsSpan(16), 800L);
+        BitConverter.TryWriteBytes(counters.AsSpan(56), 700L);
+        (uint Type, byte[] Content)[] streams = [(3, threads), (regions ? 16u : 99u, list), (22, counters)];
+        return Bytes(w =>
+        {
+            w.Write(MinidumpHeader.MinidumpSignature);
+            w.Write(0xA793u);
+            w.Write((uint)streams.Length);
+            w.Write(32u);
+            w.Write(new byte[16]);
+            var at = 32 + (streams.Length * 12);
+            foreach (var (type, content) in streams)
+            {
+                w.Write(type);
+                w.Write((uint)content.Length);
+                w.Write((uint)at);
+                at += content.Length;
+            }
+
+            foreach (var (_, content) in streams)
+            {
+                w.Write(content);
+            }
+        });
+
+        static void Region(BinaryWriter w, ulong start, ulong length, uint state, uint protect, uint type)
+        {
+            w.Write(start);
+            w.Write(start);
+            w.Write(protect);
+            w.Write(0u);
+            w.Write(length);
+            w.Write(state);
+            w.Write(protect);
+            w.Write(type);
+            w.Write(0u);
+        }
+    }
+
+    private static byte[] ElfCore()
+    {
+        var notes = Bytes(w =>
+        {
+            foreach (var stack in new[] { 0x2345UL, 0x3456UL })
+            {
+                var status = new byte[336];
+                BitConverter.TryWriteBytes(status.AsSpan(StackPointerAt), stack);
+                Note(w, 1, status);
+            }
+
+            Note(w, 0x46494C45, Bytes(f =>
+            {
+                f.Write(2UL);
+                f.Write(4096UL);
+                foreach (var value in new ulong[] { 0x8000, 0x9000, 0, 0xA000, 0xB000, 0 })
+                {
+                    f.Write(value);
+                }
+
+                f.Write(Encoding.UTF8.GetBytes("/usr/lib/libc.so.6\0/memfd:doublemapper (deleted)\0"));
+            }));
+        });
+        (ulong Start, ulong Length, uint Flags)[] loads = [(0x1000, 0x3000, 6), (0x8000, 0x1000, 5), (0xA000, 0x1000, 5)];
+        return Bytes(w =>
+        {
+            w.Write([0x7F, (byte)'E', (byte)'L', (byte)'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            w.Write((ushort)4);
+            w.Write((ushort)62);
+            w.Write(1u);
+            w.Write(0UL);
+            w.Write(64UL);
+            w.Write(0UL);
+            w.Write(0u);
+            w.Write((ushort)64);
+            w.Write((ushort)56);
+            w.Write((ushort)(loads.Length + 1));
+            w.Write(new byte[6]);
+            Header(w, 4, 4, 64UL + (56UL * ((ulong)loads.Length + 1)), 0, (ulong)notes.Length);
+            foreach (var (start, length, flags) in loads)
+            {
+                Header(w, 1, flags, 0, start, length);
+            }
+
+            w.Write(notes);
+        });
+
+        static void Header(BinaryWriter w, uint type, uint flags, ulong offset, ulong address, ulong size)
+        {
+            w.Write(type);
+            w.Write(flags);
+            w.Write(offset);
+            w.Write(address);
+            w.Write(0UL);
+            w.Write(size);
+            w.Write(size);
+            w.Write(4096UL);
+        }
+
+        static void Note(BinaryWriter w, uint type, byte[] content)
+        {
+            w.Write(5u);
+            w.Write((uint)content.Length);
+            w.Write(type);
+            w.Write("CORE\0\0\0\0"u8);
+            w.Write(content);
+            w.Write(new byte[(4 - (content.Length % 4)) % 4]);
+        }
+    }
+
+    private static byte[] Bytes(Action<BinaryWriter> write)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        write(writer);
+        writer.Flush();
+        return stream.ToArray();
+    }
+}

@@ -77,6 +77,15 @@ public class ContractMirrorTests
     }
 
     [Fact]
+    public void Process_memory_parts_and_leads_mirror_the_analysis()
+    {
+        Enum.GetValues<ProcessMemoryPartDto>().ToDictionary(v => v.ToString(), v => (int)v)
+            .ShouldBe(Enum.GetValues<HeapScope.Analysis.ProcessMemoryPart>().ToDictionary(v => v.ToString(), v => (int)v));
+        Enum.GetValues<ProcessMemoryLeadDto>().ToDictionary(v => v.ToString(), v => (int)v)
+            .ShouldBe(Enum.GetValues<HeapScope.Analysis.ProcessMemoryLead>().ToDictionary(v => v.ToString(), v => (int)v));
+    }
+
+    [Fact]
     public void Inspection_vocabulary_mirrors_the_wire()
     {
         // Sprint 1.6 review: the scope cells name the contract's instance scopes, the shared column names match, and the

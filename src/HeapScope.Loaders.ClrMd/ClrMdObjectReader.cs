@@ -33,7 +33,7 @@ namespace HeapScope.Loaders.ClrMd;
 /// opens, so snapshots nobody inspects cost nothing; reads are serialized (ClrMD's caches are not meant for concurrent
 /// readers) and the dump is released on dispose.
 /// </summary>
-public sealed class ClrMdObjectReader : IObjectReader, IDisposable
+public sealed class ClrMdObjectReader : IObjectReader, IProcessMemoryReader, IDisposable
 {
     /// <summary>Chunk of strings read per lock acquisition by <see cref="ReadStrings"/>.</summary>
     private const int StringChunk = 4096;
@@ -349,6 +349,15 @@ public sealed class ClrMdObjectReader : IObjectReader, IDisposable
             var obj = Object(address);
             _suspendedMethods ??= new SuspendedMethods(_target!, _runtime!);
             return _suspendedMethods.Of(obj, out unread);
+        }
+    }
+
+    public ProcessMemoryMap ReadMemoryMap(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            EnsureOpen();
+            return ProcessMemoryMaps.Read(_dumpPath, _target!, _runtime!, cancellationToken);
         }
     }
 

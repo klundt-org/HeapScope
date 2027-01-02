@@ -37,6 +37,7 @@ the LeakyConsole fixture's dump and compares its members with this table; a chan
 | Command | Members |
 |---|---|
 | `summary` | `Format`, `TotalObjects`, `TotalBytes`, `TotalTypes`, `Kind`, `IncludesUnreachable`, `UnfilteredRows`, `MatchingRows`, `HeapKinds`, `RetainedIsLowerBound`, `Dominators`, `Rows` |
+| `memory` | `Format`, `TotalBytes`, `TotalBytesDelta`, `Largest`, `MappedMemory`, `Parts`, `Threads`, `StacksNotSearched`, `FileBytes`, `UntouchedStackBytes`, `WorkingSetBytes`, `PeakWorkingSetBytes` |
 | `instances` | `Format`, `TypeName`, `Module`, `MatchedTypes`, `TotalObjects`, `TotalBytes`, `MatchingObjects`, `ValuesAvailable`, `Dominators`, `Rows` |
 | `object` | `Format`, `Address`, `TypeName`, `Bytes`, `HeapKind`, `IsRooted`, `ReferenceCount`, `Text`, `FieldsUnavailable`, `Fields`, `References`, `Retained` |
 | `inspect` (every inspection) | `Format`, `Inspections` |

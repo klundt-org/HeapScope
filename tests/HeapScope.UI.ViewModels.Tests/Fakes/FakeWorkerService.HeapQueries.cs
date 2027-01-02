@@ -262,6 +262,31 @@ internal sealed partial class FakeWorkerService : IHeapQueryService
             Allocations: request.Allocations is null ? null : new DiffAllocationInfo(2, 6, 2, 6, 10, 2, 5000, 5000, 0, 0, 0, 0));
     }
 
+    /// <summary>The bytes of each part the fake answers, in the parts' order.</summary>
+    public long[] MemoryParts { get; set; } = [600, 50, 100, 20, 80, 10, 40, 100];
+
+    public List<ProcessMemoryRequest> MemoryQueries { get; } = [];
+
+    public Task<ProcessMemoryResult> QueryProcessMemoryAsync(ProcessMemoryRequest request, IProgress<JobProgress>? progress, CancellationToken cancellationToken)
+    {
+        MemoryQueries.Add(request);
+        return QueryFailure is { } refused
+            ? Task.FromException<ProcessMemoryResult>(refused)
+            : Task.FromResult(new ProcessMemoryResult(
+                [.. MemoryParts.Select((bytes, i) => new ProcessMemoryPartBytes((ProcessMemoryPartDto)i, bytes))],
+                MemoryParts.Sum(),
+                3000,
+                0,
+                12,
+                0,
+                2000,
+                2500,
+                ProcessMemoryLeadDto.Objects,
+                MemoryParts[0],
+                false,
+                0.1));
+    }
+
     public Task<TypeTrendResult> QueryTypeTrendAsync(TypeTrendRequest request, IProgress<JobProgress>? progress, CancellationToken cancellationToken)
     {
         TrendQueries.Add(request);
