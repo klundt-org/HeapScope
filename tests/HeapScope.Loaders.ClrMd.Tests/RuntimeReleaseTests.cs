@@ -75,4 +75,15 @@ public sealed class RuntimeReleaseTests
         new RuntimeComponentMissingException("10.0.1626.57010", "mscordaccore.dll", []).Message.ShouldContain("Install the .NET 10.0.16 runtime, or copy");
         new UntrustedDacException("C:/dumps/mscordaccore.dll", "abc", "6.0.3624.51421").Message.ShouldStartWith("The .NET 6.0.36 runtime's");
     }
+
+    [Theory]
+    [InlineData("8.0.2826.21001", false)]
+    [InlineData("10.0.1326.10101", true)]
+    public void An_untrusted_DAC_suggests_installing_only_a_runtime_in_support(string runtime, bool suggested)
+    {
+        var message = new UntrustedDacException("C:/dumps/mscordaccore.dll", "abc", runtime).Message;
+
+        message.Contains("or install that runtime", StringComparison.Ordinal).ShouldBe(suggested);
+        message.ShouldContain("put that runtime's DAC in the DAC folder");
+    }
 }

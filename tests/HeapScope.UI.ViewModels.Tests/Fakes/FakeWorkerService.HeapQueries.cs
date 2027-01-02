@@ -262,6 +262,52 @@ internal sealed partial class FakeWorkerService : IHeapQueryService
             Allocations: request.Allocations is null ? null : new DiffAllocationInfo(2, 6, 2, 6, 10, 2, 5000, 5000, 0, 0, 0, 0));
     }
 
+    /// <summary>The bytes of each part the fake answers, in the parts' order.</summary>
+    public long[] MemoryParts { get; set; } = [600, 50, 100, 20, 80, 10, 40, 100];
+
+    public List<ProcessMemoryRequest> MemoryQueries { get; } = [];
+
+    /// <summary>Holds the next memory answer until completed, whatever the caller does meanwhile; taken by one query.</summary>
+    public TaskCompletionSource? MemoryGate { get; set; }
+
+    /// <summary>Why one snapshot's memory is refused, by its id; null answers.</summary>
+    public Func<Guid, Exception?>? MemoryFailure { get; set; }
+
+    /// <summary>Whether the fake's dumps are from Linux, by snapshot id.</summary>
+    public Func<Guid, bool>? MemoryMapped { get; set; }
+
+    public async Task<ProcessMemoryResult> QueryProcessMemoryAsync(ProcessMemoryRequest request, IProgress<JobProgress>? progress, CancellationToken cancellationToken)
+    {
+        MemoryQueries.Add(request);
+        var parts = MemoryParts;
+        if (MemoryGate is { } gate)
+        {
+            MemoryGate = null;
+            await gate.Task;
+        }
+
+        return (QueryFailure ?? MemoryFailure?.Invoke(request.SnapshotId)) is { } refused
+            ? throw refused
+            : new ProcessMemoryResult(
+                [.. parts.Select((bytes, i) => new ProcessMemoryPartBytes((ProcessMemoryPartDto)i, bytes))],
+                parts.Sum(),
+                3000,
+                0,
+                0,
+                12,
+                0,
+                2000,
+                2500,
+                1100,
+                ProcessMemoryLeadDto.Objects,
+                parts[0],
+                MemoryMapped?.Invoke(request.SnapshotId) ?? false,
+                true,
+                true,
+                true,
+                0.1);
+    }
+
     public Task<TypeTrendResult> QueryTypeTrendAsync(TypeTrendRequest request, IProgress<JobProgress>? progress, CancellationToken cancellationToken)
     {
         TrendQueries.Add(request);

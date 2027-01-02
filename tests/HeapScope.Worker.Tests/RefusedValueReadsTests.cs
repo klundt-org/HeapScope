@@ -110,6 +110,15 @@ public sealed class RefusedValueReadsTests : IDisposable
     }
 
     [Fact]
+    public void The_memory_of_the_whole_process_is_refused_in_its_own_words()
+    {
+        var refused = DacRefusals.For(new UntrustedDacException("C:/dumps/mscordaccore.dll", "abc", "10.0.1326.10101"));
+
+        refused.Reason.ShouldStartWith("Field values and strings are not read: the DAC");
+        refused.MemoryReason.ShouldBe("The memory of the whole process is not read: the DAC (Data Access Component) next to the dump is not trusted. Trust it to read the process's memory (on the command line, add --trust-dac abc).");
+    }
+
+    [Fact]
     public void A_Linux_dump_open_on_Windows_without_its_DAC_says_to_close_it_first()
     {
         // Sprint 5.3 review: the refusal of an open said "open the dump again" about a dump that was open.

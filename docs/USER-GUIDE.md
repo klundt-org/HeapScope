@@ -119,6 +119,13 @@ notes who can capture whom.
   type of its name allocated. At each end of the interval about 100 KB per GC heap is on either side, so with Server GC
   a short interval is rough.
   On the command line: `diff --allocated`.
+- **The whole process.** When the system says a process is large, open the Memory tab of a full dump. It shows what all of the
+  process's memory is used for: objects, heap memory without objects, the runtime, thread stacks and everything else. A line at the
+  top names the largest part and where to look next. For a Windows dump it also shows the private memory as Windows counted it, which is
+  Commit size on Task Manager's Details page. Choose an earlier dump under Compare with to see which part grew. A Linux dump
+  records what was mapped, not how much of it was in use, so its total can be larger than what the system shows. A dump of .NET 6 or 7 does not say what the garbage collector keeps
+  empty; that counts as everything else. Between a Windows and a Linux dump only the object sizes compare. A gcdump
+  does not record any of this, and macOS dumps are not read for it. On the command line: `memory app.dmp --baseline before.dmp`.
 - **Reading the Retainers chart.** Each bar is what the bar above it keeps alive, and its width is how much. The two band
   colors only separate the levels; a selected bar and its path turn amber. Most bars are too narrow for a label, so hover
   for a bar's name and size. Click selects a bar, and a double-click shows the tree below it. Bars too narrow to point at
@@ -150,7 +157,7 @@ notes who can capture whom.
   those on screen. String text, field values and command lines are left out unless you say yes for that export.
 - **Jobs.** Long work shows a progress row above the status line while it runs, with Cancel. Finished jobs move to the
   Jobs page; the status line says how many finished and how many failed, and a click on it opens the page.
-- **Keyboard.** F1 lists every shortcut on the About page: Ctrl+1 to 9 (Cmd on macOS) for the pages, Alt+1 to 4 for the Snapshots
+- **Keyboard.** F1 lists every shortcut on the About page: Ctrl+1 to 9 (Cmd on macOS) for the pages, Alt+1 to 5 for the Snapshots
   tabs, Ctrl+F for the filter, Ctrl+L for the analysis path, F5 to refresh.
 - **Appearance.** HeapScope follows your system's light or dark theme, and changes with it while it runs. To choose one,
   start the app with `--Ui:Theme Light` or `--Ui:Theme Dark`.

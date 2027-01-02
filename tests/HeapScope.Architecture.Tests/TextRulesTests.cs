@@ -37,7 +37,7 @@ public class TextRulesTests
     public void No_em_or_en_dashes_in_repository_text()
     {
         var offenders = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(RepoPaths.Root, "*", SearchOption.AllDirectories))
+        foreach (var file in RepoPaths.Files())
         {
             var relative = Path.GetRelativePath(RepoPaths.Root, file);
             if (IsIgnored(relative) || !IsText(file))
@@ -160,7 +160,7 @@ public class TextRulesTests
         var header = HeaderLines(File.ReadLines(Path.Combine(RepoPaths.Root, "docs", "licensing", "SOURCE-HEADER.txt")));
         header.ShouldContain("Copyright (C) 2026 Ray Klundt");
         var offenders = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(RepoPaths.Root, "*", SearchOption.AllDirectories))
+        foreach (var file in RepoPaths.Files())
         {
             var relative = Path.GetRelativePath(RepoPaths.Root, file);
             if (IsIgnored(relative) || relative.Split(Path.DirectorySeparatorChar).Any(p => p.Contains("ThirdParty", StringComparison.Ordinal))

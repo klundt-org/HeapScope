@@ -218,6 +218,10 @@ public sealed class ViewTests(UiSession ui) : IDisposable
             await snapshots.Retainers.QueryTask;
             await snapshots.Retainers.IcicleTask;
             Look();
+            snapshots.Tab = SnapshotTabs.Memory;
+            await snapshots.Memory.LoadTask;
+            Look();
+            snapshots.Memory.HasParts.ShouldBeTrue(snapshots.Memory.Status);
 
             string[] expected =
             [
@@ -226,7 +230,7 @@ public sealed class ViewTests(UiSession ui) : IDisposable
                 InfoTexts.Instances, InfoTexts.Object, InfoTexts.ObjectOutgoing, InfoTexts.ObjectIncoming, InfoTexts.ObjectRetention,
                 InfoTexts.ObjectRetentionDetails, InfoTexts.Referrers, InfoTexts.WhyAlive, InfoTexts.PathOptions, InfoTexts.CompareTwo,
                 InfoTexts.CompareTrend, InfoTexts.CompareSnapshots, InfoTexts.CompareOptions, InfoTexts.TrendOptions, InfoTexts.Inspections,
-                InfoTexts.Detectors, InfoTexts.Retainers, InfoTexts.RetainersChart, InfoTexts.RetainersTree, InfoTexts.Allocations,
+                InfoTexts.Detectors, InfoTexts.Retainers, InfoTexts.RetainersChart, InfoTexts.RetainersTree, InfoTexts.Memory, InfoTexts.Allocations,
                 InfoTexts.Live, InfoTexts.LiveRules, InfoTexts.LivePastRuns, InfoTexts.LiveChart, InfoTexts.Jobs, InfoTexts.About,
             ];
             foreach (var text in expected)

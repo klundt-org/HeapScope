@@ -21,7 +21,6 @@
 //
 // Commercial licenses are available. See COMMERCIAL.md.
 
-using System.Globalization;
 using HeapScope.Application.Snapshots;
 using HeapScope.Application.Workers;
 using HeapScope.Contracts;
@@ -45,28 +44,20 @@ public sealed partial class InspectionsViewModel
         try
         {
             BaselineChoices.Clear();
-            BaselineChoices.Add(new BaselineChoice("None", null));
+            foreach (var choice in BaselineChoice.For(snapshot, _session.Snapshots))
+            {
+                BaselineChoices.Add(choice);
+            }
+
             if (snapshot is null)
             {
                 Baseline = BaselineChoices[0];
                 return;
             }
 
-            var others = _session.Snapshots.Where(s => s != snapshot && !s.IsClosed)
-                .OrderByDescending(s => s.Descriptor.CapturedAtUtc ?? DateTimeOffset.MinValue)
-                .ToList();
-            foreach (var other in others)
-            {
-                BaselineChoices.Add(new BaselineChoice(
-                    string.Create(CultureInfo.CurrentCulture, $"{Path.GetFileName(other.Path)}{(other.Descriptor.CapturedAtUtc is { } at ? $" ({at.ToLocalTime():g})" : string.Empty)}"),
-                    other));
-            }
-
             var same = keepChoice ? BaselineChoices.FirstOrDefault(c => c.Snapshot == kept) : null;
             _baselineChosen = same is not null;
-            Baseline = same
-                ?? BaselineChoices.Skip(1).FirstOrDefault(c => IsEarlierOfSameProcess(c.Snapshot!.Descriptor, snapshot.Descriptor))
-                ?? BaselineChoices[0];
+            Baseline = same ?? BaselineChoice.Default(snapshot, BaselineChoices);
         }
         finally
         {
@@ -93,19 +84,6 @@ public sealed partial class InspectionsViewModel
             Rerun(Baseline, "changed as snapshots opened or closed");
         }
     }
-
-    /// <summary>
-    /// Whether <paramref name="candidate"/> is an earlier capture of the process of <paramref name="mine"/>: the same
-    /// process id when both dumps record one, else the same process name (dumps record no start time, and
-    /// an earlier capture time rules out most reused ids). A time that is only a file's time (a copied dump) orders
-    /// nothing, as on the Compare tab, so no default is chosen then.
-    /// </summary>
-    internal static bool IsEarlierOfSameProcess(SnapshotDescriptor candidate, SnapshotDescriptor mine) =>
-        !candidate.CaptureTimeFromFile && !mine.CaptureTimeFromFile
-        && candidate.CapturedAtUtc is { } then && mine.CapturedAtUtc is { } now && then < now
-        && (candidate.ProcessId is { } id && mine.ProcessId is { } myId
-            ? id == myId && (candidate.ProcessName is null || mine.ProcessName is null || candidate.ProcessName == mine.ProcessName)
-            : candidate.ProcessName is not null && candidate.ProcessName == mine.ProcessName);
 
     partial void OnBaselineChanged(BaselineChoice? value)
     {

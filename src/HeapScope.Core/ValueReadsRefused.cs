@@ -29,4 +29,5 @@ namespace HeapScope.Core;
 /// every rule that offers or refuses a value read words its refusal with <see cref="Reason"/>.
 /// </summary>
 /// <param name="Reason">The user-facing reason, with a next step; never dump contents.</param>
-public sealed record ValueReadsRefused(string Reason);
+/// <param name="MemoryReason">The same for the memory of the whole process, which needs the DAC too; null says it with <paramref name="Reason"/>.</param>
+public sealed record ValueReadsRefused(string Reason, string? MemoryReason = null);

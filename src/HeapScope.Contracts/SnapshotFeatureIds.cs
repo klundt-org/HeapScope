@@ -47,6 +47,9 @@ public static class SnapshotFeatureIds
     /// <summary>The finalizable scope of a type's objects (objects registered for finalization).</summary>
     public const string FinalizableScope = "finalizable-scope";
 
+    /// <summary>What the whole process used its memory for, read from the dump's list of memory regions.</summary>
+    public const string ProcessMemory = "process-memory";
+
     /// <summary>Every id this version of HeapScope lists, in a stable order.</summary>
-    public static IReadOnlyList<string> All { get; } = [UnreachableSet, InterfaceGrouping, FieldValues, StringValues, Generations, FinalizableScope];
+    public static IReadOnlyList<string> All { get; } = [UnreachableSet, InterfaceGrouping, FieldValues, StringValues, Generations, FinalizableScope, ProcessMemory];
 }

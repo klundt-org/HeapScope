@@ -55,6 +55,7 @@ internal static class FeatureRules
             SnapshotFeatureIds.FinalizableScope => snapshot.Info.Facts.HasFlag(SnapshotFacts.FinalizerRegistrations)
                 ? null
                 : InspectionAvailability.Explain("Listing finalizable objects", snapshot.Info),
+            SnapshotFeatureIds.ProcessMemory => WhyNoProcessMemory(snapshot),
             _ => throw new ArgumentOutOfRangeException(nameof(feature), feature, "Unknown feature id."),
         };
     }
@@ -107,6 +108,11 @@ internal static class FeatureRules
         (missing & DumpSnapshot.ReaderCapabilities) != SnapshotCapabilities.None && snapshot.TryGetService<ValueReadsRefused>(out var refused)
             ? refused.Reason
             : ContractMapping.ExplainMissing(missing, snapshot.Info.Kind);
+
+    private static string? WhyNoProcessMemory(ISnapshot snapshot) =>
+        snapshot.TryGetService<IProcessMemoryReader>(out var reader) ? reader.WhyNoMemoryMap
+            : snapshot.TryGetService<ValueReadsRefused>(out var refused) ? refused.MemoryReason ?? refused.Reason
+            : "The memory of the whole process needs a full dump: a gcdump records only the objects. Capture a full dump.";
 
     private static string? WhyNoUnreachableSet(ISnapshot snapshot)
     {

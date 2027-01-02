@@ -33,21 +33,24 @@ namespace HeapScope.Worker.Snapshots;
 /// </summary>
 internal static class DacRefusals
 {
-    private const string Prefix = "Field values and strings are not read: ";
+    private const string Values = "Field values and strings are not read";
+    private const string Memory = "The memory of the whole process is not read";
 
     /// <summary>The refusal for <paramref name="problem"/>, an <see cref="UntrustedDacException"/> or a <see cref="RuntimeComponentMissingException"/>.</summary>
-    public static ValueReadsRefused For(Exception problem) => new(problem switch
+    public static ValueReadsRefused For(Exception problem) => new(Worded(problem, Values, "them"), Worded(problem, Memory, "the process's memory"));
+
+    private static string Worded(Exception problem, string what, string them) => $"{what}: " + problem switch
     {
         UntrustedDacException { Sha256: { } sha256 } =>
-            $"{Prefix}{Cause(problem)}. Trust it to read them (on the command line, add --trust-dac {sha256}).",
+            $"{Cause(problem)}. Trust it to read {them} (on the command line, add --trust-dac {sha256}).",
         // A failed download says so: it is on already.
-        RuntimeComponentMissingException { OpenStep: { } step } => $"{Prefix}{Cause(problem)}. {step}",
+        RuntimeComponentMissingException { OpenStep: { } step } => $"{Cause(problem)}. {step}",
         RuntimeComponentMissingException { RuntimeVersion: { } version } when RuntimeRelease.OutOfSupport(version) is not null =>
-            $"{Prefix}{Cause(problem)}. Turn on Download missing DACs from Microsoft (on the Settings page in the app, or --allow-symbol-server on the command line) or put its DAC in the DAC folder (on the Settings page too, or --dac-folder), then close the snapshot and open the dump again.",
+            $"{Cause(problem)}. Turn on Download missing DACs from Microsoft (on the Settings page in the app, or --allow-symbol-server on the command line) or put its DAC in the DAC folder (on the Settings page too, or --dac-folder), then close the snapshot and open the dump again.",
         RuntimeComponentMissingException { RuntimeVersion: not null } =>
-            $"{Prefix}{Cause(problem)}. Install that runtime or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line), then close the snapshot and open the dump again.",
-        _ => $"{Prefix}{Cause(problem)}. {problem.Message}",
-    });
+            $"{Cause(problem)}. Install that runtime or put its DAC in the DAC folder (on the Settings page in the app, or --dac-folder on the command line), then close the snapshot and open the dump again.",
+        _ => $"{Cause(problem)}. {problem.Message}",
+    };
 
     /// <summary>Why the DAC cannot be used, as a clause: "the DAC (Data Access Component) ... is not trusted".</summary>
     public static string Cause(Exception problem) => problem switch

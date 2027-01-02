@@ -30,6 +30,16 @@ since its previous version there (`src/HeapScope.Cli/package-release-notes.txt`)
 
 Everything else was built on `develop` and first shipped in the next release above it.
 
+## 6.1.0: The whole process (sprint 6.1)
+
+- **Memory tab.** When the system says a process is large, a full dump now shows what all of its memory is used for: objects, free space and heap memory
+  kept without objects, the runtime's data, compiled code, thread stacks and everything else. A line at the top names the largest part and where to look next.
+- **Which part grew.** Choose an earlier dump to compare with, and each part shows its change.
+- **On the command line:** `heapscope-cli memory app.dmp`, with `--baseline before.dmp` to compare, as text, JSON or CSV.
+- **What a dump cannot tell, it says.** A Linux dump records what was mapped, not how much of it was in use. A dump of .NET 6 or 7 does not name what
+  the garbage collector keeps empty. A Windows and a Linux dump compare by their objects only. A gcdump records none of this.
+- A DAC that is not trusted, for a .NET that gets no security updates any more: the message no longer suggests installing that .NET.
+
 ## 5.6.0: .NET 6 and 7 (sprint 5.6)
 
 - **HeapScope now supports .NET 6 and 7**, for the apps still running on them. Its answers are checked against known results on every change, on

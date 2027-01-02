@@ -36,7 +36,7 @@ public partial class DocLinksTests
     public void Every_relative_link_in_markdown_resolves()
     {
         var dead = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(RepoPaths.Root, "*.md", SearchOption.AllDirectories))
+        foreach (var file in RepoPaths.Files().Where(static f => f.EndsWith(".md", StringComparison.Ordinal)))
         {
             var relative = Path.GetRelativePath(RepoPaths.Root, file);
             if (relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(p => p is "bin" or "obj" or ".git" or "artifacts" or ".vs" or "TestResults" or "node_modules"))

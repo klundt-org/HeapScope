@@ -193,7 +193,7 @@ internal sealed class SnapshotOpener(IndexCacheLocator locator, IndexCacheSigner
                 descriptor = Describe(snapshot, mode, fromCache, writtenCache, identity, stopwatch.Elapsed, notes) with
                 {
                     UntrustedDac = refused is not null && dacProblem is UntrustedDacException { Path: { } dacPath, Sha256: { } sha256 } untrusted
-                        ? new DacTrustDetails(dacPath, sha256, RuntimeRelease.Of(untrusted.RuntimeVersion ?? ""))
+                        ? new DacTrustDetails(dacPath, sha256, RuntimeRelease.Of(untrusted.RuntimeVersion ?? ""), RuntimeRelease.OutOfSupport(untrusted.RuntimeVersion) is not null)
                         : null,
                 };
             }

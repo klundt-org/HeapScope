@@ -120,7 +120,9 @@ references such as "ARCHITECTURE.md 11" still name the right section.
     icicle and set queries join (sprint 2.4 and its review). The chart's shape (Icicle or Sunburst) logs one line, on the Retainers
     tab and the Allocations page; on the Retainers tab a double-click on a segment logs its focus, and on the Allocations page every
     segment clicked logs its key, frame, bytes and share, and one whose row the tree does not list says why (behind a "more" row,
-    or past the row limit). A chart that fails alone, or has no frame wide enough to draw, is logged as shown (ADR-046). Grid queries and the panel loads that go through `QueryRunner`
+    or past the row limit). A chart that fails alone, or has no frame wide enough to draw, is logged as shown (ADR-046). The process's memory (ADR-047) logs every part's bytes, the files, threads and stacks set aside, the system's
+    counts, the lead, whether the heap was read completely, and the sizes and addresses of the eight largest stacks and of the eight largest ranges nothing
+    claimed; the Memory tab logs both totals, each part's change and the note it shows. Grid queries and the panel loads that go through `QueryRunner`
     run under an activity too, so their worker lines carry their trace id; the Object view's load does not yet (see
     Correlation above).
   - Monitoring logs each run's rules and, when a rule fires, the metric and its source, the threshold after steps, the

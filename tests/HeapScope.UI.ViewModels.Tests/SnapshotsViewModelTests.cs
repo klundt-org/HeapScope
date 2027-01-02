@@ -303,6 +303,23 @@ public sealed class SnapshotsViewModelTests : IDisposable
         new TrustedDacs(_folder).All().ShouldBe([dac.Sha256]);
     });
 
+    [Theory]
+    [InlineData(false, "trust it, put the DAC of .NET 10.0.13 in the DAC folder on the Settings page, or install that .NET.")]
+    [InlineData(true, "trust it, or put the DAC of .NET 10.0.13 in the DAC folder on the Settings page.")]
+    public Task A_dump_refused_for_its_DAC_suggests_installing_only_a_NET_in_support(bool outOfSupport, string ending) => _ui.RunCheckedAsync(async () =>
+    {
+        using var snapshots = new SnapshotsViewModel(
+            TestSessions.Create(_worker, _operations.Jobs, () => _memory, trustedDacs: new TrustedDacs(_folder)), _operations, _ui, _interaction);
+        _ui.WatchPage(snapshots);
+        _worker.Service.RequiredDac = new DacTrustDetails(Path.Combine(_folder, "mscordaccore.dll"), new string('b', 64), "10.0.13", outOfSupport);
+        _interaction.Answer = false;
+
+        await snapshots.OpenPathAsync(Dump("received.dmp", 10));
+
+        snapshots.Snapshots.ShouldBeEmpty();
+        snapshots.Status.ShouldNotBeNull().ShouldEndWith(ending);
+    });
+
     // Sprint 3.12 (owner, 2026-11-13): after a "no" the snapshot opens from its cache without value reads, and the page offers
     // Trust this DAC and reopen, which asks the same question, trusts, closes the snapshot and opens the dump again.
     [Fact]
@@ -347,7 +364,7 @@ public sealed class SnapshotsViewModelTests : IDisposable
         declined.Handle.Descriptor.IsAvailable(SnapshotFeatureIds.FieldValues).ShouldBeTrue();
         _worker.Service.Opened[^1].TrustedDacs.ShouldBe([dac.Sha256]);
         snapshots.CanTrustDac.ShouldBeFalse();
-        snapshots.Status.ShouldNotBeNull().ShouldEndWith("the Compare, Inspections and Retainers tabs analyze it further.", customMessage: "opened with everything (sprint 3.13.2)");
+        snapshots.Status.ShouldNotBeNull().ShouldEndWith("the Compare, Inspections, Retainers and Memory tabs analyze it further.", customMessage: "opened with everything (sprint 3.13.2)");
     });
 
     // The 3.12 re-review: a reopen that loads the dump asks about memory first, and a "no" leaves the snapshot as it was.

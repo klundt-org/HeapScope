@@ -31,7 +31,7 @@ namespace HeapScope.UI.ViewModels;
 
 /// <summary>
 /// The analysis of one open snapshot (ADR-045): its tabs, each a <see cref="SnapshotWorkspaceViewModel"/> with its own types grid,
-/// path and retainers, and the inspections they share, which run once per snapshot. The Snapshots page keeps one per open
+/// path and retainers, and the inspections and the process's memory they share, which run once per snapshot. The Snapshots page keeps one per open
 /// snapshot and shows its current tab. A snapshot has at least one tab and at most <see cref="MaxTabs"/>.
 /// </summary>
 public sealed partial class SnapshotAnalysisViewModel : ObservableObject, INavigator, IDisposable
@@ -67,6 +67,7 @@ public sealed partial class SnapshotAnalysisViewModel : ObservableObject, INavig
         _loggers = loggers;
         Snapshot = snapshot;
         Inspections = new InspectionsViewModel(session, loggers?.CreateLogger<InspectionsViewModel>(), this);
+        Memory = new ProcessMemoryViewModel(session, loggers?.CreateLogger<ProcessMemoryViewModel>());
         _current = AddTab();
     }
 
@@ -82,6 +83,9 @@ public sealed partial class SnapshotAnalysisViewModel : ObservableObject, INavig
 
     /// <summary>The snapshot's inspections, shared by its tabs.</summary>
     public InspectionsViewModel Inspections { get; }
+
+    /// <summary>What the snapshot's whole process used its memory for, shared by its tabs.</summary>
+    public ProcessMemoryViewModel Memory { get; }
 
     /// <summary>The snapshot's tabs, in the order they were opened.</summary>
     public ObservableCollection<SnapshotWorkspaceViewModel> Tabs { get; } = [];
@@ -136,6 +140,7 @@ public sealed partial class SnapshotAnalysisViewModel : ObservableObject, INavig
 
         _shown = true;
         Inspections.Show(Snapshot);
+        Memory.Show(Snapshot);
     }
 
     /// <summary>
@@ -146,6 +151,8 @@ public sealed partial class SnapshotAnalysisViewModel : ObservableObject, INavig
     {
         Inspections.IsActive = false;
         Inspections.Suspend();
+        Memory.IsActive = false;
+        Memory.Suspend();
     }
 
     /// <summary>Which of the page's tabs is showing, so the inspections query only while theirs is.</summary>
@@ -154,6 +161,7 @@ public sealed partial class SnapshotAnalysisViewModel : ObservableObject, INavig
         if (!_disposed)
         {
             Inspections.IsActive = tab == SnapshotTabs.Inspections;
+            Memory.IsActive = tab == SnapshotTabs.Memory;
         }
     }
 
@@ -187,5 +195,7 @@ public sealed partial class SnapshotAnalysisViewModel : ObservableObject, INavig
 
         Inspections.IsActive = false;
         Inspections.Show(null);
+        Memory.IsActive = false;
+        Memory.Show(null);
     }
 }

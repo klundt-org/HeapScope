@@ -263,6 +263,7 @@ public sealed partial class SnapshotsViewModel
         // The sidebar cleared its selection as it took the new path (its null is ignored): it selects the step again.
         _analysis.Current.Navigator.ReselectStep();
         OnPropertyChanged(nameof(Inspections));
+        OnPropertyChanged(nameof(Memory));
         OnPropertyChanged(nameof(Retainers));
         OnPropertyChanged(nameof(ShowsTabStrip));
         NewTabCommand.NotifyCanExecuteChanged();

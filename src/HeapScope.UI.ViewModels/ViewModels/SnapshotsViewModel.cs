@@ -183,6 +183,9 @@ public sealed partial class SnapshotsViewModel : ObservableObject, INavigator, I
     /// <summary>The selected snapshot's inspections; they run when their tab is shown.</summary>
     public InspectionsViewModel Inspections => _analysis.Inspections;
 
+    /// <summary>What the selected snapshot's whole process used its memory for.</summary>
+    public ProcessMemoryViewModel Memory => _analysis.Memory;
+
     /// <summary>The selected snapshot's dominator tree, icicle and set retention; queried when the tab is shown.</summary>
     public RetainersViewModel Retainers => _analysis.Current.Retainers;
 
@@ -244,7 +247,10 @@ public sealed partial class SnapshotsViewModel : ObservableObject, INavigator, I
                     }
                     catch (WorkerOperationException again) when (again.ErrorCode == HeapScopeErrorCode.DacNotTrusted)
                     {
-                        Status = $"Not opened: the DAC next to the dump is not trusted. Open the dump again and trust it, put the DAC of .NET {dac.RuntimeVersion} in the DAC folder on the Settings page, or install that .NET.";
+                        Status = "Not opened: the DAC next to the dump is not trusted. Open the dump again and trust it"
+                            + (dac.OutOfSupport
+                                ? $", or put the DAC of .NET {dac.RuntimeVersion} in the DAC folder on the Settings page."
+                                : $", put the DAC of .NET {dac.RuntimeVersion} in the DAC folder on the Settings page, or install that .NET.");
 
                         // What the user was shown, for the log, with the worker's own text beside it.
                         _logger?.LogInformation("{Section} shown as: {Message} (the worker said: {Worker})", "Open", Status, again.Message);
@@ -487,6 +493,7 @@ public sealed partial class SnapshotsViewModel : ObservableObject, INavigator, I
         foreach (var analysis in _analyses.Values)
         {
             analysis.Inspections.RefreshBaselines();
+            analysis.Memory.RefreshBaselines();
         }
     }
 }

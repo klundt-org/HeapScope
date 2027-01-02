@@ -269,6 +269,12 @@ internal sealed class ScreenshotRunner(IServiceProvider services, Window window,
                 await TouchAsync(snapshots.Compare.Rows);
                 await CaptureAsync("11-compare");
             }
+
+            // After the second dump opened, so it has one to compare with.
+            snapshots.Tab = SnapshotTabs.Memory;
+            await SettleAsync();
+            await snapshots.Memory.LoadTask;
+            await CaptureAsync("20-memory");
         }
 
         if (options.SmokeAllocationsPath is { } trace && shell.Allocations is { } allocations)

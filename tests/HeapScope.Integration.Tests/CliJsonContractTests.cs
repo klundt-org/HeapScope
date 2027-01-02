@@ -83,6 +83,7 @@ public sealed class CliJsonContractTests : IClassFixture<AllLeaksDump>, IDisposa
         var runs = new (string Command, string[] Arguments)[]
         {
             ("summary", ["summary", _dump]),
+            ("memory", ["memory", _dump, "--baseline", _second]),
             ("instances", ["instances", _dump, "--type", Type]),
             ("object", ["object", _dump, address]),
             ("inspect", ["inspect", _dump]),

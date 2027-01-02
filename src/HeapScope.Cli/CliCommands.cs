@@ -63,6 +63,7 @@ internal static partial class CliCommands
         root.Subcommands.Add(BuildSyntheticCommand(services));
         root.Subcommands.Add(BuildOpenCommand(services));
         root.Subcommands.Add(BuildSummaryCommand(services));
+        root.Subcommands.Add(BuildMemoryCommand(services));
         root.Subcommands.Add(BuildDiffCommand(services));
         root.Subcommands.Add(BuildTrendCommand(services));
         root.Subcommands.Add(BuildInstancesCommand(services));

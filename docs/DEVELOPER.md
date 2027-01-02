@@ -163,6 +163,8 @@ dotnet test --solution HeapScope.sln
   whether its counts include unreachable objects, `IncludesUnreachable`, true for a full dump only, sprint 1.9; with
   `--retained` or `--sort retained`, sprint 2.3, a retained bytes column per row, a lower bound, and `Dominators` and
   `RetainedIsLowerBound` in the JSON).
+  `memory <dump> [--baseline <dump>] [--format table|csv|json]` (sprint 6.1, ADR-047: the whole process's memory by part, and what
+  each part grew by since the baseline; full dumps only),
   `diff <baseline> <current> [--group] [--filter] [--sort bytes-delta|count-delta|bytes|count|baseline-bytes|baseline-count|name]
   [--top N | --all] [--format table|csv|json] [--fail-on-growth <size|percent>]` compares two dumps by type (ADR-018);
   with `--fail-on-growth 50MB` or `10%` it exits 2 when the matching rows grew by more (CI), 0 otherwise (growth
@@ -290,9 +292,9 @@ dotnet test --solution HeapScope.sln
   Processes page, the Retainers chart's hover texts, and Purge all's question (answered Cancel, so nothing is deleted); a
   popup that does not open fails the run. The Live page's
   picture watches the running fixture under load for 45 s. The Processes page's rows are made up, so that picture stays out
-  of the README. By hand: not in CI, and no test compares pictures. After a change to the look, copy the README's ten
+  of the README. By hand: not in CI, and no test compares pictures. After a change to the look, copy the README's twelve
   pictures to `docs/images/`: `09-inspections` as `inspections`, `08-why-alive-diagram` as `why-alive`, `10-retainers` as
-  `retainers`, `11-compare` as `compare` and `13-live` as `live`, each with `-light` and `-dark`.
+  `retainers`, `11-compare` as `compare`, `13-live` as `live` and `20-memory` as `memory`, each with `-light` and `-dark`.
   The website's walkthrough (`docs/site/first-leak.html`) also shows two crops, `learn-start` and `learn-capture`, which the run does
   not make: its Processes rows are made up, and none is the sample's. Take them from the app itself, at twice the size, once per theme (`--Ui:Theme Light`
   and `Dark`), with `HEAPSCOPE_DATA_FOLDER` set to an empty folder. `learn-start`: on the Learn page choose the first lesson, make the window just
@@ -314,7 +316,7 @@ dotnet test --solution HeapScope.sln
   referrers and key paths; sprints 2.1 and 2.2),
   shows the Inspections tab ("Smoke inspections": every inspection's
   finding and time), the Retainers tab ("Smoke retainers": its cold first show logged, a warm expand and focus checked,
-  sprint 2.4) and logs the open phase on its own line ("Smoke open phase"); add
+  sprint 2.4), the Memory tab ("Smoke memory", sprint 6.1) and logs the open phase on its own line ("Smoke open phase"); add
   `--smoke-trace <file.nettrace>` to record a CPU trace of the UI during the run. The log records
   "First window rendered N ms after process start" for every run, and `--smoke-open` logs the largest types it showed
   ("Smoke open types"), which CI checks against the known answers. Every smoke run also works with `--headless`.
@@ -484,7 +486,8 @@ of debuggable code) and exit when the process given as parent exits.
   `--inspection` one object with fields of every kind (1.5), `--waste` duplicated strings, empty and oversized
   collections, large and sparse arrays, finalizable objects and pinned buffers with known amounts (1.6, `Waste.json`),
   `--retention-patterns` objects held by known distinct retention patterns and a type with inherited and generic
-  interfaces (3.2, Similar Retention and interface grouping, `RetentionPatterns.json`).
+  interfaces (3.2, Similar Retention and interface grouping, `RetentionPatterns.json`); since 6.1 `--native MB` (memory asked of the
+  system directly and written to) and `--threads N` (parked threads that each used 256 KB of stack), known amounts for the `memory` view.
 - `fixtures/LoadGen`: `LoadGen --url <url> --requests N --concurrency C [--dump <path> --pid <pid>
   [--dump-type Full|WithHeap]]` drives `POST /work`, then optionally writes a dump of the target.
 - `fixtures/scripts/New-SampleDump.ps1 -Tier Small|Medium [-Port N]` builds the fixtures, checks the port, runs

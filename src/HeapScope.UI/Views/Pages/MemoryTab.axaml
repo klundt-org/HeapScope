@@ -1,0 +1,79 @@
+<!--
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+-->
+<!-- The Memory tab (ADR-047): the whole process's memory by part, the heap among them, and the growth since an earlier dump. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HeapScope.UI.ViewModels"
+             xmlns:ctl="using:HeapScope.UI.Controls"
+             x:Class="HeapScope.UI.Views.Pages.MemoryTab"
+             x:DataType="vm:SnapshotsViewModel">
+  <DockPanel DataContext="{Binding Memory}" x:DataType="vm:ProcessMemoryViewModel" Margin="0,8,0,0">
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,8,6">
+      <TextBlock Text="Memory" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <TextBlock Text="What the whole process used its memory for" Classes="subtle" VerticalAlignment="Center" Margin="0,0,4,0" />
+      <ctl:InfoIcon Text="{x:Static vm:InfoTexts.Memory}" Margin="0,0,16,0" />
+      <StackPanel Orientation="Horizontal" IsVisible="{Binding HasBaselines}">
+        <TextBlock Text="Compare with" VerticalAlignment="Center" Margin="0,0,8,0" Classes="subtle" />
+        <ComboBox x:Name="MemoryBaselinePicker" MinWidth="280" ItemsSource="{Binding BaselineChoices}" SelectedItem="{Binding Baseline, Mode=TwoWay}"
+                  ToolTip.Tip="An earlier full dump of the same process: each part then shows how much it grew." />
+      </StackPanel>
+    </WrapPanel>
+    <ctl:NoteText DockPanel.Dock="Top" Text="{Binding Status}" Margin="0,0,0,6" />
+    <Button DockPanel.Dock="Top" Content="Try again" Command="{Binding TryAgainCommand}" IsVisible="{Binding CanTryAgain}" HorizontalAlignment="Left" Margin="0,0,0,6"
+            ToolTip.Tip="Reads the process's memory again." />
+    <ScrollViewer IsVisible="{Binding HasParts}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel MaxWidth="860" HorizontalAlignment="Left" Margin="0,0,16,8">
+        <TextBlock Text="{Binding Total}" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding TotalAbout}" TextWrapping="Wrap" Classes="subtle" Margin="0,0,0,8" />
+        <TextBlock Text="{Binding Lead}" TextWrapping="Wrap" Margin="0,0,0,8" />
+        <ctl:NoteText Text="{Binding CompareNote}" Margin="0,0,0,8" />
+        <ItemsControl x:Name="MemoryParts" ItemsSource="{Binding Parts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MemoryPartItem">
+              <StackPanel Margin="0,0,0,10">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Change}" IsVisible="{Binding Change, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             Classes.growth="{Binding Grew}" MinWidth="90" TextAlignment="Right" Margin="16,0,0,0" />
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" TextAlignment="Right" />
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                </DockPanel>
+                <ProgressBar Height="8" MinHeight="8" Margin="0,3,0,3" Minimum="0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}"
+                             AutomationProperties.Name="{Binding Name}" />
+                <TextBlock Text="{Binding About}" TextWrapping="Wrap" FontSize="11" Classes="subtle" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Facts}" Margin="0,4,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Text="{Binding}" TextWrapping="Wrap" Classes="subtle" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

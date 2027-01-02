@@ -79,4 +79,10 @@ public interface IHeapQueryService
     /// column fails with <see cref="HeapScopeErrorCode.InvalidArgument"/>; a type with no objects gives no rows.
     /// </summary>
     Task<TypeReferrersResult> QueryTypeReferrersAsync(TypeReferrersRequest request, IProgress<JobProgress>? progress, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What the process used its private memory for, heap and the rest (ADR-047). Reads the original dump, which can take seconds.
+    /// A dump that does not list its process's memory fails with <see cref="HeapScopeErrorCode.InvalidArgument"/>.
+    /// </summary>
+    Task<ProcessMemoryResult> QueryProcessMemoryAsync(ProcessMemoryRequest request, IProgress<JobProgress>? progress, CancellationToken cancellationToken);
 }

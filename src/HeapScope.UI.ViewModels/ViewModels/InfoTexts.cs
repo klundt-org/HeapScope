@@ -40,7 +40,7 @@ public static class InfoTexts
 
     /// <summary>Snapshots.</summary>
     public const string Snapshots =
-        "Holds the dumps you have open, each one a snapshot of a process's memory at one moment. Use it to read them: Snapshot browses, Compare finds what grew, Inspections looks for common problems, and Retainers shows what holds the memory. Press Open dump, or open one from Home or Processes.";
+        "Holds the dumps you have open, each one a snapshot of a process's memory at one moment. Use it to read them: Snapshot browses, Compare finds what grew, Inspections looks for common problems, Retainers shows what holds the memory, and Memory shows the whole process. Press Open dump, or open one from Home or Processes.";
 
     /// <summary>Snapshots: Snapshot tab.</summary>
     public const string SnapshotTab =
@@ -122,6 +122,10 @@ public static class InfoTexts
     public const string Retainers =
         "Use it to find what really holds the memory: it ranks objects by retained bytes, what an object alone keeps alive. Each row sits under its dominator: the closest object on every path to it from a root, something the runtime holds on to by itself. Open the tab, then expand a row, or select one and press Focus.";
 
+    /// <summary>Snapshots: Memory tab.</summary>
+    public const string Memory =
+        "Shows what the whole process used its memory for, not only the .NET heap: objects, heap memory without objects, the runtime, thread stacks and everything else. Use it when the system says a process is large and the heap does not explain it. Open the tab and it reads the dump; choose an earlier dump under Compare with to see which part grew.";
+
     /// <summary>Allocations.</summary>
     public const string Allocations =
         "Shows which types and call stacks allocated the most memory in a recording, estimated from samples. Use it when you want to know which code creates all these objects. Press Open trace, or record one with Record allocations on the Processes page; then drag across the timeline to look at one moment.";
@@ -153,7 +157,7 @@ public static class InfoTexts
 
     /// <summary>Snapshots: the status after a dump opens with everything it can show; {0} is the file's name.</summary>
     public const string OpenedStatus =
-        "Opened {0}. Its overview and types are on the Snapshot tab below; the Compare, Inspections and Retainers tabs analyze it further.";
+        "Opened {0}. Its overview and types are on the Snapshot tab below; the Compare, Inspections, Retainers and Memory tabs analyze it further.";
 
     /// <summary>Snapshots: a link of a snapshot that was closed; {0} is the dump file's name.</summary>
     public const string LinkOfClosedSnapshot =
