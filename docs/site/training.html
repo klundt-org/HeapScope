@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!--
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training: learn to find .NET memory problems with HeapScope</title>
+<meta name="description" content="Video lessons with written steps. Each one finds a real kind of .NET memory problem in the sample app that comes with HeapScope.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+<link rel="stylesheet" href="assets/lessons.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="28" height="28">HeapScope</a>
+  <nav aria-label="Pages"><a href="index.html">What it does</a><a href="first-leak.html">First leak</a><a href="training.html" aria-current="page">Training</a><a href="concepts.html">Concepts</a><a href="privacy.html">Privacy</a><a href="architecture.html">How it works</a><a href="get-it.html">Get it</a></nav>
+</div></header>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <h1>Learn by finding a leak</h1>
+    <p class="lead">Each lesson hides a memory problem in the sample app that comes with HeapScope, and you find it. Choose one to watch its video or follow its written steps.</p>
+    <div class="actions"><a class="btn primary" href="https://www.youtube.com/playlist?list=PLDZ9grxeYneQ">Watch the playlist on YouTube</a><a class="btn" href="get-it.html">Get HeapScope</a></div>
+  </section>
+
+  <section class="first">
+    <h2>Lessons</h2>
+    <ol class="lessons">
+      <li><b><a href="lesson-static-cache.html">A cache that never lets go</a></b><span>Find what a static cache keeps alive and why it is never collected.</span><em>Video and steps</em></li>
+      <li><b>Event handlers never removed</b><span>Find subscribers that a long-lived publisher keeps alive.</span><em>In the app</em></li>
+      <li><b>A closure that holds its data</b><span>Follow a retention path through a compiler-generated closure.</span><em>In the app</em></li>
+      <li><b>Objects that are never disposed</b><span>Find disposable objects a list keeps after they are no longer used.</span><em>In the app</em></li>
+      <li><b>A dictionary that grows with every request</b><span>Compare two captures to see which type grows.</span><em>In the app</em></li>
+      <li><b>Timers never stopped</b><span>Find the objects that running timers keep alive.</span><em>In the app</em></li>
+      <li><b>Disposed objects still referenced</b><span>Find objects that were disposed but are still held.</span><em>In the app</em></li>
+      <li><b>Async methods that never finish</b><span>Find async methods waiting on tasks that never complete.</span><em>In the app</em></li>
+      <li><b>A finalizer queue that never drains</b><span>Find objects waiting for a finalizer that never returns.</span><em>In the app</em></li>
+      <li><b>Memory wasted by shape</b><span>Find collections that hold nothing, or far less than they have room for.</span><em>In the app</em></li>
+      <li><b>Large arrays on the large object heap</b><span>Find which arrays are big enough for the large object heap.</span><em>In the app</em></li>
+      <li><b>Where allocations come from</b><span>Record allocations and find the type and call site that allocate most.</span><em>In the app</em></li>
+      <li><b>What a burst allocates</b><span>Watch allocations live and choose an interval to see what a burst is made of.</span><em>In the app</em></li>
+      <li><b>What was allocated between two snapshots</b><span>Compare two snapshots of a recorded run to see what was allocated and is gone again.</span><em>In the app</em></li>
+    </ol>
+    <p class="small subtle" style="margin-top:20px">Every lesson is in HeapScope too: open <b>Learn</b>, choose one and press <b>Start lesson</b>. Those marked "In the app" have no video yet.</p>
+  </section>
+</div>
+</main>
+
+<footer class="foot"><div class="wrap small">
+  <p>Powered by <a href="https://github.com/klundt-org/HeapScope">HeapScope</a> by Ray Klundt.</p>
+  <p class="links"><a href="https://github.com/klundt-org/HeapScope/blob/main/LICENSE">License</a><a href="https://github.com/klundt-org/HeapScope/blob/main/ADDITIONAL-TERMS.md">Additional terms</a><a href="https://github.com/klundt-org/HeapScope/blob/main/COMMERCIAL.md">Commercial licenses</a><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">User guide</a><a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">Getting help</a></p>
+</div></footer>
+</body>
+</html>
