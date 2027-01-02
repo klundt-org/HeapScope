@@ -20,7 +20,8 @@ public interface ISnapshot : IDisposable
 - Loaders produce a `HeapGraph` through `HeapGraphBuilder` and wrap it in an `ISnapshot`.
 - Capabilities that need the original file (field values, string contents) are exposed through optional
   services obtained with `snapshot.TryGetService<IObjectReader>(out var reader)`. A gcdump snapshot
-  simply does not provide them.
+  simply does not provide them. The process's memory regions (`IProcessMemoryReader`, sprint 6.1, ADR-047) come the same way, from
+  the same reader; a dump that lists no regions says why in `WhyNoMemoryMap`.
 - `GraphSnapshot` (an `ISnapshot` with no services) strips `FieldValues`, `StringContents` and `ThreadStacks`
   from whatever capabilities it is given, so it can never claim what it cannot answer (synthetic graphs, tests).
   Since sprint 1.5 every full dump, first load or index cache, is a `DumpSnapshot`: the graph plus a

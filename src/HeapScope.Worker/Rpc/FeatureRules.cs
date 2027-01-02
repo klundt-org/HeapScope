@@ -110,8 +110,8 @@ internal static class FeatureRules
             : ContractMapping.ExplainMissing(missing, snapshot.Info.Kind);
 
     private static string? WhyNoProcessMemory(ISnapshot snapshot) =>
-        snapshot.TryGetService<IProcessMemoryReader>(out _) ? null
-            : snapshot.TryGetService<ValueReadsRefused>(out var refused) ? refused.Reason
+        snapshot.TryGetService<IProcessMemoryReader>(out var reader) ? reader.WhyNoMemoryMap
+            : snapshot.TryGetService<ValueReadsRefused>(out var refused) ? refused.MemoryReason ?? refused.Reason
             : "The memory of the whole process needs a full dump: a gcdump records only the objects. Capture a full dump.";
 
     private static string? WhyNoUnreachableSet(ISnapshot snapshot)

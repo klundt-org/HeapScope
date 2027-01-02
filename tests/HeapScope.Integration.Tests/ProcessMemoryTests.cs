@@ -49,7 +49,8 @@ public sealed class ProcessMemoryTests(ITestOutputHelper output)
         var (before, after) = (folder.File("before.dmp"), folder.File("after.dmp"));
         await Task.WhenAll(DumpAsync(before), DumpAsync(after, "--native", NativeMegabytes.ToString(CultureInfo.InvariantCulture), "--threads", ParkedThreads.ToString(CultureInfo.InvariantCulture)));
 
-        await using var host = new WorkerHost(Options.Create(new WorkerHostOptions { WorkerPath = TestPaths.WorkerExe }), new ListLoggerProvider());
+        var log = new ListLoggerProvider();
+        await using var host = new WorkerHost(Options.Create(new WorkerHostOptions { WorkerPath = TestPaths.WorkerExe }), log);
         var session = TestSessions.Create(host, new JobTracker(TimeProvider.System));
         var plain = await session.QueryProcessMemoryAsync(await session.StartOpen(before).Result, null, Ct);
         var grown = await session.QueryProcessMemoryAsync(await session.StartOpen(after).Result, null, Ct);
@@ -64,6 +65,25 @@ public sealed class ProcessMemoryTests(ITestOutputHelper output)
             memory.StacksNotSearched.ShouldBe(0);
             memory.MappedMemory.ShouldBe(!OperatingSystem.IsWindows());
             (memory.WorkingSetBytes is not null).ShouldBe(OperatingSystem.IsWindows(), "a Linux dump records none");
+            (memory.CompleteGraph, memory.FreeSpaceRecorded).ShouldBe((true, true));
+
+            // .NET 6 and 7 do not name what the GC keeps empty and uses itself, and the answer says so.
+            memory.ListsGcMemory.ShouldBe(TestPaths.FixtureRuntimeMajor >= 8);
+            (memory.BytesOf(ProcessMemoryPartDto.GcTables) > 0).ShouldBe(memory.ListsGcMemory);
+
+            // The system's own count, which every classification has to agree with: the runtime's memory that is mapped comes on top.
+            (memory.SystemPrivateBytes is not null).ShouldBe(OperatingSystem.IsWindows());
+            if (memory.SystemPrivateBytes is { } counted)
+            {
+                output.WriteLine($"the system counted {counted:N0}");
+                memory.TotalBytes.ShouldBeInRange(counted - (4 * Mb), counted + (16 * Mb));
+            }
+
+            // Each part's bytes are in the worker's log, so support can back up any of them.
+            foreach (var part in memory.Parts)
+            {
+                log.Records.ShouldContain(r => r.Message.Contains("Process memory of snapshot") && r.Message.Contains($"{part.Part} {part.Bytes}"));
+            }
         }
 
         var native = grown.BytesOf(ProcessMemoryPartDto.Other) - plain.BytesOf(ProcessMemoryPartDto.Other);

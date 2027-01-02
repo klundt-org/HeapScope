@@ -217,7 +217,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    /// <summary>Shows a tab of the Snapshots page (Alt+1 to 4).</summary>
+    /// <summary>Shows a tab of the Snapshots page (Alt+1 to 5).</summary>
     public void ShowSnapshotTab(SnapshotTabs tab)
     {
         SelectedItem = NavigationItems.First(i => i.Page == Snapshots);

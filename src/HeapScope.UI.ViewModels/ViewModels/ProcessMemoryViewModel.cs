@@ -175,6 +175,7 @@ public sealed partial class ProcessMemoryViewModel(SnapshotSession session, ILog
         {
             Clear();
             (Status, _answered, _comparedWith) = (why, true, Baseline?.Snapshot);
+            _logger.LogInformation("{Section} shown as: {Message}", $"Memory of {snapshot.Path}", why);
             return;
         }
 
@@ -205,48 +206,95 @@ public sealed partial class ProcessMemoryViewModel(SnapshotSession session, ILog
     {
         // Marked first: a failure is an answer too, and Try again asks for another.
         (_answered, _comparedWith) = (true, baseline);
-        (Status, CanTryAgain) = ("Reading the process's memory...", false);
+        using var activity = QueryRunner.StartActivity("section", "Memory");
+        if (_memory is not { } memory)
+        {
+            (Status, CanTryAgain) = ("Reading the process's memory...", false);
+            var (read, why) = await ReadAsync(snapshot, "The process's memory could not be read. Details are in the log; press Try again.", cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (read is null)
+            {
+                Clear();
+                (Status, CanTryAgain, _answered, _comparedWith) = (why, true, true, baseline);
+                return;
+            }
+
+            _memory = memory = read;
+        }
+
+        // The snapshot's own figures first: they stand whatever becomes of the baseline.
+        (Status, CanTryAgain) = (null, false);
+        Fill(memory, null);
+        ProcessMemoryResult? before = null;
+        if (baseline is not null)
+        {
+            CompareNote = "Reading the dump to compare with...";
+            (before, var why) = await ReadAsync(baseline, "It could not be read. Details are in the log; press Try again.", cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (before is null)
+            {
+                CompareNote = $"Not compared with {Path.GetFileName(baseline.Path)}: {why} Choose another dump or None.";
+                CanTryAgain = true;
+                return;
+            }
+
+            Fill(memory, before);
+        }
+
+        _logger.LogInformation(
+            "Memory of {Path} shown, {Total} bytes, compared with {Baseline} of {BaselineTotal} bytes; changes: {Changes}; note: {Note}",
+            snapshot.Path,
+            memory.TotalBytes,
+            baseline?.Path ?? "none",
+            before?.TotalBytes,
+            before is null ? "none" : string.Join(", ", memory.Parts.Select(p => $"{p.Part} {ProcessMemoryTexts.Change(memory, before, p.Part)?.ToString(CultureInfo.InvariantCulture) ?? "not compared"}")),
+            CompareNote ?? "none");
+    }
+
+    // An answer, or why there is none as the person is told it; neither when canceled.
+    private async Task<(ProcessMemoryResult? Memory, string? Why)> ReadAsync(SnapshotHandle snapshot, string failure, CancellationToken cancellationToken)
+    {
         try
         {
-            var memory = _memory ?? await _session.QueryProcessMemoryAsync(snapshot, null, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            _memory = memory;
-            var before = baseline is null ? null : await _session.QueryProcessMemoryAsync(baseline, null, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            Fill(memory, before);
-            Status = null;
-            _logger.LogInformation("Memory of {Path} shown, {Total} bytes, compared with {Baseline}", snapshot.Path, memory.TotalBytes, baseline?.Path ?? "none");
+            return (await _session.QueryProcessMemoryAsync(snapshot, null, cancellationToken), null);
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
             // Hidden, closed or asked for another baseline.
+            return (null, null);
         }
-        catch (WorkerException ex)
+        catch (Exception ex) when (ex is WorkerException or OperationCanceledException)
         {
-            _logger.LogInformation("{Section} shown as: {Message}", "Memory", ex.Message);
-            Clear();
-            (Status, CanTryAgain, _answered, _comparedWith) = (ex.Message, true, true, baseline);
+            QueryRunner.LogShown(_logger, $"Memory of {snapshot.Path}", ex);
+            return (null, ex.Message);
         }
         catch (Exception ex)
         {
             // Not awaited by anyone: logged and shown, never lost.
-            _logger.LogError(ex, "Reading the process's memory failed");
-            Clear();
-            (Status, CanTryAgain, _answered, _comparedWith) = ("The process's memory could not be read. Details are in the log; press Try again.", true, true, baseline);
+            _logger.LogError(ex, "Reading the memory of {Path} failed", snapshot.Path);
+            return (null, failure);
         }
     }
 
     private void Fill(ProcessMemoryResult memory, ProcessMemoryResult? before)
     {
         var culture = CultureInfo.CurrentCulture;
-        Total = Format.Bytes(memory.TotalBytes) + (before is null ? string.Empty : $" ({Format.SignedBytes(memory.TotalBytes - before.TotalBytes)})");
+        Total = Format.Bytes(memory.TotalBytes) + (ProcessMemoryTexts.TotalChange(memory, before) is { } all ? $" ({Format.SignedBytes(all)})" : string.Empty);
         TotalAbout = ProcessMemoryTexts.Total(memory.MappedMemory);
         Lead = ProcessMemoryTexts.Lead(memory, culture);
         CompareNote = before is null ? null : ProcessMemoryTexts.NotComparable(before, memory);
         Parts = [.. memory.Parts.Select(p =>
         {
             var share = memory.TotalBytes == 0 ? 0 : (double)p.Bytes / memory.TotalBytes;
-            var change = before is null ? (long?)null : p.Bytes - before.BytesOf(p.Part);
+            var change = ProcessMemoryTexts.Change(memory, before, p.Part);
             return new MemoryPartItem(
                 ProcessMemoryTexts.Name(p.Part),
                 ProcessMemoryTexts.About(p.Part),
@@ -255,6 +303,6 @@ public sealed partial class ProcessMemoryViewModel(SnapshotSession session, ILog
                 change is { } bytes ? Format.SignedBytes(bytes) : null,
                 change > 0);
         })];
-        Facts = [.. ProcessMemoryTexts.Facts(memory, Format.Bytes, culture)];
+        Facts = [.. ProcessMemoryTexts.Facts(memory, Format.Bytes, culture), .. ProcessMemoryTexts.Limits(memory)];
     }
 }

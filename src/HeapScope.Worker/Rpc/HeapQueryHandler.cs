@@ -465,12 +465,15 @@ internal sealed class HeapQueryHandler(
                 },
                 cancellationToken).ConfigureAwait(false);
 
-            // Where every figure came from, so a contested one can be checked against the system's own.
+            // Where every figure came from, part by part, so a contested one can be checked against the system's own.
             Logger.LogInformation(
-                "Process memory of snapshot {Id}: {Map}; {Parts}; total {Total} bytes, the system counted {SystemPrivate} private and {WorkingSet} in physical memory; free space {FreeSpace}",
+                "Process memory of snapshot {Id}: {Map}; {Parts}; largest group {Lead} with {LeadBytes}; heap read {Complete}; total {Total} bytes, the system counted {SystemPrivate} private and {WorkingSet} in physical memory; free space {FreeSpace}",
                 request.SnapshotId,
                 map.Evidence,
                 parts.Evidence,
+                parts.Lead,
+                parts.Of(parts.Lead),
+                SnapshotAccess.IsComplete(snapshot) ? "completely" : "in part, so unread objects count as kept by the GC",
                 parts.TotalBytes,
                 map.SystemPrivateBytes,
                 map.WorkingSetBytes,
@@ -479,14 +482,19 @@ internal sealed class HeapQueryHandler(
                 [.. Enum.GetValues<ProcessMemoryPart>().Select(p => new ProcessMemoryPartBytes(p.ToDto(), parts[p]))],
                 parts.TotalBytes,
                 parts.FileBytes,
+                parts.MappedBytes,
                 parts.UntouchedStackBytes,
                 map.Threads,
                 map.StacksNotSearched,
                 map.WorkingSetBytes,
                 map.PeakWorkingSetBytes,
+                map.SystemPrivateBytes,
                 parts.Lead.ToDto(),
                 parts.Of(parts.Lead),
                 map.IsMapped,
+                map.ListsGcMemory,
+                SnapshotAccess.IsComplete(snapshot),
+                snapshot.Info.FreeBytes is not null,
                 stopwatch.Elapsed.TotalSeconds);
         });
 

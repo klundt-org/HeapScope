@@ -32,6 +32,9 @@ namespace HeapScope.Core;
 /// <param name="Threads">The threads the dump holds, the runtime's and native ones included.</param>
 /// <param name="StacksNotSearched">Stacks whose untouched part was not searched for, so they count from where the thread was: a lower bound.</param>
 /// <param name="IsMapped">Whether the regions are memory the process was promised and need not have used (Linux), rather than committed (Windows).</param>
+/// <param name="ListsGcMemory">
+/// Whether the runtime names the memory the GC keeps empty and uses itself. .NET 6 and 7 do not, so nothing claims it there.
+/// </param>
 /// <param name="Evidence">How it was read, for the log; no memory contents.</param>
 public sealed record ProcessMemoryMap(
     IReadOnlyList<MemoryRegion> Regions,
@@ -42,4 +45,5 @@ public sealed record ProcessMemoryMap(
     int Threads,
     int StacksNotSearched,
     bool IsMapped,
+    bool ListsGcMemory,
     string Evidence);

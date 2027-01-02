@@ -32,7 +32,7 @@ namespace HeapScope.Loaders.ClrMd;
 /// </summary>
 internal sealed record MinidumpMemory(
     IReadOnlyList<MemoryRegion> Regions,
-    IReadOnlyList<ulong> StackPointers,
+    IReadOnlyList<ThreadStack> Stacks,
     long? WorkingSetBytes,
     long? PeakWorkingSetBytes,
     long? PrivateBytes)
@@ -69,7 +69,7 @@ internal sealed record MinidumpMemory(
         var streams = reader.ReadUInt32();
         var directory = reader.ReadUInt32();
         List<MemoryRegion>? regions = null;
-        var stacks = new List<ulong>();
+        var stacks = new List<ThreadStack>();
         long? workingSet = null, peak = null, own = null;
         for (var i = 0u; i < streams && directory + ((i + 1L) * 12) <= stream.Length; i++)
         {
@@ -96,7 +96,7 @@ internal sealed record MinidumpMemory(
                     for (var t = 0; t + ThreadSize <= bytes.Length; t += ThreadSize)
                     {
                         // The saved part of a stack starts at the thread's stack pointer.
-                        stacks.Add(MemoryMarshal.Read<ulong>(bytes.AsSpan(t + 24)));
+                        stacks.Add(new ThreadStack(MemoryMarshal.Read<ulong>(bytes.AsSpan(t + 24))));
                     }
 
                     break;
@@ -110,18 +110,43 @@ internal sealed record MinidumpMemory(
         return regions is null ? null : new MinidumpMemory(regions, stacks, workingSet, peak, own);
     }
 
-    private static List<MemoryRegion> ReadRegions(BinaryReader reader, long at, long size, CancellationToken cancellationToken)
+    /// <summary>Whether the file lists its process's memory regions, without reading them.</summary>
+    public static bool ListsRegions(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var reader = new BinaryReader(stream);
+        if (stream.Length < 32)
+        {
+            return false;
+        }
+
+        stream.Position = 8;
+        var streams = reader.ReadUInt32();
+        var directory = reader.ReadUInt32();
+        for (var i = 0u; i < streams && directory + ((i + 1L) * 12) <= stream.Length; i++)
+        {
+            stream.Position = directory + (i * 12L);
+            if (reader.ReadUInt32() == MemoryInfoListStream)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static List<MemoryRegion>? ReadRegions(BinaryReader reader, long at, long size, CancellationToken cancellationToken)
     {
         // The entry size is the file's, so a later Windows can add to it.
         var header = reader.ReadUInt32();
         var entry = reader.ReadUInt32();
         var count = reader.ReadUInt64();
-        var regions = new List<MemoryRegion>();
         if (header < MemoryInfoHeaderSize || header > size || entry < MemoryInfoSize)
         {
-            return regions;
+            return null;
         }
 
+        var regions = new List<MemoryRegion>();
         count = Math.Min(count, (ulong)(size - header) / entry);
         var buffer = new byte[MemoryInfoSize];
         for (var i = 0UL; i < count; i++)
@@ -139,7 +164,7 @@ internal sealed record MinidumpMemory(
                 regions.Add(new MemoryRegion(
                     MemoryMarshal.Read<ulong>(buffer),
                     MemoryMarshal.Read<ulong>(buffer.AsSpan(24)),
-                    type == PrivateType ? MemoryRegionKind.Private : MemoryRegionKind.File,
+                    type == PrivateType ? MemoryRegionKind.Private : type == ImageType ? MemoryRegionKind.File : MemoryRegionKind.Mapped,
                     type != ImageType && (MemoryMarshal.Read<uint>(buffer.AsSpan(36)) & Executable) != 0));
             }
         }

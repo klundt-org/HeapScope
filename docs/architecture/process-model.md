@@ -252,7 +252,7 @@ references such as "ARCHITECTURE.md 4" still name the right section.
   Version 29 (sprint 5.6, ADR-032 amended) added `RunUnknown` at the end of `SnapshotDescriptor`: the snapshot has too few frozen objects to
   tell a later dump of the same run from one of another run, so the CLI's `set --compared-with` warns.
   Version 30 (sprint 6.1, ADR-047) added `IHeapQueryService.QueryProcessMemoryAsync(ProcessMemoryRequest)`: the process's memory by part
-  (`ProcessMemoryResult`), what the dump records beside it (files, threads, untouched stacks, the system's counts) and the part to
+  (`ProcessMemoryResult`), what the dump records beside it (files, mapped data, threads, untouched stacks, the system's counts), what limits the figures (.NET 6 and 7, a heap read in part, an older index cache) and the part to
   look at first. Offered by the feature id `process-memory`. `DacTrustDetails.OutOfSupport` says whether the DAC's runtime gets no security updates
   any more, so the front end does not suggest installing it.
 - When to bump `WorkerProtocol.Version`: for a method added, removed or renamed, or a changed DTO shape (a field added, removed,

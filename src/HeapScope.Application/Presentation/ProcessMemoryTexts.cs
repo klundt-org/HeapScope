@@ -58,15 +58,23 @@ public static class ProcessMemoryTexts
     public static string Lead(ProcessMemoryResult memory, IFormatProvider provider)
     {
         ArgumentNullException.ThrowIfNull(memory);
+        if (memory.Lead == ProcessMemoryLeadDto.EmptyHeap && !memory.CompleteGraph)
+        {
+            return "The heap of this dump was not read completely, so how much of it is without objects cannot be told. The snapshot's notes say what to do.";
+        }
+
         var share = memory.TotalBytes == 0 ? 0 : (double)memory.LeadBytes / memory.TotalBytes;
-        return string.Format(provider, Lead(memory.Lead), string.Create(provider, $"{100 * share:F0}%"));
+        return string.Format(provider, memory is { Lead: ProcessMemoryLeadDto.Other, ListsGcMemory: false } ? OtherWithGcMemory : Lead(memory.Lead), string.Create(provider, $"{100 * share:F0}%"));
     }
+
+    private const string OtherWithGcMemory =
+        "The largest part, {0}, is memory the runtime does not account for. With .NET 6 and 7 that includes what the garbage collector keeps for later. The Fragmentation inspection and the types show what the heap holds; beyond that, look at native libraries, and at objects that hold native memory and are not disposed.";
 
     private static string Lead(ProcessMemoryLeadDto lead) => lead switch
     {
         ProcessMemoryLeadDto.Objects => "The largest part, {0}, is .NET objects. Start with the types, then look at what keeps them alive.",
-        ProcessMemoryLeadDto.EmptyHeap => "The largest part, {0}, is heap memory without objects. The Fragmentation inspection shows the gaps and what is pinned. Without many gaps, .NET is keeping the memory for later, and a lower heap limit makes it keep less.",
-        ProcessMemoryLeadDto.Runtime => "The largest part, {0}, is the runtime's own data and compiled code. Look for code that keeps loading assemblies or generating types, such as serializers or compiled expressions created again and again.",
+        ProcessMemoryLeadDto.EmptyHeap => "The largest share, {0}, is the heap without its objects: free space, what the garbage collector keeps, and its own data. The Fragmentation inspection shows the gaps and what is pinned. Without many gaps, .NET is keeping the memory for later. Server GC keeps more than workstation GC, and the setting GCConserveMemory makes it keep less, at the cost of more collections.",
+        ProcessMemoryLeadDto.Runtime => "The largest share, {0}, is the runtime's data and compiled code together. Look for code that keeps loading assemblies or generating types, such as serializers or compiled expressions created again and again.",
         ProcessMemoryLeadDto.Stacks => "The largest part, {0}, is thread stacks. Look for code that starts threads and never ends them, or that blocks thread pool threads.",
         _ => "The largest part, {0}, is memory the runtime does not account for, so the object views do not explain it. Look at native libraries, and at objects that hold native memory and are not disposed.",
     };
@@ -82,7 +90,17 @@ public static class ProcessMemoryTexts
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(size);
         yield return string.Create(provider, $"Threads: {memory.Threads:N0}");
+        if (memory.SystemPrivateBytes is { } counted)
+        {
+            yield return $"Private memory as Windows counted it: {size(counted)}";
+        }
+
         yield return $"Mapped files, such as libraries, not counted above: {size(memory.FileBytes)}";
+        if (memory.MappedBytes >= 1 << 20)
+        {
+            yield return $"Shared memory and mapped data files, not counted above: {size(memory.MappedBytes)}";
+        }
+
         if (memory.UntouchedStackBytes > 0)
         {
             yield return $"Set aside for thread stacks and never used, not counted above: {size(memory.UntouchedStackBytes)}";
@@ -97,6 +115,40 @@ public static class ProcessMemoryTexts
         {
             yield return $"In physical memory, files included: {size(workingSet)}{(memory.PeakWorkingSetBytes is { } peak ? $" (at most {size(peak)})" : string.Empty)}";
         }
+    }
+
+    /// <summary>What makes a part larger or smaller than it was, a sentence each; none for most dumps.</summary>
+    public static IEnumerable<string> Limits(ProcessMemoryResult memory)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        if (!memory.CompleteGraph)
+        {
+            yield return "The heap of this dump was not read completely. Objects that are missing count as kept by the garbage collector.";
+        }
+
+        if (!memory.FreeSpaceRecorded)
+        {
+            yield return "This snapshot's index cache is older and does not record the free space between objects, which counts as kept by the garbage collector. Open the dump with Rebuild to see it apart.";
+        }
+
+        if (!memory.ListsGcMemory)
+        {
+            yield return "A dump of .NET 6 or 7 does not say which memory the garbage collector keeps empty or uses itself. It counts as everything else.";
+        }
+    }
+
+    /// <summary>What <paramref name="part"/> grew by since <paramref name="baseline"/>; null without one, and when the two do not compare.</summary>
+    public static long? Change(ProcessMemoryResult memory, ProcessMemoryResult? baseline, ProcessMemoryPartDto part)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        return baseline is null || (part != ProcessMemoryPartDto.Objects && NotComparable(baseline, memory) is not null) ? null : memory.BytesOf(part) - baseline.BytesOf(part);
+    }
+
+    /// <summary>What the total grew by, as <see cref="Change"/> says of a part.</summary>
+    public static long? TotalChange(ProcessMemoryResult memory, ProcessMemoryResult? baseline)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        return baseline is null || NotComparable(baseline, memory) is not null ? null : memory.TotalBytes - baseline.TotalBytes;
     }
 
     /// <summary>Why two dumps' totals do not compare, or null when they do.</summary>

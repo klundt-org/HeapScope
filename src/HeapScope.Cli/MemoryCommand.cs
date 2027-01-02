@@ -25,7 +25,9 @@ using System.CommandLine;
 using System.Globalization;
 using HeapScope.Application.Presentation;
 using HeapScope.Application.Snapshots;
+using HeapScope.Application.Workers;
 using HeapScope.Contracts;
+using Microsoft.Extensions.Logging;
 
 namespace HeapScope.Cli;
 
@@ -60,7 +62,19 @@ internal static partial class CliCommands
                     return Failure;
                 }
 
-                before = await session.QueryProcessMemoryAsync(opened, progress, ct).ConfigureAwait(false);
+                try
+                {
+                    before = await session.QueryProcessMemoryAsync(opened, progress, ct).ConfigureAwait(false);
+                }
+                catch (WorkerOperationException ex)
+                {
+                    // Named, since "this dump" in the reason means the baseline.
+                    progress.Stop();
+                    context.Logger.LogInformation("The baseline {Path} could not be compared with: {Message}", earlier.FullName, ex.Message);
+                    await context.Error.WriteLineAsync($"Error: The baseline {earlier.Name} cannot be compared with. {ex.Message}").ConfigureAwait(false);
+                    return Failure;
+                }
+
                 await WriteNotesAsync(context.Error, "Baseline", opened).ConfigureAwait(false);
             }
 
@@ -74,6 +88,7 @@ internal static partial class CliCommands
             await WriteNotesAsync(context.Error, "Snapshot", handle).ConfigureAwait(false);
             if (before is not null && ProcessMemoryTexts.NotComparable(before, memory) is { } why)
             {
+                context.Logger.LogInformation("Warned: {Message}", why);
                 await context.Error.WriteLineAsync("Warning: " + why).ConfigureAwait(false);
             }
 
@@ -105,16 +120,16 @@ internal static partial class CliCommands
         {
             await output.WriteLineAsync(string.Create(
                 CultureInfo.InvariantCulture,
-                $"{bytes,16:N0} {Share(bytes, memory.TotalBytes),7:F2}{(before is null ? string.Empty : $" {(bytes - before.BytesOf(part)).ToString("+#,0;-#,0;0", CultureInfo.InvariantCulture),16}")}  {ProcessMemoryTexts.Name(part)}")).ConfigureAwait(false);
+                $"{bytes,16:N0} {Share(bytes, memory.TotalBytes),7:F2}{(before is null ? string.Empty : $" {ProcessMemoryTexts.Change(memory, before, part)?.ToString("+#,0;-#,0;0", CultureInfo.InvariantCulture),16}")}  {ProcessMemoryTexts.Name(part)}")).ConfigureAwait(false);
         }
 
         await output.WriteLineAsync().ConfigureAwait(false);
-        if (before is not null)
+        if (ProcessMemoryTexts.TotalChange(memory, before) is { } change)
         {
-            await output.WriteLineAsync($"Change in all: {(memory.TotalBytes - before.TotalBytes).ToString("+#,0;-#,0;0", CultureInfo.InvariantCulture)} bytes").ConfigureAwait(false);
+            await output.WriteLineAsync($"Change in all: {change.ToString("+#,0;-#,0;0", CultureInfo.InvariantCulture)} bytes").ConfigureAwait(false);
         }
 
-        foreach (var fact in ProcessMemoryTexts.Facts(memory, Mb, CultureInfo.InvariantCulture))
+        foreach (var fact in ProcessMemoryTexts.Facts(memory, Mb, CultureInfo.InvariantCulture).Concat(ProcessMemoryTexts.Limits(memory)))
         {
             await output.WriteLineAsync(fact).ConfigureAwait(false);
         }
@@ -139,7 +154,7 @@ internal static partial class CliCommands
             List<string?> cells = [part.ToString(), bytes.ToString(CultureInfo.InvariantCulture), Share(bytes, memory.TotalBytes).ToString("F2", CultureInfo.InvariantCulture)];
             if (before is not null)
             {
-                cells.Add((bytes - before.BytesOf(part)).ToString(CultureInfo.InvariantCulture));
+                cells.Add(ProcessMemoryTexts.Change(memory, before, part)?.ToString(CultureInfo.InvariantCulture));
             }
 
             rows.Add(cells);
@@ -152,7 +167,8 @@ internal static partial class CliCommands
         WriteJsonAsync(output, new
         {
             memory.TotalBytes,
-            TotalBytesDelta = memory.TotalBytes - before?.TotalBytes,
+            TotalBytesDelta = ProcessMemoryTexts.TotalChange(memory, before),
+            BaselineNote = before is null ? null : ProcessMemoryTexts.NotComparable(before, memory),
             Largest = memory.Lead.ToString(),
             memory.MappedMemory,
             Parts = memory.Parts.Select(p => new
@@ -160,14 +176,19 @@ internal static partial class CliCommands
                 Part = p.Part.ToString(),
                 p.Bytes,
                 Percent = Math.Round(Share(p.Bytes, memory.TotalBytes), 2),
-                BytesDelta = p.Bytes - before?.BytesOf(p.Part),
+                BytesDelta = ProcessMemoryTexts.Change(memory, before, p.Part),
             }),
             memory.Threads,
             memory.StacksNotSearched,
             memory.FileBytes,
+            memory.MappedBytes,
             memory.UntouchedStackBytes,
             memory.WorkingSetBytes,
             memory.PeakWorkingSetBytes,
+            memory.SystemPrivateBytes,
+            memory.ListsGcMemory,
+            memory.CompleteGraph,
+            memory.FreeSpaceRecorded,
         });
 
     private static double Share(long bytes, long total) => total == 0 ? 0 : 100.0 * bytes / total;

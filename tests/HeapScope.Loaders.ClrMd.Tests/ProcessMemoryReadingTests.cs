@@ -45,10 +45,10 @@ public sealed class ProcessMemoryReadingTests : IDisposable
         [
             new(0x1000, 0x2000, MemoryRegionKind.Private),
             new(0x9000, 0x1000, MemoryRegionKind.File),
-            new(0xA000, 0x1000, MemoryRegionKind.File, GeneratedCode: true),
+            new(0xA000, 0x1000, MemoryRegionKind.Mapped, GeneratedCode: true),
             new(0xC000, 0x1000, MemoryRegionKind.Private, GeneratedCode: true),
         ]);
-        memory.StackPointers.ShouldBe([0x1800UL, 0x2800UL]);
+        memory.Stacks.ShouldBe([new(0x1800), new(0x2800)]);
         (memory.PeakWorkingSetBytes, memory.WorkingSetBytes, memory.PrivateBytes).ShouldBe((900L, 800L, 700L));
     }
 
@@ -64,10 +64,16 @@ public sealed class ProcessMemoryReadingTests : IDisposable
         [
             new(0x1000, 0x3000, MemoryRegionKind.Private),
             new(0x8000, 0x1000, MemoryRegionKind.File),
+            new(0x9000, 0x800, MemoryRegionKind.Private, GeneratedCode: true),
             new(0xA000, 0x1000, MemoryRegionKind.Private, GeneratedCode: true),
-        ], "the runtime's code pages have a name and no file behind it");
-        memory.StackPointers.ShouldBe([0x2345UL, 0x3456UL]);
-        ElfCoreMemory.Read(Write(ElfCore()), null, Ct).ShouldNotBeNull().StackPointers.ShouldBeEmpty("an architecture whose registers are not known");
+            new(0xD000, 0x1000, MemoryRegionKind.Private),
+            new(0xE000, 0x1000, MemoryRegionKind.Mapped),
+        ], "a range is split where its file ends or starts; the runtime's code pages have a name and no file behind it; a range without rights is reserved");
+        memory.Evidence.ShouldContain("1 reserved ranges of 274877906944 bytes left out");
+        memory.IsCut.ShouldBeFalse();
+        ElfCoreMemory.Read(Write(ElfCore(cut: true)), StackPointerAt, Ct).ShouldNotBeNull().IsCut.ShouldBeTrue();
+        memory.Stacks.ShouldBe([new(0x2345, 0x4000), new(0x3456, 0x4000)], "each ends with the page that holds its thread's own data");
+        ElfCoreMemory.Read(Write(ElfCore()), null, Ct).ShouldNotBeNull().Stacks.ShouldBeEmpty("an architecture whose registers are not known");
     }
 
     [Theory]
@@ -90,31 +96,89 @@ public sealed class ProcessMemoryReadingTests : IDisposable
             }
 
             var path = Write(damaged);
-            Should.NotThrow(() => windows ? (object?)MinidumpMemory.Read(path, Ct) : ElfCoreMemory.Read(path, StackPointerAt, Ct), $"round {i}");
+            Should.NotThrow(
+                () =>
+                {
+                    ProcessMemoryMaps.WhyNot(path);
+                    _ = windows ? (object?)MinidumpMemory.Read(path, Ct) : ElfCoreMemory.Read(path, StackPointerAt, Ct);
+                },
+                $"round {i}");
         }
     }
+
+    private const ulong StackAt = 0x10000;
+
+    /// <summary>A stack of 400 pages with a thread in page 380 that once reached page 300.</summary>
+    private static readonly MemoryRegion[] s_stack = [new(StackAt, 400 * 4096, MemoryRegionKind.Private), new(0x900000, 4096, MemoryRegionKind.Private)];
+
+    private static readonly ulong s_pointer = StackAt + (380 * 4096) + 8;
+
+    private static readonly ProcessMemoryMaps.ReadMemory s_read = (address, buffer) =>
+    {
+        buffer.Clear();
+        buffer[^1] = address >= StackAt + (300 * 4096) ? (byte)1 : (byte)0;
+        return buffer.Length;
+    };
 
     [Fact]
     public void A_linux_stack_counts_from_the_deepest_page_it_reached_and_a_windows_one_whole()
     {
-        // 16 pages: the thread is in page 14 and once reached page 10.
-        MemoryRegion[] regions = [new(0x10000, 16 * 4096, MemoryRegionKind.Private), new(0x90000, 4096, MemoryRegionKind.Private)];
-        ProcessMemoryMaps.ReadMemory read = (address, buffer) =>
-        {
-            buffer.Clear();
-            buffer[^1] = address >= 0x10000 + (10 * 4096) ? (byte)1 : (byte)0;
-            return buffer.Length;
-        };
-        var pointer = 0x10000UL + (14 * 4096) + 8;
-
         List<MemoryClaim> linux = [], windows = [], over = [];
-        ProcessMemoryMaps.AddStacks(regions, [pointer, pointer + 64, 0x5], mappedWhole: true, read, long.MaxValue, linux, Ct).ShouldBe((1, 0));
-        ProcessMemoryMaps.AddStacks(regions, [pointer], mappedWhole: false, read, long.MaxValue, windows, Ct).ShouldBe((1, 0));
-        ProcessMemoryMaps.AddStacks(regions, [pointer], mappedWhole: true, read, 3 * 4096, over, Ct).ShouldBe((1, 1));
+        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer), new(s_pointer + 64), new(0x5)], true, false, s_read, long.MaxValue, linux, Ct).ShouldBe(new(1, 0, 0, 1, 0, 1));
+        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer)], false, false, s_read, long.MaxValue, windows, Ct).ShouldBe(new(1, 0, 0, 0, 0, 0));
+        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer)], true, false, s_read, 3 * 4096, over, Ct).NotSearched.ShouldBe(1);
 
-        linux.ShouldBe([new(0x10000, 0x10000 + (10 * 4096), MemoryUse.UntouchedStack), new(0x10000 + (10 * 4096), 0x20000, MemoryUse.Stack)]);
-        windows.ShouldBe([new(0x10000, 0x20000, MemoryUse.Stack)]);
-        over[1].Start.ShouldBe(0x10000UL + (14 * 4096), "over the budget a stack counts from where the thread is");
+        linux.ShouldBe([new(StackAt, StackAt + (300 * 4096), MemoryUse.UntouchedStack), new(StackAt + (300 * 4096), StackAt + (400 * 4096), MemoryUse.Stack)]);
+        windows.ShouldBe([new(StackAt, StackAt + (400 * 4096), MemoryUse.Stack)]);
+        over[1].Start.ShouldBe(StackAt + (377 * 4096), "over the budget a stack counts as far as it was searched");
+    }
+
+    [Fact]
+    public void The_search_of_a_stack_costs_what_the_thread_used_and_a_little_more()
+    {
+        var reads = 0;
+        ProcessMemoryMaps.AddStacks([new(StackAt, 2048 * 4096, MemoryRegionKind.Private)], [new(StackAt + (2040 * 4096))], true, false, (_, buffer) =>
+        {
+            reads++;
+            buffer.Clear();
+            return buffer.Length;
+        }, long.MaxValue, [], Ct);
+
+        reads.ShouldBe(128, "an idle thread's 8 MB stack is not read whole, so a thousand threads fit the budget");
+    }
+
+    [Fact]
+    public void A_stack_ends_where_its_thread_s_own_data_does_when_other_memory_lies_above_it()
+    {
+        List<MemoryClaim> claims = [];
+        var high = StackAt + (390 * 4096);
+
+        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer, high)], true, false, s_read, long.MaxValue, claims, Ct).Bounded.ShouldBe(1);
+
+        claims.ShouldBe([new(StackAt, StackAt + (300 * 4096), MemoryUse.UntouchedStack), new(StackAt + (300 * 4096), high, MemoryUse.Stack)]);
+    }
+
+    [Fact]
+    public void A_page_a_cut_dump_lost_ends_the_search_unsure_and_in_a_whole_dump_it_was_never_used()
+    {
+        ProcessMemoryMaps.ReadMemory nothing = static (_, _) => 0;
+
+        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer)], true, true, nothing, long.MaxValue, [], Ct).NotSearched.ShouldBe(1);
+        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer)], true, false, nothing, long.MaxValue, [], Ct).NotSearched.ShouldBe(0);
+    }
+
+    [Fact]
+    public void A_dump_that_cannot_answer_says_so_from_its_file_alone()
+    {
+        var macOs = new byte[64];
+        BitConverter.TryWriteBytes(macOs, 0xFEEDFACFu);
+        BitConverter.TryWriteBytes(macOs.AsSpan(12), 4u);
+
+        ProcessMemoryMaps.WhyNot(Write(macOs)).ShouldNotBeNull().ShouldContain("this dump is from macOS");
+        ProcessMemoryMaps.WhyNot(Write(Minidump(regions: false))).ShouldNotBeNull().ShouldContain("Capture a new full dump");
+        ProcessMemoryMaps.WhyNot(Write(Minidump())).ShouldBeNull();
+        ProcessMemoryMaps.WhyNot(Write(ElfCore())).ShouldBeNull();
+        ProcessMemoryMaps.WhyNot(Path.Combine(_folder, "gone.dmp")).ShouldBeNull("the query says what is wrong with a file that is gone");
     }
 
     [Fact]
@@ -199,7 +263,7 @@ public sealed class ProcessMemoryReadingTests : IDisposable
         }
     }
 
-    private static byte[] ElfCore()
+    private static byte[] ElfCore(bool cut = false)
     {
         var notes = Bytes(w =>
         {
@@ -207,22 +271,23 @@ public sealed class ProcessMemoryReadingTests : IDisposable
             {
                 var status = new byte[336];
                 BitConverter.TryWriteBytes(status.AsSpan(StackPointerAt), stack);
+                BitConverter.TryWriteBytes(status.AsSpan(StackPointerAt + 16), 0x3700UL);
                 Note(w, 1, status);
             }
 
             Note(w, 0x46494C45, Bytes(f =>
             {
-                f.Write(2UL);
+                f.Write(3UL);
                 f.Write(4096UL);
-                foreach (var value in new ulong[] { 0x8000, 0x9000, 0, 0xA000, 0xB000, 0 })
+                foreach (var value in new ulong[] { 0x8000, 0x9000, 0, 0xA000, 0xB000, 0, 0xE000, 0xF000, 0 })
                 {
                     f.Write(value);
                 }
 
-                f.Write(Encoding.UTF8.GetBytes("/usr/lib/libc.so.6\0/memfd:doublemapper (deleted)\0"));
+                f.Write(Encoding.UTF8.GetBytes("/usr/lib/libc.so.6\0/memfd:doublemapper (deleted)\0/dev/shm/cache\0"));
             }));
         });
-        (ulong Start, ulong Length, uint Flags)[] loads = [(0x1000, 0x3000, 6), (0x8000, 0x1000, 5), (0xA000, 0x1000, 5)];
+        (ulong Start, ulong Length, uint Flags)[] loads = [(0x1000, 0x3000, 6), (0x8000, 0x1800, 5), (0xA000, 0x1000, 5), (0xD000, 0x2000, 6), (0x100000, 1UL << 38, 0)];
         return Bytes(w =>
         {
             w.Write([0x7F, (byte)'E', (byte)'L', (byte)'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -237,23 +302,24 @@ public sealed class ProcessMemoryReadingTests : IDisposable
             w.Write((ushort)56);
             w.Write((ushort)(loads.Length + 1));
             w.Write(new byte[6]);
-            Header(w, 4, 4, 64UL + (56UL * ((ulong)loads.Length + 1)), 0, (ulong)notes.Length);
+            Header(w, 4, 4, 64UL + (56UL * ((ulong)loads.Length + 1)), 0, (ulong)notes.Length, (ulong)notes.Length);
             foreach (var (start, length, flags) in loads)
             {
-                Header(w, 1, flags, 0, start, length);
+                // Its content is not in this file, which says so, or claims it.
+                Header(w, 1, flags, 0, start, length, cut ? length : 0);
             }
 
             w.Write(notes);
         });
 
-        static void Header(BinaryWriter w, uint type, uint flags, ulong offset, ulong address, ulong size)
+        static void Header(BinaryWriter w, uint type, uint flags, ulong offset, ulong address, ulong size, ulong inFile)
         {
             w.Write(type);
             w.Write(flags);
             w.Write(offset);
             w.Write(address);
             w.Write(0UL);
-            w.Write(size);
+            w.Write(inFile);
             w.Write(size);
             w.Write(4096UL);
         }

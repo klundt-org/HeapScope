@@ -50,8 +50,8 @@ internal sealed class AddressRanges
         }
     }
 
-    /// <summary>The sizes of the <paramref name="count"/> largest ranges, largest first.</summary>
-    public IReadOnlyList<ulong> Largest(int count) => [.. _ranges.Select(static r => r.End - r.Start).OrderDescending().Take(count)];
+    /// <summary>The <paramref name="count"/> largest ranges, largest first.</summary>
+    public IReadOnlyList<(ulong Start, ulong Length)> Largest(int count) => [.. _ranges.Select(static r => (r.Start, Length: r.End - r.Start)).OrderByDescending(static r => r.Length).Take(count)];
 
     /// <summary>The set of every byte in <paramref name="ranges"/>; an empty or reversed range (a damaged dump) adds nothing.</summary>
     public static AddressRanges Of(IEnumerable<(ulong Start, ulong End)> ranges)

@@ -55,6 +55,7 @@ public sealed class ClrMdObjectReader : IObjectReader, IProcessMemoryReader, IDi
     private InterfaceNames? _interfaceNames;
     private SuspendedMethods? _suspendedMethods;
     private ClrRuntime? _runtime;
+    private readonly Lazy<string?> _whyNoMemoryMap;
     private bool _disposed;
 
     /// <param name="beforeOpen">
@@ -67,6 +68,7 @@ public sealed class ClrMdObjectReader : IObjectReader, IProcessMemoryReader, IDi
         _dumpPath = dumpPath;
         _options = options ?? new ClrMdLoaderOptions();
         _beforeOpen = beforeOpen;
+        _whyNoMemoryMap = new Lazy<string?>(() => ProcessMemoryMaps.WhyNot(dumpPath));
     }
 
     /// <summary>Whether the dump has been opened (tests: nothing is opened until something is read).</summary>
@@ -352,10 +354,18 @@ public sealed class ClrMdObjectReader : IObjectReader, IProcessMemoryReader, IDi
         }
     }
 
+    public string? WhyNoMemoryMap => _whyNoMemoryMap.Value;
+
     public ProcessMemoryMap ReadMemoryMap(CancellationToken cancellationToken)
     {
         lock (_gate)
         {
+            // The file's own tables are read from its path each time, so it must still be the file the snapshot was read from.
+            if (_runtime is not null)
+            {
+                _beforeOpen?.Invoke();
+            }
+
             EnsureOpen();
             return ProcessMemoryMaps.Read(_dumpPath, _target!, _runtime!, cancellationToken);
         }

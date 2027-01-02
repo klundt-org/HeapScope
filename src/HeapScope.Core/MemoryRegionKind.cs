@@ -31,4 +31,9 @@ public enum MemoryRegionKind
 
     /// <summary>A file mapped into the process, such as a library: other processes can share it, and the system can drop it and read it again.</summary>
     File = 1,
+
+    /// <summary>
+    /// Memory mapped as data: shared with other processes, or a data file. A Windows dump does not say which, so neither is called the other.
+    /// </summary>
+    Mapped = 2,
 }

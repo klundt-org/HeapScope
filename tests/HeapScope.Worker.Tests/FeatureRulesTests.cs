@@ -106,6 +106,7 @@ public sealed class FeatureRulesTests : IDisposable
     [InlineData(SnapshotFeatureIds.StringValues, SnapshotCapabilities.StringContents)]
     [InlineData(SnapshotFeatureIds.Generations, SnapshotCapabilities.Generations)]
     [InlineData(SnapshotFeatureIds.FinalizableScope, SnapshotCapabilities.None)]
+    [InlineData(SnapshotFeatureIds.ProcessMemory, SnapshotCapabilities.None)]
     public void A_refusal_carries_the_listed_reason_and_the_capability_it_reads(string feature, SnapshotCapabilities missing)
     {
         var snapshot = GcDump();

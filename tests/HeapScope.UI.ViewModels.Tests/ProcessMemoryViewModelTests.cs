@@ -36,19 +36,21 @@ public sealed class ProcessMemoryViewModelTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "HeapScopeTests", Guid.NewGuid().ToString("N"));
     private readonly FakeWorkerClient _worker = new();
+    private readonly SingleThreadUiDispatcher _ui = new();
     private readonly SnapshotsViewModel _snapshots;
 
     public ProcessMemoryViewModelTests()
     {
         Directory.CreateDirectory(_folder);
         var operations = new WorkerOperations(_worker, new JobTracker(TimeProvider.System));
-        _snapshots = new SnapshotsViewModel(TestSessions.Create(_worker, operations.Jobs), operations, new ImmediateUiDispatcher(), new FakeUserInteraction());
+        _snapshots = _ui.Invoke(() => new SnapshotsViewModel(TestSessions.Create(_worker, operations.Jobs), operations, _ui, new FakeUserInteraction()));
+        _ui.WatchPage(_snapshots);
     }
 
     private ProcessMemoryViewModel Memory => _snapshots.Memory;
 
     [Fact]
-    public async Task It_reads_once_when_its_tab_is_shown_and_lists_every_part()
+    public Task It_reads_once_when_its_tab_is_shown_and_lists_every_part() => _ui.RunCheckedAsync(async () =>
     {
         await _snapshots.OpenPathAsync(Dump("a.dmp"));
         _worker.Service.MemoryQueries.ShouldBeEmpty("nothing is read before the tab is shown");
@@ -65,15 +67,12 @@ public sealed class ProcessMemoryViewModelTests : IDisposable
         Memory.Lead.ShouldNotBeNull().ShouldContain("60%");
         (Memory.Total, Memory.Status, Memory.HasBaselines, Memory.CanTryAgain).ShouldBe((Format.Bytes(1000), null, false, false));
         Memory.Facts.ShouldContain("Threads: 12");
-    }
+    });
 
     [Fact]
-    public async Task An_earlier_dump_of_the_process_is_the_baseline_and_another_choice_stays()
+    public Task An_earlier_dump_of_the_process_is_the_baseline_and_another_choice_stays() => _ui.RunCheckedAsync(async () =>
     {
-        var first = DateTimeOffset.UtcNow.AddMinutes(-9);
-        _worker.Service.CapturedAt = path => first.AddMinutes(path[^5] - 'a');
-        await _snapshots.OpenPathAsync(Dump("a.dmp"));
-        await _snapshots.OpenPathAsync(Dump("b.dmp"));
+        await OpenTwoAsync();
         await ShowAsync();
 
         Memory.Baseline!.Snapshot!.Path.ShouldEndWith("a.dmp");
@@ -84,21 +83,19 @@ public sealed class ProcessMemoryViewModelTests : IDisposable
         Memory.Baseline = Memory.BaselineChoices[0];
         await Memory.LoadTask;
         Memory.Parts.ShouldAllBe(p => p.Change == null);
+        _worker.Service.MemoryQueries.Count.ShouldBe(2, "None needs no reading");
         await _snapshots.OpenPathAsync(Dump("0.dmp"));
         _snapshots.Selected = _snapshots.Snapshots.Single(s => s.Handle.Path.EndsWith("b.dmp", StringComparison.Ordinal));
         await Memory.LoadTask;
 
         Memory.Baseline!.Snapshot.ShouldBeNull();
         Memory.BaselineChoices.Count.ShouldBe(3);
-    }
+    });
 
     [Fact]
-    public async Task Growth_shows_per_part_with_its_sign()
+    public Task Growth_shows_per_part_with_its_sign() => _ui.RunCheckedAsync(async () =>
     {
-        var first = DateTimeOffset.UtcNow.AddMinutes(-9);
-        _worker.Service.CapturedAt = path => first.AddMinutes(path[^5] - 'a');
-        await _snapshots.OpenPathAsync(Dump("a.dmp"));
-        await _snapshots.OpenPathAsync(Dump("b.dmp"));
+        await OpenTwoAsync();
         Memory.Baseline = Memory.BaselineChoices[0];
         await ShowAsync();
 
@@ -110,10 +107,10 @@ public sealed class ProcessMemoryViewModelTests : IDisposable
         (Memory.Parts[0].Change, Memory.Parts[0].Grew).ShouldBe((Format.SignedBytes(100), true));
         (Memory.Parts[2].Change, Memory.Parts[2].Grew).ShouldBe((Format.SignedBytes(-30), false));
         Memory.Total.ShouldBe($"{Format.Bytes(1000)} ({Format.SignedBytes(70)})");
-    }
+    });
 
     [Fact]
-    public async Task A_failure_says_why_and_Try_again_reads_again()
+    public Task A_failure_says_why_and_Try_again_reads_again() => _ui.RunCheckedAsync(async () =>
     {
         await _snapshots.OpenPathAsync(Dump("a.dmp"));
         _worker.Service.QueryFailure = new WorkerCrashedException("The analysis worker stopped.");
@@ -125,10 +122,10 @@ public sealed class ProcessMemoryViewModelTests : IDisposable
         await Memory.LoadTask;
 
         (Memory.Status, Memory.CanTryAgain, Memory.HasParts).ShouldBe((null, false, true));
-    }
+    });
 
     [Fact]
-    public async Task A_gcdump_says_what_it_needs_and_asks_the_worker_nothing()
+    public Task A_gcdump_says_what_it_needs_and_asks_the_worker_nothing() => _ui.RunCheckedAsync(async () =>
     {
         await _snapshots.OpenPathAsync(Dump("a.gcdump"));
         await ShowAsync();
@@ -136,18 +133,131 @@ public sealed class ProcessMemoryViewModelTests : IDisposable
         Memory.Status.ShouldNotBeNull().ShouldContain("full dump");
         Memory.HasParts.ShouldBeFalse();
         _worker.Service.MemoryQueries.ShouldBeEmpty();
-    }
+    });
+
+    [Fact]
+    public Task A_baseline_that_fails_leaves_the_dump_s_own_figures_and_is_named() => _ui.RunCheckedAsync(async () =>
+    {
+        await OpenTwoAsync();
+        var baseline = Memory.Baseline!.Snapshot!.Descriptor.SnapshotId;
+        _worker.Service.MemoryFailure = id => id == baseline ? new WorkerCrashedException("This dump does not list its memory.") : null;
+        await ShowAsync();
+
+        Memory.Parts.Count.ShouldBe(8);
+        Memory.Parts.ShouldAllBe(p => p.Change == null);
+        (Memory.Status, Memory.CanTryAgain).ShouldBe((null, true));
+        Memory.CompareNote.ShouldBe("Not compared with a.dmp: This dump does not list its memory. Choose another dump or None.");
+
+        _worker.Service.MemoryFailure = null;
+        Memory.TryAgainCommand.Execute(null);
+        await Memory.LoadTask;
+
+        (Memory.CompareNote, Memory.CanTryAgain).ShouldBe((null, false));
+        Memory.Parts.ShouldAllBe(p => p.Change != null);
+        _worker.Service.MemoryQueries.Count(q => q.SnapshotId != baseline).ShouldBe(1, "the dump's own figures are kept");
+    });
+
+    [Fact]
+    public Task Dumps_of_two_systems_compare_by_their_objects_only() => _ui.RunCheckedAsync(async () =>
+    {
+        await OpenTwoAsync();
+        var baseline = Memory.Baseline!.Snapshot!.Descriptor.SnapshotId;
+        _worker.Service.MemoryMapped = id => id == baseline;
+        await ShowAsync();
+
+        Memory.CompareNote.ShouldNotBeNull().ShouldContain("Only the object sizes compare");
+        Memory.Total.ShouldBe(Format.Bytes(1000));
+        Memory.Parts[0].Change.ShouldNotBeNull();
+        Memory.Parts.Skip(1).ShouldAllBe(p => p.Change == null && !p.Grew);
+    });
+
+    [Fact]
+    public Task A_reading_left_behind_shows_nothing_and_is_read_again_when_its_tab_is() => _ui.RunCheckedAsync(async () =>
+    {
+        await OpenTwoAsync();
+        Memory.Baseline = Memory.BaselineChoices[0];
+        var gate = _worker.Service.MemoryGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _snapshots.Tab = SnapshotTabs.Memory;
+        var (left, reading) = (Memory, Memory.LoadTask);
+        left.Status.ShouldNotBeNull();
+
+        // Another snapshot is selected while the first is read.
+        _snapshots.Selected = _snapshots.Snapshots.Single(s => s.Handle.Path.EndsWith("a.dmp", StringComparison.Ordinal));
+        gate.SetResult();
+        await reading;
+        left.HasParts.ShouldBeFalse();
+
+        _snapshots.Selected = _snapshots.Snapshots.Single(s => s.Handle.Path.EndsWith("b.dmp", StringComparison.Ordinal));
+        await ShowAsync();
+        (Memory.Status, Memory.HasParts).ShouldBe((null, true));
+    });
+
+    [Fact]
+    public Task The_last_baseline_chosen_wins_whichever_answers_last() => _ui.RunCheckedAsync(async () =>
+    {
+        await OpenTwoAsync();
+        Memory.Baseline = Memory.BaselineChoices[0];
+        await ShowAsync();
+        _worker.Service.MemoryParts = [1, 1, 1, 1, 1, 1, 1, 1];
+        var gate = _worker.Service.MemoryGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Memory.Baseline = Memory.BaselineChoices[1];
+        var late = Memory.LoadTask;
+        Memory.Baseline = Memory.BaselineChoices[0];
+        await Memory.LoadTask;
+        gate.SetResult();
+        await late;
+
+        Memory.Parts.ShouldAllBe(p => p.Change == null);
+        Memory.CompareNote.ShouldBeNull();
+    });
+
+    [Fact]
+    public Task A_baseline_closed_while_it_is_read_is_dropped() => _ui.RunCheckedAsync(async () =>
+    {
+        await OpenTwoAsync();
+        var gate = _worker.Service.MemoryGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _snapshots.Tab = SnapshotTabs.Memory;
+        var (memory, reading) = (Memory, Memory.LoadTask);
+
+        // Selected away and closed; its workspace is the other's baseline no more.
+        _snapshots.Selected = _snapshots.Snapshots.Single(s => s.Handle.Path.EndsWith("a.dmp", StringComparison.Ordinal));
+        await _snapshots.CloseCommand.ExecuteAsync(null);
+        _snapshots.Selected = _snapshots.Snapshots.ShouldHaveSingleItem();
+        memory.ShouldBeSameAs(Memory);
+        gate.SetResult();
+        await reading;
+        await ShowAsync();
+
+        memory.HasBaselines.ShouldBeFalse();
+        (memory.Status, memory.HasParts, memory.CompareNote).ShouldBe((null, true, null));
+    });
 
     public void Dispose()
     {
         try
         {
-            Directory.Delete(_folder, recursive: true);
+            _ui.Check();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        finally
         {
-            // A leftover temp folder is harmless.
+            _ui.Invoke(() =>
+            {
+                _snapshots.Dispose();
+                return true;
+            });
+            _ui.Dispose();
+            TestFolders.Delete(_folder);
         }
+    }
+
+    // Two dumps of one process, the later one shown and compared with the earlier.
+    private async Task OpenTwoAsync()
+    {
+        var first = DateTimeOffset.UtcNow.AddMinutes(-9);
+        _worker.Service.CapturedAt = path => first.AddMinutes(path[^5] - 'a');
+        await _snapshots.OpenPathAsync(Dump("a.dmp"));
+        await _snapshots.OpenPathAsync(Dump("b.dmp"));
     }
 
     private async Task ShowAsync()

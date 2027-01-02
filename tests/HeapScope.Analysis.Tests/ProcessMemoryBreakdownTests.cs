@@ -120,11 +120,27 @@ public sealed class ProcessMemoryBreakdownTests
     public void A_damaged_dumps_regions_neither_overflow_nor_throw()
     {
         var parts = Compute(
-            [Own(ulong.MaxValue - 10, 100), Own(50, 0), Own(0, 20), Own(10, 20)],
-            [new(30, 10, MemoryUse.Heap), new(0, ulong.MaxValue, MemoryUse.Runtime)]);
+            [Own(ulong.MaxValue - 10, 100), Own(0x10000, 1UL << 63), Own(50, 0), Own(0, 20), Own(10, 20)],
+            [new(30, 10, MemoryUse.Heap), new(0, ulong.MaxValue, MemoryUse.Runtime), new(0x10000, 0x20000, MemoryUse.Heap)]);
 
-        parts.TotalBytes.ShouldBe(40);
-        parts[Runtime].ShouldBe(40);
+        parts.TotalBytes.ShouldBe(30);
+        parts[Runtime].ShouldBe(30);
+        parts.Evidence.ShouldContain("2 past any address left out");
+    }
+
+    [Fact]
+    public void Mapped_data_is_named_apart_and_the_log_has_every_part_with_its_bytes()
+    {
+        var parts = Compute(
+            [Own(0, 1000), new(5000, 300, MemoryRegionKind.File), new(7000, 200, MemoryRegionKind.Mapped)],
+            [new(0, 400, MemoryUse.Heap), new(900, 1000, MemoryUse.Stack), new(7000, 7050, MemoryUse.Runtime)],
+            objects: 300,
+            free: 60);
+
+        (parts.TotalBytes, parts.FileBytes, parts.MappedBytes).ShouldBe((1050, 300, 150));
+        parts.Evidence.ShouldStartWith("Objects 300, FreeInHeap 60, KeptByGc 40, GcTables 0, Runtime 50, CompiledCode 0, Stacks 100, Other 500;");
+        parts.Evidence.ShouldContain("the largest of 1 stacks 100 at 0x384");
+        parts.Evidence.ShouldContain("unexplained in 1 ranges, the largest 500 at 0x190");
     }
 
     [Fact]
@@ -156,5 +172,5 @@ public sealed class ProcessMemoryBreakdownTests
     private static MemoryRegion Own(ulong start, ulong length) => new(start, length, MemoryRegionKind.Private);
 
     private static ProcessMemoryBreakdown Compute(MemoryRegion[] regions, MemoryClaim[] claims, long objects = 0, long free = 0) =>
-        ProcessMemoryBreakdown.Compute(new ProcessMemoryMap(regions, claims, null, null, null, 1, 0, false, "test"), objects, free);
+        ProcessMemoryBreakdown.Compute(new ProcessMemoryMap(regions, claims, null, null, null, 1, 0, false, true, "test"), objects, free);
 }

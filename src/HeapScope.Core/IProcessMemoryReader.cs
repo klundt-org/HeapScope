@@ -26,6 +26,9 @@ namespace HeapScope.Core;
 /// <summary>Reads what a full dump records of its process's memory beyond the heap.</summary>
 public interface IProcessMemoryReader
 {
+    /// <summary>Why this dump's memory regions cannot be read, known from its file alone; null when nothing speaks against it.</summary>
+    string? WhyNoMemoryMap { get; }
+
     /// <summary>Opens the dump when nothing has yet, which can take seconds.</summary>
     /// <exception cref="RequestRefusedException">The dump does not record its process's memory regions.</exception>
     ProcessMemoryMap ReadMemoryMap(CancellationToken cancellationToken);
