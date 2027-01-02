@@ -107,6 +107,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   the end of the file; such a core loses CompleteGraph and ExactCounts like a truncated minidump), a core's capture time
   from the file's write time marked `SnapshotFacts.CaptureTimeFromFile` with a note, loader version 3 [2.3.5]; `ClrMdDumpLoader.ProcessNameOf`: the executable's path the dump records, else its modules, and which rule chose it, loader version 4 [3.10]; `HandleTables` and `HeapCountReader`: the GC handles the runtime's walk leaves out, loader version 5 [4.5]; .NET 8's static storage named, thread statics named by their field (struct ones at their box) and `SnapshotFacts.StaticsChecked`, loader version 8 [4.7];
   `UnixLocalPath` (the local path rule on Linux and macOS: the mount holding the path, links resolved) [2.3.5];
+  `ProcessMemoryMaps` (the process's regions and the runtime's claims on them), from `MinidumpMemory` or `ElfCoreMemory` (regions, system counts and stack pointers as each format records them), answered through `ClrMdObjectReader` as Core's `IProcessMemoryReader` [6.1];
   `DacLocator` and `LocalOnlyFileLocator` (the matching DAC from local folders only, ADR-017, section 6.3) [0.1, 1.2], `RuntimeRelease` (the release a file version is of, for messages) [5.6], one downloaded
   before and the words for a dump of another system, and `SymbolServerLocator` (ClrMD's downloading locator, each request and
   failure reported from its trace) [5.3];
@@ -311,6 +312,10 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   `ChartTexts` (a segment in words), `SunburstGeometry` and `SunburstArc`; the chart parts of the Retainers tab in
   `RetainersViewModel.Chart.cs` and of the allocation trees in `AllocationTreeViewModel.Chart.cs` (a segment opens its row's
   parents and selects it); the UI's `Controls/SunburstChart` beside `IcicleChart`, which also takes a `Subject`.
+  Sprint 6.1 (ADR-047): `ProcessMemoryViewModel` (the Memory tab, one per snapshot like the inspections; reads when first shown) with
+  `MemoryPartItem`, and `BaselineChoice`'s list and default, now shared with the inspections. The parts come from Analysis
+  (`ProcessMemoryBreakdown` over `AddressRanges`) through `HeapQueryHandler`, and their words from Application's
+  `ProcessMemoryTexts`, for the app and the CLI alike; the view is `MemoryTab`.
 - **UI** (Avalonia, sprint 2.3.6, ADR-025). `Program` (the desktop app, or `--headless` on Avalonia's headless platform
   for CI smoke runs), `App` (host start and bounded stop, last-chance handlers, power throttling off on Windows, theme)
   and `UiHost` (DI, `UiOptions`). `Views/`: `MainWindow` (the shell, the attribution strip as `AttributionText`,
@@ -351,7 +356,7 @@ Code map by project (reorganized in sprint 1.9 from the per-sprint notes):
   (`worker`, `synthetic`). Tables read cells by column name (`ColumnMap`). `DiffCommand` [1.4],
   `InspectCommands` (`instances`, `object`) [1.5], `InspectionCommand` (`inspect`) [1.6], `TraceCommand` [1.5],
   `MonitorCommand` [1.7], `ReferrersCommand` (`referrers --address | --type`) [2.1], `PathsCommand` (`paths --address | --type`) [2.2], `--retained` on `summary`, `instances` and `object` with `StderrProgress` [2.3],
-  `RetainersCommand` (`retainers`, `retained-by`) [2.4], `SetCommand` (`set`) [3.1], `TrendCommand` (`trend`) [3.3];
+  `MemoryCommand` (`memory`) [6.1], `RetainersCommand` (`retainers`, `retained-by`) [2.4], `SetCommand` (`set`) [3.1], `TrendCommand` (`trend`) [3.3];
   `CliCommands.Output.cs` holds the output every command shares: fetching rows, CSV, JSON (one
   writer, rows keyed by column name with typed numbers) [1.9]. `SampleCommands.cs`: `sample list|start|stop` (start runs in
   the foreground; stop only a process whose command line runs the sample with scenarios) [3.13].

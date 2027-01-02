@@ -114,21 +114,9 @@ internal static partial class CliCommands
             await output.WriteLineAsync($"Change in all: {(memory.TotalBytes - before.TotalBytes).ToString("+#,0;-#,0;0", CultureInfo.InvariantCulture)} bytes").ConfigureAwait(false);
         }
 
-        await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Threads: {memory.Threads:N0}")).ConfigureAwait(false);
-        await output.WriteLineAsync($"Mapped files, not counted above: {Mb(memory.FileBytes)}").ConfigureAwait(false);
-        if (memory.UntouchedStackBytes > 0)
+        foreach (var fact in ProcessMemoryTexts.Facts(memory, Mb, CultureInfo.InvariantCulture))
         {
-            await output.WriteLineAsync($"Set aside for thread stacks and never used, not counted above: {Mb(memory.UntouchedStackBytes)}").ConfigureAwait(false);
-        }
-
-        if (memory.StacksNotSearched > 0)
-        {
-            await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"The stacks of {memory.StacksNotSearched:N0} threads may have used more than is counted: there were too many to search.")).ConfigureAwait(false);
-        }
-
-        if (memory.WorkingSetBytes is { } workingSet)
-        {
-            await output.WriteLineAsync($"In physical memory, files included: {Mb(workingSet)}{(memory.PeakWorkingSetBytes is { } peak ? $" (at most {Mb(peak)})" : string.Empty)}").ConfigureAwait(false);
+            await output.WriteLineAsync(fact).ConfigureAwait(false);
         }
     }
 

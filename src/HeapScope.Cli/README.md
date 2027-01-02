@@ -25,6 +25,7 @@ Installing needs the .NET SDK, version 10 or later; running needs the .NET runti
 - `heapscope-cli list`, then `heapscope-cli capture --pid <pid> --out app.dmp`: capture a full dump, or a gcdump with
   `--kind gcdump` (capture runs on Windows and Linux; on macOS it is built and checked on Linux and awaits validation on a Mac).
 - `heapscope-cli summary app.dmp`: what is on the heap, by type, namespace or assembly.
+- `heapscope-cli memory app.dmp`: what the whole process used its memory for, the heap and the rest; with `--baseline before.dmp`, which part grew.
 - `heapscope-cli inspect app.dmp`: leak detectors and memory waste, each with its cause and fix.
 - `heapscope-cli paths app.dmp --type <type>`: why objects are still alive, from their GC roots.
 - `heapscope-cli diff before.dmp after.dmp` and `trend`: what grew between dumps, and with `--allocated` what was allocated between

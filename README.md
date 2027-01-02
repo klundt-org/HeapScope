@@ -51,6 +51,11 @@ the icicle chart shows the shape of it at a glance. Click down until you reach t
   <img src="docs/images/retainers-light.png" alt="The Retainers tab: an icicle chart of what holds the memory, over a tree of the biggest retainers with their retained bytes">
 </picture>
 
+### Memory: is the .NET heap the problem at all?
+
+A large process is not always a large heap. The Memory tab splits everything a full dump's process used into objects, empty heap
+space, the runtime, thread stacks and the rest, says which part is largest, and shows which part grew since an earlier dump.
+
 ### Compare: what grew between this morning and now?
 
 Put two dumps side by side and sort by growth, per type, in objects and bytes, retained bytes or generation. Two dumps of

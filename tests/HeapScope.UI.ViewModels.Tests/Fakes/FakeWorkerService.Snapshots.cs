@@ -111,6 +111,7 @@ internal sealed partial class FakeWorkerService : ISnapshotService
             [SnapshotFeatureIds.StringValues] = Missing(SnapshotFeatures.StringContents),
             [SnapshotFeatureIds.Generations] = Missing(SnapshotFeatures.Generations),
             [SnapshotFeatureIds.FinalizableScope] = kind == SnapshotKindDto.GcDump ? "Listing finalizable objects needs data a gcdump does not record." : null,
+            [SnapshotFeatureIds.ProcessMemory] = kind == SnapshotKindDto.GcDump ? "The memory of the whole process needs a full dump." : null,
         };
         foreach (var (feature, why) in Unavailable)
         {

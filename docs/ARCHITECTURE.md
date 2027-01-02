@@ -16,6 +16,7 @@ traffic, takes snapshots over time, and uses HeapScope to find what is growing a
 - Live counters, live allocations (sprint 4.3) and timed snapshots.
 - Reverse references, retention paths, dominator tree, retained sizes, smart leak detectors.
 - The dominator tree and the allocation trees as charts, an icicle or a sunburst of the same segments (sprint 4.11, ADR-046).
+- What the whole process of a full dump used its memory for, the heap and the rest, and which part grew (sprint 6.1, ADR-047).
 - A CLI with the same capabilities as the UI, usable in automation.
 - Linux and macOS core dumps read on the system that took them (sprint 2.3.5, ADR-025); capture on Linux since sprint 4.1,
   on macOS since sprint 4.2 (built and checked on Linux, awaiting validation on a Mac).

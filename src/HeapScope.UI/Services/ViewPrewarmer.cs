@@ -85,6 +85,7 @@ public sealed class ViewPrewarmer
         (nameof(TypesView), static () => new TypesView()),
         (nameof(InstancesView), static () => new InstancesView()),
         (nameof(RetainersTab), static () => new RetainersTab()),
+        (nameof(MemoryTab), static () => new MemoryTab()),
         (nameof(InspectionsTab), static () => new InspectionsTab()),
         (nameof(CompareTab), static () => new CompareTab()),
         (nameof(SetView), static () => new SetView()),

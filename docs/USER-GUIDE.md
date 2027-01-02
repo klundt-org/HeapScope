@@ -119,6 +119,11 @@ notes who can capture whom.
   type of its name allocated. At each end of the interval about 100 KB per GC heap is on either side, so with Server GC
   a short interval is rough.
   On the command line: `diff --allocated`.
+- **The whole process.** When the system says a process is large, open the Memory tab of a full dump. It shows what all of the
+  process's memory is used for: objects, heap memory without objects, the runtime, thread stacks and everything else. A line at the
+  top names the largest part and where to look next. Choose an earlier dump under Compare with to see which part grew. A Linux dump
+  records what was mapped, not how much of it was in use, so its total can be larger than what the system shows. A gcdump
+  does not record any of this. On the command line: `memory app.dmp --baseline before.dmp`.
 - **Reading the Retainers chart.** Each bar is what the bar above it keeps alive, and its width is how much. The two band
   colors only separate the levels; a selected bar and its path turn amber. Most bars are too narrow for a label, so hover
   for a bar's name and size. Click selects a bar, and a double-click shows the tree below it. Bars too narrow to point at

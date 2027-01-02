@@ -398,9 +398,9 @@ public sealed class InspectionsViewModelTests : IDisposable
     public void An_earlier_capture_of_the_same_process_matches_by_id_else_by_name(int? id, string? name, int? myId, string? myName, bool expected)
     {
         var now = DateTimeOffset.UtcNow;
-        InspectionsViewModel.IsEarlierOfSameProcess(Descriptor(id, name, now.AddMinutes(-1)), Descriptor(myId, myName, now)).ShouldBe(expected);
-        InspectionsViewModel.IsEarlierOfSameProcess(Descriptor(id, name, now.AddMinutes(1)), Descriptor(myId, myName, now)).ShouldBeFalse("a later capture never");
-        InspectionsViewModel.IsEarlierOfSameProcess(Descriptor(id, name, now.AddMinutes(-1)) with { CaptureTimeFromFile = true }, Descriptor(myId, myName, now))
+        BaselineChoice.IsEarlierOfSameProcess(Descriptor(id, name, now.AddMinutes(-1)), Descriptor(myId, myName, now)).ShouldBe(expected);
+        BaselineChoice.IsEarlierOfSameProcess(Descriptor(id, name, now.AddMinutes(1)), Descriptor(myId, myName, now)).ShouldBeFalse("a later capture never");
+        BaselineChoice.IsEarlierOfSameProcess(Descriptor(id, name, now.AddMinutes(-1)) with { CaptureTimeFromFile = true }, Descriptor(myId, myName, now))
             .ShouldBeFalse("a file's time orders nothing");
 
         static SnapshotDescriptor Descriptor(int? id, string? name, DateTimeOffset at) =>

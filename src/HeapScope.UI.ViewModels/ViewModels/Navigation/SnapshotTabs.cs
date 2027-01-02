@@ -30,4 +30,5 @@ public enum SnapshotTabs
     Compare = 1,
     Inspections = 2,
     Retainers = 3,
+    Memory = 4,
 }

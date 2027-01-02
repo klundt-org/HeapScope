@@ -59,7 +59,7 @@ public static class ProcessMemoryTexts
     {
         ArgumentNullException.ThrowIfNull(memory);
         var share = memory.TotalBytes == 0 ? 0 : (double)memory.LeadBytes / memory.TotalBytes;
-        return string.Format(provider, Lead(memory.Lead), share.ToString("P0", provider));
+        return string.Format(provider, Lead(memory.Lead), string.Create(provider, $"{100 * share:F0}%"));
     }
 
     private static string Lead(ProcessMemoryLeadDto lead) => lead switch
@@ -75,6 +75,29 @@ public static class ProcessMemoryTexts
     public static string Total(bool mappedMemory) => mappedMemory
         ? "Memory mapped by the process, without mapped files. A Linux dump does not record how much of it was in use, so the system can show a smaller number."
         : "Memory committed by the process, without mapped files.";
+
+    /// <summary>What the dump records beside the total, a line each, with sizes written by <paramref name="size"/>.</summary>
+    public static IEnumerable<string> Facts(ProcessMemoryResult memory, Func<long, string> size, IFormatProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        ArgumentNullException.ThrowIfNull(size);
+        yield return string.Create(provider, $"Threads: {memory.Threads:N0}");
+        yield return $"Mapped files, such as libraries, not counted above: {size(memory.FileBytes)}";
+        if (memory.UntouchedStackBytes > 0)
+        {
+            yield return $"Set aside for thread stacks and never used, not counted above: {size(memory.UntouchedStackBytes)}";
+        }
+
+        if (memory.StacksNotSearched > 0)
+        {
+            yield return string.Create(provider, $"The stacks of {memory.StacksNotSearched:N0} threads may have used more than is counted: there were too many to search.");
+        }
+
+        if (memory.WorkingSetBytes is { } workingSet)
+        {
+            yield return $"In physical memory, files included: {size(workingSet)}{(memory.PeakWorkingSetBytes is { } peak ? $" (at most {size(peak)})" : string.Empty)}";
+        }
+    }
 
     /// <summary>Why two dumps' totals do not compare, or null when they do.</summary>
     public static string? NotComparable(ProcessMemoryResult baseline, ProcessMemoryResult current)

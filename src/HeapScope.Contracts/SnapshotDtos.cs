@@ -55,7 +55,8 @@ public sealed record OpenSnapshotRequest(string Path, bool Rebuild = false, Snap
 /// The error data of <see cref="HeapScopeErrorCode.DacNotTrusted"/>: the DAC found next to the dump, which the user may
 /// trust by its hash.
 /// </summary>
-public sealed record DacTrustDetails(string Path, string Sha256, string RuntimeVersion);
+/// <param name="OutOfSupport">Whether that runtime gets no security updates any more, so no advice is to install it.</param>
+public sealed record DacTrustDetails(string Path, string Sha256, string RuntimeVersion, bool OutOfSupport = false);
 
 /// <summary>State of a snapshot's index cache.</summary>
 public enum SnapshotCacheState

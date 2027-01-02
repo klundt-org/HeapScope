@@ -154,6 +154,10 @@
       <TabItem Header="Retainers">
         <pages:RetainersTab />
       </TabItem>
+      <!-- The whole process's memory (ADR-047), the heap and the rest. -->
+      <TabItem Header="Memory">
+        <pages:MemoryTab />
+      </TabItem>
     </TabControl>
   </DockPanel>
 </UserControl>

@@ -368,6 +368,11 @@ internal sealed class SmokeRunner(IServiceProvider services)
                 phases.End("retainers drill", cold: false);
             }
 
+            if (completed)
+            {
+                completed = await RunSmokeMemoryAsync(snapshots, phases, logger);
+            }
+
             if (completed && services.GetRequiredService<UiOptions>().SmokeAllocationsPath is { } allocationTrace)
             {
                 completed = await RunSmokeAllocationsAsync(shell, allocationTrace, phases, logger);
@@ -695,6 +700,18 @@ internal sealed class SmokeRunner(IServiceProvider services)
             phases.SoFar("inspections so far").Measured);
         snapshots.Tab = SnapshotTabs.Snapshot;
         return finished;
+    }
+
+    /// <summary>Shows the Memory tab: the first show reads the dump in the worker. Returns whether it showed the parts, or why it cannot.</summary>
+    private static async Task<bool> RunSmokeMemoryAsync(SnapshotsViewModel snapshots, SmokePhases phases, ILogger logger)
+    {
+        phases.Begin();
+        snapshots.Tab = SnapshotTabs.Memory;
+        await snapshots.Memory.LoadTask;
+        await IdleAsync();
+        var memory = snapshots.Memory;
+        logger.LogInformation("Smoke memory: {Total} ({Status}), {Parts} parts; {Measured}", memory.Total, memory.Status ?? "ok", memory.Parts.Count, phases.End("memory first show", cold: true).Measured);
+        return memory.HasParts || (memory.Status is not null && !memory.CanTryAgain);
     }
 
     /// <summary>
