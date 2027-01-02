@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!--
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A cache that never lets go: a HeapScope lesson</title>
+<meta name="description" content="Find what a static cache keeps in memory, and what stops .NET from freeing it, on the sample app that comes with HeapScope.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+<link rel="stylesheet" href="assets/lessons.css">
+<script src="assets/pictures.js" defer></script>
+<script src="assets/video.js" defer></script>
+</head>
+<body class="aid">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="28" height="28">HeapScope</a>
+  <nav aria-label="Pages"><a href="index.html">What it does</a><a href="first-leak.html">First leak</a><a href="training.html" aria-current="page">Training</a><a href="concepts.html">Concepts</a><a href="privacy.html">Privacy</a><a href="architecture.html">How it works</a><a href="get-it.html">Get it</a></nav>
+</div></header>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <h1>A cache that never lets go</h1>
+    <p class="lead">Find what a static cache keeps in memory, and what stops .NET from freeing it, on the sample app that comes with HeapScope. 8 steps, about 10 minutes.</p>
+  </section>
+  <div class="video"><a href="https://www.youtube.com/watch?v=AzjZJu9F67o" data-video="AzjZJu9F67o" aria-label="Play the video: A cache that never lets go"><img src="../images/lesson-static-cache-video.png" width="1280" height="720" alt=""><span class="play" aria-hidden="true"></span></a></div>
+  <p class="small subtle under">The video has captions. It plays from YouTube, which is asked for nothing until you press play. <a href="https://www.youtube.com/watch?v=AzjZJu9F67o">Watch it on YouTube</a></p>
+  <section class="before">
+    <h2>Before you start</h2>
+    <ul><li>HeapScope, unpacked and open. It brings its own sample app, so you need no code of your own.</li><li>Run it as yourself. As administrator or root, HeapScope does not start the sample.</li></ul>
+  </section>
+  <section class="step" id="step-1">
+    <div>
+      <h2><span class="n">1</span>Start the lesson</h2>
+      <ol class="do"><li><span class="dot" aria-hidden="true">1</span><span>Press <b>Learn</b>, on the left.</span></li><li><span class="dot" aria-hidden="true">2</span><span>Select <b>A cache that never lets go</b>.</span></li><li><span class="dot" aria-hidden="true">3</span><span>Press <b>Start lesson</b>.</span></li></ol>
+      <p class="see"><b class="k">What you see</b>The sample app starts and the Processes page opens. The lesson's steps stay in a panel on the right.</p>
+      <p class="help"><b class="k">Good to know</b>If Start lesson is turned off, the note above the list says why.</p>
+    </div>
+    <div class="pic"><a class="shot" href="../images/lesson-static-cache-1.png" aria-label="Open this picture in full size"><img src="../images/lesson-static-cache-1.png" width="900" height="774" loading="lazy" alt="The Learn page. Learn is chosen on the left, the lesson A cache that never lets go is selected at the top of the list, and the Start lesson button is below the list."></a><div aria-hidden="true"><span class="ring" style="left:0.280%;top:25.279%;width:16.180%;height:3.942%"><span class="dot at-right">1</span></span><span class="ring" style="left:18.160%;top:5.267%;width:31.390%;height:7.186%"><span class="dot at-right">2</span></span><span class="ring" style="left:18.160%;top:95.093%;width:12.430%;height:3.988%"><span class="dot at-right">3</span></span></div></div>
+  </section>
+  <section class="step" id="step-2">
+    <div>
+      <h2><span class="n">2</span>Capture the sample</h2>
+      <ol class="do"><li><span class="dot" aria-hidden="true">1</span><span>Select the row that says <b>Sample</b> in the Kind column.</span></li><li><span class="dot" aria-hidden="true">2</span><span>Leave <b>As gcdump</b> unticked.</span></li><li><span class="dot" aria-hidden="true">3</span><span>Press <b>Capture dump</b>.</span></li></ol>
+      <p class="see"><b class="k">What you see</b>The sample pauses for a moment while its memory is written to a file, called a dump. Then HeapScope asks whether to open it.</p>
+      <p class="help"><b class="k">Good to know</b>Your list can have more rows than this one. If none says Sample, press Refresh.</p>
+    </div>
+    <div class="pic"><a class="shot" href="../images/lesson-static-cache-2.png" aria-label="Open this picture in full size"><img src="../images/lesson-static-cache-2.png" width="900" height="203" loading="lazy" alt="The Processes page. The row heapscope-sample is selected, with Sample in its Kind column. Above the list are the Capture dump button and the As gcdump box, which is not ticked."></a><div aria-hidden="true"><span class="ring" style="left:1.651%;top:79.031%;width:98.119%;height:14.337%"><span class="dot at-left">1</span></span><span class="ring" style="left:67.454%;top:4.643%;width:11.869%;height:19.439%"><span class="dot at-top">2</span></span><span class="ring" style="left:50.872%;top:5.510%;width:15.883%;height:17.500%"><span class="dot at-top">3</span></span></div></div>
+  </section>
+  <section class="step" id="step-3">
+    <div>
+      <h2><span class="n">3</span>Open the dump</h2>
+      <ol class="do"><li><span class="dot" aria-hidden="true">1</span><span>Press <b>Yes</b>.</span></li></ol>
+      <p class="see"><b class="k">What you see</b>The dump opens on the Snapshots page, with a list of every type in memory.</p>
+      <p class="help"><b class="k">Good to know</b>A dump of a real app holds everything in its memory, and that can include passwords. Keep it as safe as you keep those.</p>
+    </div>
+    <div class="pic small"><a class="shot" href="../images/lesson-static-cache-3.png" aria-label="Open this picture in full size"><img src="../images/lesson-static-cache-3.png" width="552" height="205" loading="lazy" alt="HeapScope's question after a capture. It says that the dump contains everything in the process's memory, including secrets, where it was written, and that HeapScope never uploads it. It asks: Open the dump now? The buttons are Yes and No."></a><div aria-hidden="true"><span class="ring" style="left:59.304%;top:72.293%;width:18.696%;height:20.127%"></span></div></div>
+  </section>
+  <section class="step" id="step-4">
+    <div>
+      <h2><span class="n">4</span>Turn on retained sizes</h2>
+      <ol class="do"><li><span class="dot" aria-hidden="true">1</span><span>Tick <b>Retained sizes</b>.</span></li></ol>
+      <p class="see"><b class="k">What you see</b>The list gets a Retained column: how many bytes each type keeps in memory, and not only its own size. This is quick for the sample. For a large dump it can take a minute the first time.</p>
+      <p class="help"><b class="k">Good to know</b>If you don't see the column, make the window wider or scroll the list to the right.</p>
+    </div>
+    <div class="pic"><a class="shot" href="../images/lesson-static-cache-4.png" aria-label="Open this picture in full size"><img src="../images/lesson-static-cache-4.png" width="900" height="323" loading="lazy" alt="The list of types on the Snapshots page. The Retained sizes box is ticked, and the list has a Retained column on the right."></a><div aria-hidden="true"><span class="ring" style="left:79.845%;top:1.446%;width:13.587%;height:11.723%"></span><span class="ring" style="left:83.664%;top:42.862%;width:15.011%;height:9.908%"></span></div></div>
+  </section>
+  <section class="step" id="step-5">
+    <div>
+      <h2><span class="n">5</span>Find what piles up</h2>
+      <ol class="do"><li><span class="dot" aria-hidden="true">1</span><span>Type <code>Fixtures.Leaks</code> in the <b>Filter</b> box. This leak was made for the lesson, so we know its types start with that. In your own app, type your own namespace.</span></li><li><span class="dot" aria-hidden="true">2</span><span>Click the <b>Retained</b> heading, to put the largest first.</span></li><li><span class="dot" aria-hidden="true">3</span><span>Go down from the top. Stop at the first row that is a type you wrote, has more objects than you'd expect, and keeps a lot in memory.</span></li></ol>
+      <p class="see"><b class="k">What you see</b>That row is StaticCacheEntry, the third one: 2,000 objects that take 64,000 bytes themselves and keep 369,780 bytes in memory. The two rows above it are .NET's own, a dictionary and the array inside it, one of each: they only hold the entries. Your numbers can differ a little.</p>
+    </div>
+    <div class="pic"><a class="shot" href="../images/lesson-static-cache-5.png" aria-label="Open this picture in full size"><img src="../images/lesson-static-cache-5.png" width="900" height="323" loading="lazy" alt="The list filtered to Fixtures.Leaks and sorted by Retained. Two dictionary rows come first, with 483,280 and 466,980 bytes retained. The third row is Fixtures.Leaks.StaticCacheEntry, with 2,000 objects, 64,000 bytes, and 369,780 bytes retained."></a><div aria-hidden="true"><span class="ring" style="left:36.336%;top:1.938%;width:29.360%;height:10.554%"><span class="dot at-top">1</span></span><span class="ring" style="left:83.664%;top:42.862%;width:15.011%;height:9.908%"><span class="dot at-top">2</span></span><span class="ring" style="left:1.159%;top:64.523%;width:97.517%;height:8.646%"><span class="dot at-left">3</span></span></div></div>
+  </section>
+  <section class="step" id="step-6">
+    <div>
+      <h2><span class="n">6</span>Ask why it is still there</h2>
+      <ol class="do"><li><span class="dot" aria-hidden="true">1</span><span>Double-click the <b>StaticCacheEntry</b> row. Its 2,000 objects are listed.</span></li><li><span class="dot" aria-hidden="true">2</span><span>Press <b>Why alive</b>.</span></li></ol>
+      <p class="see"><b class="k">What you see</b>One row comes up, so all 2,000 objects are held in the same way.</p>
+    </div>
+    <div class="pic"><a class="shot" href="../images/lesson-static-cache-6.png" aria-label="Open this picture in full size"><img src="../images/lesson-static-cache-6.png" width="900" height="270" loading="lazy" alt="The list of StaticCacheEntry objects, each of 32 bytes that keeps about 180 bytes in memory. The Why alive button is above the list."></a><div aria-hidden="true"><span class="ring" style="left:53.731%;top:13.309%;width:9.536%;height:12.610%"><span class="dot at-top">2</span></span></div></div>
+  </section>
+  <section class="step" id="step-7">
+    <div>
+      <h2><span class="n">7</span>Read the chain</h2>
+      <ol class="do"><li><span class="dot" aria-hidden="true">1</span><span>Tick <b>Diagram</b>.</span></li><li><span class="dot" aria-hidden="true">2</span><span>Read it from the top: what does each box hold?</span></li></ol>
+      <p class="see"><b class="k">What you see</b>The static field <code>s_cache</code> holds a dictionary, and the dictionary holds every entry. A static field lives as long as the app, so .NET can't free anything below it. That is the leak.</p>
+    </div>
+    <div class="pic"><a class="shot" href="../images/lesson-static-cache-7.png" aria-label="Open this picture in full size"><img src="../images/lesson-static-cache-7.png" width="900" height="348" loading="lazy" alt="The Why alive page as a diagram. At the top is the static field Fixtures.Leaks.StaticCacheLeak.s_cache. A line goes down to a dictionary, and a dashed line goes from it to StaticCacheEntry, 2,000 objects."></a><div aria-hidden="true"><span class="ring" style="left:52.892%;top:9.886%;width:9.404%;height:10.886%"><span class="dot at-top">1</span></span><span class="ring" style="left:2.373%;top:24.143%;width:26.104%;height:72.000%"><span class="dot at-left">2</span></span><span class="tag" style="left:29.691%;top:31.571%">s_cache</span><span class="tag" style="left:29.691%;top:60.143%">the dictionary</span><span class="tag" style="left:29.691%;top:88.714%">the 2,000 entries</span></div></div>
+  </section>
+  <section class="step" id="step-8">
+    <div>
+      <h2><span class="n">8</span>Check your answer</h2>
+      <ol class="do"><li><span class="dot" aria-hidden="true">1</span><span>Press <b>Answer on the Learn page</b>, at the bottom of the lesson's panel.</span></li><li><span class="dot" aria-hidden="true">2</span><span>Select <b>Fixtures.Leaks.StaticCacheEntry</b>.</span></li><li><span class="dot" aria-hidden="true">3</span><span>Press <b>Check answer</b>.</span></li><li><span class="dot" aria-hidden="true">4</span><span>Press <b>Stop lesson</b>, to stop the sample app.</span></li></ol>
+      <p class="see"><b class="k">What you see</b>HeapScope says that the answer is right, and marks the lesson as done.</p>
+    </div>
+    <div class="pic"><a class="shot" href="../images/lesson-static-cache-8.png" aria-label="Open this picture in full size"><img src="../images/lesson-static-cache-8.png" width="900" height="228" loading="lazy" alt="The Learn page after Check answer. A line at the top says: Right, the sample planted Fixtures.Leaks.StaticCacheEntry. That answer is selected, and below it are the Check answer and Stop lesson buttons."></a><div aria-hidden="true"><span class="ring" style="left:23.296%;top:75.152%;width:21.369%;height:8.320%"><span class="dot at-right">2</span></span><span class="ring" style="left:23.296%;top:90.661%;width:8.073%;height:8.788%"><span class="dot at-left">3</span></span><span class="ring" style="left:31.501%;top:90.661%;width:8.534%;height:8.788%"><span class="dot at-right">4</span></span></div></div>
+  </section>
+  <section class="step fix">
+    <div><h2>Fix it in your own app</h2></div>
+    <div><p>This is the line in the sample. Entries are added, and nothing removes one.</p><pre tabindex="0"><code>private static readonly Dictionary&lt;int, StaticCacheEntry&gt; s_cache = [];</code></pre><p>A cache needs a limit. Use one of these:</p><ul><li>Remove entries that are no longer needed.</li><li>Cap how many entries it keeps.</li><li>Use .NET's <code>MemoryCache</code>, and set an expiration or a size limit. Without one of them, it can keep growing too.</li></ul></div>
+  </section>
+  <section class="step more">
+    <div><h2>Read more</h2></div>
+    <ul><li><a href="training.html">All the lessons</a></li><li><a href="first-leak.html">Find your first leak: the ideas behind these steps, and the same in a terminal</a></li><li><a href="concepts.html#retained">Concepts: what retained means</a></li></ul>
+  </section>
+</div>
+</main>
+
+<footer class="foot"><div class="wrap small">
+  <p>Powered by <a href="https://github.com/klundt-org/HeapScope">HeapScope</a> by Ray Klundt.</p>
+  <p class="links"><a href="https://github.com/klundt-org/HeapScope/blob/main/LICENSE">License</a><a href="https://github.com/klundt-org/HeapScope/blob/main/ADDITIONAL-TERMS.md">Additional terms</a><a href="https://github.com/klundt-org/HeapScope/blob/main/COMMERCIAL.md">Commercial licenses</a><a href="https://github.com/klundt-org/HeapScope/blob/main/docs/USER-GUIDE.md">User guide</a><a href="https://github.com/klundt-org/HeapScope/blob/main/SUPPORT.md">Getting help</a></p>
+</div></footer>
+</body>
+</html>

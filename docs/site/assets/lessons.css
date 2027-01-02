@@ -1,0 +1,73 @@
+/*
+  HeapScope
+  Copyright (C) 2026 Ray Klundt
+  https://github.com/klundt-org/HeapScope
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, version 3 only, with additional terms
+  under Section 7 of that license.
+
+  Additional terms, including attribution requirements, apply.
+  See the ADDITIONAL-TERMS.md file distributed with this program.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program (see the LICENSE file). If not, see
+  <https://www.gnu.org/licenses/>.
+
+  Commercial licenses are available. See COMMERCIAL.md.
+*/
+/* The lessons: what training.html and the lesson-*.html pages add to site.css and pages.css. */
+.aid .hero { padding: 56px 0 28px; }
+.aid .hero h1 { white-space: normal; font-size: clamp(2rem, 4.4vw, 3.1rem); }
+.aid .video { border-radius: 8px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: #14171b; aspect-ratio: 16 / 9; }
+.video a, .video img, .video iframe { display: block; width: 100%; height: 100%; border: 0; }
+.video a { position: relative; }
+.video a:focus-visible { outline-offset: -4px; }
+/* In the corner that every lesson's picture leaves free. */
+.play { position: absolute; right: 5%; bottom: 7%; width: 11%; min-width: 46px; aspect-ratio: 1; border-radius: 50%; background: #4f46e5; border: 3px solid #fff; box-shadow: 0 4px 24px rgb(0 0 0 / .35); }
+.play::before { content: ""; position: absolute; inset: 26% 22% 26% 34%; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+a:hover > .play { background: #4338ca; }
+.aid .under { margin-top: 12px; }
+.aid section { margin-top: 56px; }
+.aid section.hero { margin-top: 0; }
+.aid .before ul, .aid .more ul { margin: 12px 0 0; padding-left: 1.3em; }
+.aid .step { border-top: 1px solid var(--border); padding-top: 32px; display: grid; gap: 20px 48px; }
+.aid .step h2 { font-size: 1.45rem; display: flex; gap: 12px; align-items: baseline; }
+.aid .step h2 .n { color: var(--accent); font-variant-numeric: tabular-nums; }
+.aid .do { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.aid .do li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; }
+.aid .dot { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #4f46e5; color: #fff; font: 700 14px/1 var(--font); }
+.aid .do .dot { margin-top: 1px; }
+.aid .see, .aid .help { margin-top: 16px; }
+.aid .see b.k, .aid .help b.k { display: block; font-size: .88rem; color: var(--subtle); font-weight: 600; }
+.aid .pic { position: relative; container-type: inline-size; }
+.aid .pic .ring { position: absolute; border: 2.5px solid #4f46e5; border-radius: 6px; pointer-events: none; }
+.aid .pic .ring .dot { position: absolute; box-shadow: 0 0 0 2px #fff; }
+.aid .pic .dot.at-top { left: 50%; bottom: 100%; transform: translate(-50%, 4px); }
+.aid .pic .dot.at-bottom { left: 50%; top: 100%; transform: translate(-50%, -4px); }
+.aid .pic .dot.at-left { right: 100%; top: 50%; transform: translate(4px, -50%); }
+.aid .pic .dot.at-right { left: 100%; top: 50%; transform: translate(-4px, -50%); }
+.aid .step > * { min-width: 0; }
+.aid .pic .tag { position: absolute; transform: translateY(-50%); background: #4f46e5; color: #fff; font-weight: 600; font-size: clamp(.72rem, 2cqi, .95rem); line-height: 1.2; padding: 5px 10px; border-radius: 4px; pointer-events: none; }
+.aid .pic.small { max-width: 480px; }
+.aid .fix pre { margin: 12px 0; padding: 12px 14px; background: var(--rail); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; }
+@media (min-width: 1000px) { .aid .step { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: start; } }
+@media (max-width: 640px) { .aid .pic .ring .dot { width: 20px; height: 20px; font-size: 11px; } }
+@media print { .top, .video, .foot .links { display: none !important; } .aid .step { break-inside: avoid; } }
+
+/* The list of lessons, training.html. */
+.lesson { display: grid; gap: 20px 48px; margin-top: 24px; align-items: center; }
+.lesson .shot { position: relative; }
+.lesson div { display: grid; gap: 14px; justify-items: start; }
+.lesson h3 { font-size: 1.45rem; }
+.lessons { margin: 24px 0 0; padding: 0; list-style: none; }
+.lessons li { border-top: 1px solid var(--border); padding: 14px 0; }
+.lessons b { display: block; font-weight: 650; }
+.lessons span { color: var(--subtle); }
+@media (min-width: 760px) { .lesson { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } .lessons li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 4px 48px; } }
