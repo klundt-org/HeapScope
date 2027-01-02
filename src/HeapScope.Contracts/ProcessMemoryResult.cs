@@ -30,7 +30,7 @@ namespace HeapScope.Contracts;
 /// <param name="MappedBytes">Memory mapped as data, shared with other processes or a data file: not in the total. A Windows dump does not say which of the two.</param>
 /// <param name="UntouchedStackBytes">Set aside for thread stacks and never used: not in the total. 0 on Windows, which gives a stack memory as it grows.</param>
 /// <param name="Threads">The threads in the dump, native ones included.</param>
-/// <param name="StacksNotSearched">Threads whose stack counts as a lower bound, because there were too many to search.</param>
+/// <param name="StacksNotSearched">Threads whose stack counts as a lower bound, because it could not be searched to the end: too many threads, or a dump cut short.</param>
 /// <param name="WorkingSetBytes">What was in physical memory, files included; null when the dump does not record it (Linux).</param>
 /// <param name="PeakWorkingSetBytes">The most that ever was; null like <paramref name="WorkingSetBytes"/>.</param>
 /// <param name="SystemPrivateBytes">The process's private memory as the system counted it; null when the dump does not record it (Linux).</param>

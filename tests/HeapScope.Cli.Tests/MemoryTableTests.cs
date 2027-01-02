@@ -21,6 +21,7 @@
 //
 // Commercial licenses are available. See COMMERCIAL.md.
 
+using HeapScope.Application.Presentation;
 using HeapScope.Contracts;
 
 namespace HeapScope.Cli.Tests;
@@ -55,6 +56,44 @@ public sealed class MemoryTableTests
     }
 
     [Fact]
+    public void Parts_two_runtimes_count_differently_have_no_change_and_the_note_says_why()
+    {
+        var (current, older) = (Memory(600 << 20, windows: true), Memory(100 << 20, windows: true) with { ListsGcMemory = false });
+
+        NotCompared(current, older).ShouldBe([ProcessMemoryPartDto.KeptByGc, ProcessMemoryPartDto.GcTables, ProcessMemoryPartDto.Other]);
+        ProcessMemoryTexts.TotalChange(current, older).ShouldNotBeNull();
+        ProcessMemoryTexts.CompareNote(older, current).ShouldNotBeNull().ShouldContain("before 8");
+
+        // Two dumps of the older runtime count alike.
+        NotCompared(older, older).ShouldBeEmpty();
+        ProcessMemoryTexts.CompareNote(older, older).ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_dump_whose_gaps_are_not_recorded_compares_without_them()
+    {
+        var (current, older) = (Memory(600 << 20, windows: true), Memory(100 << 20, windows: true) with { FreeSpaceRecorded = false });
+
+        NotCompared(current, older).ShouldBe([ProcessMemoryPartDto.FreeInHeap, ProcessMemoryPartDto.KeptByGc]);
+        ProcessMemoryTexts.CompareNote(older, current).ShouldNotBeNull().ShouldContain("free space");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_heap_read_in_part_is_said_beside_the_changes(bool baselineInPart)
+    {
+        var (current, older) = (Memory(600 << 20, windows: true), Memory(100 << 20, windows: true));
+        (current, older) = (current with { CompleteGraph = baselineInPart }, older with { CompleteGraph = !baselineInPart });
+
+        ProcessMemoryTexts.CompareNote(older, current).ShouldNotBeNull().ShouldContain("objects that are missing");
+        NotCompared(current, older).ShouldBeEmpty();
+    }
+
+    private static ProcessMemoryPartDto[] NotCompared(ProcessMemoryResult memory, ProcessMemoryResult baseline) =>
+        [.. memory.Parts.Select(static p => p.Part).Where(p => ProcessMemoryTexts.Change(memory, baseline, p) is null)];
+
+    [Fact]
     public async Task What_limits_the_figures_is_said_under_them()
     {
         var memory = Memory(600 << 20, windows: true) with { ListsGcMemory = false, CompleteGraph = false, FreeSpaceRecorded = false, MappedBytes = 5 << 20 };
@@ -63,14 +102,15 @@ public sealed class MemoryTableTests
 
         text.ShouldContain("The heap of this dump was not read completely.");
         text.ShouldContain("does not record the free space between objects");
-        text.ShouldContain("A dump of .NET 6 or 7 does not say");
+        text.ShouldContain("A dump of a .NET before 8 does not say");
         text.ShouldContain("Shared memory and mapped data files, not counted above: 5.0 MB");
     }
 
     [Theory]
-    [InlineData(ProcessMemoryLeadDto.Other, false, true, "With .NET 6 and 7 that includes what the garbage collector keeps")]
+    [InlineData(ProcessMemoryLeadDto.Other, false, true, "Before .NET 8 that includes what the garbage collector keeps")]
     [InlineData(ProcessMemoryLeadDto.Other, true, true, "so the object views do not explain it")]
     [InlineData(ProcessMemoryLeadDto.EmptyHeap, true, true, "free space, what the garbage collector keeps, and its own data")]
+    [InlineData(ProcessMemoryLeadDto.EmptyHeap, false, true, "without its objects: free space and what the garbage collector keeps. The Fragmentation")]
     [InlineData(ProcessMemoryLeadDto.EmptyHeap, true, false, "how much of it is without objects cannot be told")]
     public async Task The_lead_says_only_what_the_dump_can_tell(ProcessMemoryLeadDto lead, bool listsGcMemory, bool complete, string expected)
     {

@@ -52,7 +52,8 @@ public sealed class ProcessMemoryTests(ITestOutputHelper output)
         var log = new ListLoggerProvider();
         await using var host = new WorkerHost(Options.Create(new WorkerHostOptions { WorkerPath = TestPaths.WorkerExe }), log);
         var session = TestSessions.Create(host, new JobTracker(TimeProvider.System));
-        var plain = await session.QueryProcessMemoryAsync(await session.StartOpen(before).Result, null, Ct);
+        var earlier = await session.StartOpen(before).Result;
+        var plain = await session.QueryProcessMemoryAsync(earlier, null, Ct);
         var grown = await session.QueryProcessMemoryAsync(await session.StartOpen(after).Result, null, Ct);
         foreach (var memory in new[] { plain, grown })
         {
@@ -93,6 +94,10 @@ public sealed class ProcessMemoryTests(ITestOutputHelper output)
         (grown.Threads - plain.Threads).ShouldBeInRange(ParkedThreads - 2, ParkedThreads + 4);
         var stacks = grown.BytesOf(ProcessMemoryPartDto.Stacks) - plain.BytesOf(ProcessMemoryPartDto.Stacks);
         stacks.ShouldBeInRange((long)ParkedThreads * ProcessMemoryFixtures.StackBytesPerThread * 9 / 10, (long)ParkedThreads * ProcessMemoryFixtures.StackBytesPerThread * 2, "what a thread used and gave back counts: the system does not take it back");
+
+        // The reader has the dump open already; each answer still checks that it is the file the snapshot opened.
+        File.SetLastWriteTimeUtc(before, DateTime.UtcNow.AddMinutes(5));
+        (await Should.ThrowAsync<WorkerOperationException>(() => session.QueryProcessMemoryAsync(earlier, null, Ct))).ErrorCode.ShouldBe(HeapScopeErrorCode.SnapshotChanged);
     }
 
     private static async Task DumpAsync(string path, params string[] arguments)

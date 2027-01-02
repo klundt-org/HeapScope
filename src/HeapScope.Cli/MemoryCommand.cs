@@ -66,12 +66,12 @@ internal static partial class CliCommands
                 {
                     before = await session.QueryProcessMemoryAsync(opened, progress, ct).ConfigureAwait(false);
                 }
-                catch (WorkerOperationException ex)
+                catch (WorkerOperationException ex) when (ex.ErrorCode != HeapScopeErrorCode.Unknown)
                 {
-                    // Named, since "this dump" in the reason means the baseline.
+                    // Named, since "this dump" in the reason means the baseline. An unexpected failure goes on to where the log's folder is added.
                     progress.Stop();
                     context.Logger.LogInformation("The baseline {Path} could not be compared with: {Message}", earlier.FullName, ex.Message);
-                    await context.Error.WriteLineAsync($"Error: The baseline {earlier.Name} cannot be compared with. {ex.Message}").ConfigureAwait(false);
+                    await context.Error.WriteLineAsync($"Error: Cannot compare with the baseline {earlier.Name}. {ex.Message}").ConfigureAwait(false);
                     return Failure;
                 }
 
@@ -86,7 +86,7 @@ internal static partial class CliCommands
             var memory = await session.QueryProcessMemoryAsync(handle, progress, ct).ConfigureAwait(false);
             progress.Stop();
             await WriteNotesAsync(context.Error, "Snapshot", handle).ConfigureAwait(false);
-            if (before is not null && ProcessMemoryTexts.NotComparable(before, memory) is { } why)
+            if (before is not null && ProcessMemoryTexts.CompareNote(before, memory) is { } why)
             {
                 context.Logger.LogInformation("Warned: {Message}", why);
                 await context.Error.WriteLineAsync("Warning: " + why).ConfigureAwait(false);
@@ -168,7 +168,7 @@ internal static partial class CliCommands
         {
             memory.TotalBytes,
             TotalBytesDelta = ProcessMemoryTexts.TotalChange(memory, before),
-            BaselineNote = before is null ? null : ProcessMemoryTexts.NotComparable(before, memory),
+            BaselineNote = before is null ? null : ProcessMemoryTexts.CompareNote(before, memory),
             Largest = memory.Lead.ToString(),
             memory.MappedMemory,
             Parts = memory.Parts.Select(p => new

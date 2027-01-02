@@ -64,16 +64,24 @@ public static class ProcessMemoryTexts
         }
 
         var share = memory.TotalBytes == 0 ? 0 : (double)memory.LeadBytes / memory.TotalBytes;
-        return string.Format(provider, memory is { Lead: ProcessMemoryLeadDto.Other, ListsGcMemory: false } ? OtherWithGcMemory : Lead(memory.Lead), string.Create(provider, $"{100 * share:F0}%"));
+        var text = memory switch
+        {
+            { Lead: ProcessMemoryLeadDto.Other, ListsGcMemory: false } => OtherWithGcMemory,
+            { Lead: ProcessMemoryLeadDto.EmptyHeap } => $"The largest share, {{0}}, is the heap without its objects: {(memory.ListsGcMemory ? "free space, what the garbage collector keeps, and its own data" : "free space and what the garbage collector keeps")}. {EmptyHeapAdvice}",
+            _ => Lead(memory.Lead),
+        };
+        return string.Format(provider, text, string.Create(provider, $"{100 * share:F0}%"));
     }
 
     private const string OtherWithGcMemory =
-        "The largest part, {0}, is memory the runtime does not account for. With .NET 6 and 7 that includes what the garbage collector keeps for later. The Fragmentation inspection and the types show what the heap holds; beyond that, look at native libraries, and at objects that hold native memory and are not disposed.";
+        "The largest part, {0}, is memory the runtime does not account for. Before .NET 8 that includes what the garbage collector keeps for later. The Fragmentation inspection and the types show what the heap holds; beyond that, look at native libraries, and at objects that hold native memory and are not disposed.";
+
+    private const string EmptyHeapAdvice =
+        "The Fragmentation inspection shows the gaps and what is pinned. Without many gaps, .NET is keeping the memory for later. Server GC keeps more than workstation GC, and the setting GCConserveMemory makes it keep less, at the cost of more collections.";
 
     private static string Lead(ProcessMemoryLeadDto lead) => lead switch
     {
         ProcessMemoryLeadDto.Objects => "The largest part, {0}, is .NET objects. Start with the types, then look at what keeps them alive.",
-        ProcessMemoryLeadDto.EmptyHeap => "The largest share, {0}, is the heap without its objects: free space, what the garbage collector keeps, and its own data. The Fragmentation inspection shows the gaps and what is pinned. Without many gaps, .NET is keeping the memory for later. Server GC keeps more than workstation GC, and the setting GCConserveMemory makes it keep less, at the cost of more collections.",
         ProcessMemoryLeadDto.Runtime => "The largest share, {0}, is the runtime's data and compiled code together. Look for code that keeps loading assemblies or generating types, such as serializers or compiled expressions created again and again.",
         ProcessMemoryLeadDto.Stacks => "The largest part, {0}, is thread stacks. Look for code that starts threads and never ends them, or that blocks thread pool threads.",
         _ => "The largest part, {0}, is memory the runtime does not account for, so the object views do not explain it. Look at native libraries, and at objects that hold native memory and are not disposed.",
@@ -108,7 +116,7 @@ public static class ProcessMemoryTexts
 
         if (memory.StacksNotSearched > 0)
         {
-            yield return string.Create(provider, $"The stacks of {memory.StacksNotSearched:N0} threads may have used more than is counted: there were too many to search.");
+            yield return string.Create(provider, $"The stacks of {memory.StacksNotSearched:N0} threads may have used more than is counted: they could not be searched to the end.");
         }
 
         if (memory.WorkingSetBytes is { } workingSet)
@@ -128,36 +136,67 @@ public static class ProcessMemoryTexts
 
         if (!memory.FreeSpaceRecorded)
         {
-            yield return "This snapshot's index cache is older and does not record the free space between objects, which counts as kept by the garbage collector. Open the dump with Rebuild to see it apart.";
+            yield return "This snapshot's index cache is older and does not record the free space between objects, which counts as kept by the garbage collector. To see it apart, open the dump once with heapscope-cli open and --rebuild.";
         }
 
         if (!memory.ListsGcMemory)
         {
-            yield return "A dump of .NET 6 or 7 does not say which memory the garbage collector keeps empty or uses itself. It counts as everything else.";
+            yield return "A dump of a .NET before 8 does not say which memory the garbage collector keeps empty or uses itself. It counts as everything else.";
         }
     }
 
-    /// <summary>What <paramref name="part"/> grew by since <paramref name="baseline"/>; null without one, and when the two do not compare.</summary>
+    /// <summary>What <paramref name="part"/> grew by since <paramref name="baseline"/>; null without one, and when the two dumps do not count it alike.</summary>
     public static long? Change(ProcessMemoryResult memory, ProcessMemoryResult? baseline, ProcessMemoryPartDto part)
     {
         ArgumentNullException.ThrowIfNull(memory);
-        return baseline is null || (part != ProcessMemoryPartDto.Objects && NotComparable(baseline, memory) is not null) ? null : memory.BytesOf(part) - baseline.BytesOf(part);
+        return baseline is not null && CountAlike(memory, baseline, part) ? memory.BytesOf(part) - baseline.BytesOf(part) : null;
     }
 
-    /// <summary>What the total grew by, as <see cref="Change"/> says of a part.</summary>
+    /// <summary>What the total grew by; null without a baseline, and when the two dumps are from different systems.</summary>
     public static long? TotalChange(ProcessMemoryResult memory, ProcessMemoryResult? baseline)
     {
         ArgumentNullException.ThrowIfNull(memory);
-        return baseline is null || NotComparable(baseline, memory) is not null ? null : memory.TotalBytes - baseline.TotalBytes;
+        return baseline is null || memory.MappedMemory != baseline.MappedMemory ? null : memory.TotalBytes - baseline.TotalBytes;
     }
 
-    /// <summary>Why two dumps' totals do not compare, or null when they do.</summary>
-    public static string? NotComparable(ProcessMemoryResult baseline, ProcessMemoryResult current)
+    /// <summary>What does not compare between two dumps, and why; null when everything does.</summary>
+    public static string? CompareNote(ProcessMemoryResult baseline, ProcessMemoryResult current)
     {
         ArgumentNullException.ThrowIfNull(baseline);
         ArgumentNullException.ThrowIfNull(current);
-        return baseline.MappedMemory == current.MappedMemory
-            ? null
-            : "One dump is from Windows and the other from Linux, which count memory differently. Only the object sizes compare.";
+        List<string> notes = [];
+        if (baseline.MappedMemory != current.MappedMemory)
+        {
+            notes.Add("One dump is from Windows and the other from Linux, which count memory differently. Only the object sizes compare.");
+        }
+        else
+        {
+            if (baseline.ListsGcMemory != current.ListsGcMemory)
+            {
+                notes.Add("One dump is of a .NET before 8, which does not say which memory is the garbage collector's. What it keeps, its own data and everything else do not compare.");
+            }
+
+            if (baseline.FreeSpaceRecorded != current.FreeSpaceRecorded)
+            {
+                notes.Add("One dump's index cache does not record the free space between objects. That and what the garbage collector keeps do not compare.");
+            }
+        }
+
+        if (!baseline.CompleteGraph || !current.CompleteGraph)
+        {
+            notes.Add("The heap of at least one of the dumps was not read completely, so a change in its parts can come from objects that are missing.");
+        }
+
+        return notes.Count == 0 ? null : string.Join(' ', notes);
     }
+
+    private static bool CountAlike(ProcessMemoryResult memory, ProcessMemoryResult baseline, ProcessMemoryPartDto part) => part switch
+    {
+        ProcessMemoryPartDto.Objects => true,
+        _ when memory.MappedMemory != baseline.MappedMemory => false,
+        ProcessMemoryPartDto.FreeInHeap => memory.FreeSpaceRecorded == baseline.FreeSpaceRecorded,
+        ProcessMemoryPartDto.KeptByGc => memory.FreeSpaceRecorded == baseline.FreeSpaceRecorded && memory.ListsGcMemory == baseline.ListsGcMemory,
+        ProcessMemoryPartDto.GcTables or ProcessMemoryPartDto.Other => memory.ListsGcMemory == baseline.ListsGcMemory,
+        _ => true,
+    };
 }

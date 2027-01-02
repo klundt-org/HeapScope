@@ -30,7 +30,7 @@ namespace HeapScope.Core;
 /// <param name="PeakWorkingSetBytes">The most that ever was, when the dump records it.</param>
 /// <param name="SystemPrivateBytes">The private bytes the system itself counted, when the dump records them.</param>
 /// <param name="Threads">The threads the dump holds, the runtime's and native ones included.</param>
-/// <param name="StacksNotSearched">Stacks whose untouched part was not searched for, so they count from where the thread was: a lower bound.</param>
+/// <param name="StacksNotSearched">Stacks not searched to the end (too many threads, or a dump cut short), so what they count is a lower bound.</param>
 /// <param name="IsMapped">Whether the regions are memory the process was promised and need not have used (Linux), rather than committed (Windows).</param>
 /// <param name="ListsGcMemory">
 /// Whether the runtime names the memory the GC keeps empty and uses itself. .NET 6 and 7 do not, so nothing claims it there.

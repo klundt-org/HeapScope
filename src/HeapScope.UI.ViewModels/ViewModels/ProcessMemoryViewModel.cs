@@ -290,7 +290,7 @@ public sealed partial class ProcessMemoryViewModel(SnapshotSession session, ILog
         Total = Format.Bytes(memory.TotalBytes) + (ProcessMemoryTexts.TotalChange(memory, before) is { } all ? $" ({Format.SignedBytes(all)})" : string.Empty);
         TotalAbout = ProcessMemoryTexts.Total(memory.MappedMemory);
         Lead = ProcessMemoryTexts.Lead(memory, culture);
-        CompareNote = before is null ? null : ProcessMemoryTexts.NotComparable(before, memory);
+        CompareNote = before is null ? null : ProcessMemoryTexts.CompareNote(before, memory);
         Parts = [.. memory.Parts.Select(p =>
         {
             var share = memory.TotalBytes == 0 ? 0 : (double)p.Bytes / memory.TotalBytes;

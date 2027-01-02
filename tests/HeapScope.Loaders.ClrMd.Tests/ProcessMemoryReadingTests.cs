@@ -124,8 +124,8 @@ public sealed class ProcessMemoryReadingTests : IDisposable
     public void A_linux_stack_counts_from_the_deepest_page_it_reached_and_a_windows_one_whole()
     {
         List<MemoryClaim> linux = [], windows = [], over = [];
-        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer), new(s_pointer + 64), new(0x5)], true, false, s_read, long.MaxValue, linux, Ct).ShouldBe(new(1, 0, 0, 1, 0, 1));
-        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer)], false, false, s_read, long.MaxValue, windows, Ct).ShouldBe(new(1, 0, 0, 0, 0, 0));
+        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer), new(s_pointer + 64), new(0x5)], true, false, s_read, long.MaxValue, linux, Ct).ShouldBe(new(1, 0, 0, 0, 1, 0, 1));
+        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer)], false, false, s_read, long.MaxValue, windows, Ct).ShouldBe(new(1, 0, 0, 0, 0, 0, 0));
         ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer)], true, false, s_read, 3 * 4096, over, Ct).NotSearched.ShouldBe(1);
 
         linux.ShouldBe([new(StackAt, StackAt + (300 * 4096), MemoryUse.UntouchedStack), new(StackAt + (300 * 4096), StackAt + (400 * 4096), MemoryUse.Stack)]);
@@ -144,7 +144,7 @@ public sealed class ProcessMemoryReadingTests : IDisposable
             return buffer.Length;
         }, long.MaxValue, [], Ct);
 
-        reads.ShouldBe(128, "an idle thread's 8 MB stack is not read whole, so a thousand threads fit the budget");
+        reads.ShouldBe(128 + ((2040 - 128) / 16), "an idle thread's 8 MB stack is not read whole, so a thousand threads fit the budget");
     }
 
     [Fact]
@@ -156,6 +156,49 @@ public sealed class ProcessMemoryReadingTests : IDisposable
         ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer, high)], true, false, s_read, long.MaxValue, claims, Ct).Bounded.ShouldBe(1);
 
         claims.ShouldBe([new(StackAt, StackAt + (300 * 4096), MemoryUse.UntouchedStack), new(StackAt + (300 * 4096), high, MemoryUse.Stack)]);
+    }
+
+    [Fact]
+    public void Other_memory_below_a_stack_in_its_region_is_not_taken_for_never_used()
+    {
+        // A stack made from a larger native block: pages 0 to 50 of it hold something else.
+        List<MemoryClaim> claims = [];
+        ProcessMemoryMaps.ReadMemory read = static (address, buffer) => address < StackAt + (50 * 4096) ? Content(buffer) : s_read(address, buffer);
+
+        ProcessMemoryMaps.AddStacks(s_stack, [new(s_pointer)], true, false, read, long.MaxValue, claims, Ct).Below.ShouldBe(1);
+
+        // One page in 16 is looked at, from page 172 down: 60 was empty and 44 was not.
+        claims.ShouldBe([new(StackAt + (60 * 4096), StackAt + (300 * 4096), MemoryUse.UntouchedStack), new(StackAt + (300 * 4096), StackAt + (400 * 4096), MemoryUse.Stack)]);
+
+        static int Content(Span<byte> buffer)
+        {
+            buffer.Fill(1);
+            return buffer.Length;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Two_stacks_in_one_region_are_each_claimed_whatever_their_order(bool upperFirst)
+    {
+        List<MemoryClaim> claims = [];
+        ulong Page(int page) => StackAt + ((ulong)page * 4096);
+        ThreadStack lower = new(Page(190), Page(200)), upper = new(Page(380), Page(400));
+        ProcessMemoryMaps.ReadMemory read = (address, buffer) =>
+        {
+            buffer.Clear();
+            buffer[0] = (address >= Page(180) && address < Page(200)) || address >= Page(350) ? (byte)1 : (byte)0;
+            return buffer.Length;
+        };
+
+        ProcessMemoryMaps.AddStacks(s_stack, upperFirst ? [upper, lower] : [lower, upper], true, false, read, long.MaxValue, claims, Ct).ShouldBe(new(2, 1, 0, 0, 0, 0, 0));
+
+        claims.ShouldBe(
+        [
+            new(Page(0), Page(180), MemoryUse.UntouchedStack), new(Page(180), Page(200), MemoryUse.Stack),
+            new(Page(200), Page(350), MemoryUse.UntouchedStack), new(Page(350), Page(400), MemoryUse.Stack),
+        ]);
     }
 
     [Fact]

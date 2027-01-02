@@ -44,10 +44,16 @@ internal static class ProcessMemoryMaps
     private const int UntouchedRun = 128;
 
     /// <summary>
-    /// The bytes of stacks searched for their untouched part. Each thread costs what it used and <see cref="UntouchedRun"/>, so this is enough
-    /// for about a thousand threads; the rest count from where they were.
+    /// Below that run one page in every 64 KB is looked at: a stack made from a larger block, or without a guard page, can have other memory
+    /// below it, which must not count as never used.
     /// </summary>
-    private const long SearchBudget = 512L << 20;
+    private const ulong SampleStep = 64 * 1024;
+
+    /// <summary>
+    /// The bytes of stacks searched for their untouched part. Each thread costs what it used and about a megabyte of an 8 MB stack
+    /// (<see cref="UntouchedRun"/> and the samples), so this is enough for about a thousand threads; the rest count from where they were.
+    /// </summary>
+    private const long SearchBudget = 1L << 30;
 
     private const string NoWindowsRegions =
         "This dump does not list the process's memory regions, so what lies outside the .NET heap cannot be told. Capture a new full dump with HeapScope or dotnet-dump, which record them.";
@@ -134,19 +140,20 @@ internal static class ProcessMemoryMaps
             listsGcMemory,
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"{reader.TargetPlatform} dump, {regions.Count} regions, {runtime.Heap.Segments.Length} heap segments, {stacks.Found} stacks of {threads.Count} threads ({stacks.Bounded} with other memory joined above, {stacks.NotSearched} not searched for their untouched part, {stacks.NoRegion} in no private range, {stacks.TooLarge} in one too large, {stacks.Shared} in one with another thread){(linux is null ? string.Empty : ", " + linux.Evidence)}, the runtime's own heaps as it lists them: {(kinds.Count == 0 ? "none" : string.Join(", ", kinds.Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Key} {k.Value}"))))}"));
+                $"{reader.TargetPlatform} dump, {regions.Count} regions, {runtime.Heap.Segments.Length} heap segments, {stacks.Found} stacks of {threads.Count} threads ({stacks.Bounded} with other memory joined above, {stacks.NotSearched} not searched to the end, {stacks.Below} with other memory below, {stacks.NoRegion} in no private range, {stacks.TooLarge} in one too large, {stacks.Shared} on the stack of another thread){(linux is null ? string.Empty : ", " + linux.Evidence)}, the runtime's own heaps as it lists them: {(kinds.Count == 0 ? "none" : string.Join(", ", kinds.Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Key} {k.Value}"))))}"));
     }
 
     internal delegate int ReadMemory(ulong address, Span<byte> buffer);
 
-    /// <summary>What became of the threads' stacks: claimed, and of those with other memory above them in one region; not searched; and why others were not claimed.</summary>
-    internal readonly record struct StackCounts(int Found, int Bounded, int NotSearched, int NoRegion, int TooLarge, int Shared);
+    /// <summary>What became of the threads' stacks: claimed, and of those with other memory above or below them in one region; not searched to the end; and why others were not claimed.</summary>
+    internal readonly record struct StackCounts(int Found, int Bounded, int Below, int NotSearched, int NoRegion, int TooLarge, int Shared);
 
     /// <summary>
     /// Claims each thread's stack: the region its stack pointer lies in, up to the stack's end where the dump
     /// tells it: Linux can place other memory right above a stack, which the dump joins to it. Windows commits a stack as it
     /// grows, so all of it was used. Linux maps a stack whole (8 MB by default) and gives it memory as it is reached, so the pages below the
-    /// deepest one reached are zero in the dump, and are claimed as untouched.
+    /// deepest one reached are zero in the dump, and are claimed as untouched. Several stacks can lie in one region: each starts where the one
+    /// below it ends.
     /// </summary>
     /// <param name="isCut">Whether a page the dump does not hold may have been in use, so that it ends no search.</param>
     internal static StackCounts AddStacks(
@@ -161,10 +168,12 @@ internal static class ProcessMemoryMaps
     {
         var sorted = regions.Where(static r => r.Kind == MemoryRegionKind.Private).OrderBy(static r => r.Start).ToArray();
         var starts = Array.ConvertAll(sorted, static r => r.Start);
-        var seen = new HashSet<ulong>();
         var page = new byte[PageSize];
-        int found = 0, bounded = 0, notSearched = 0, noRegion = 0, tooLarge = 0, shared = 0;
-        foreach (var (pointer, top) in threads)
+        int found = 0, bounded = 0, other = 0, notSearched = 0, noRegion = 0, tooLarge = 0, shared = 0;
+
+        // Lowest first, so each stack knows where the one below it ends.
+        var floor = 0UL;
+        foreach (var (pointer, top) in threads.OrderBy(static t => t.Pointer))
         {
             var at = Array.BinarySearch(starts, pointer);
             at = at < 0 ? ~at - 1 : at;
@@ -174,25 +183,25 @@ internal static class ProcessMemoryMaps
                 continue;
             }
 
-            var (start, end) = (sorted[at].Start, sorted[at].Start + sorted[at].Length);
+            if (pointer < floor)
+            {
+                shared++;
+                continue;
+            }
+
+            var (start, end) = (Math.Max(floor, sorted[at].Start), sorted[at].Start + sorted[at].Length);
             var isBounded = top > pointer && top < end;
             end = isBounded ? top : end;
-
             if (end - start > MaxStack)
             {
                 tooLarge++;
                 continue;
             }
 
-            if (!seen.Add(start))
-            {
-                shared++;
-                continue;
-            }
-
+            floor = end;
             found++;
             bounded += isBounded ? 1 : 0;
-            var used = start;
+            var (used, untouched) = (start, start);
             if (mappedWhole)
             {
                 used = Math.Max(start, pointer & ~(ulong)(PageSize - 1));
@@ -201,48 +210,63 @@ internal static class ProcessMemoryMaps
                     notSearched++;
                 }
 
-                claims.Add(new MemoryClaim(start, used, MemoryUse.UntouchedStack));
+                // What lies below the lowest empty page seen is not the stack's: left for everything else.
+                other += untouched > start ? 1 : 0;
+                claims.Add(new MemoryClaim(untouched, used, MemoryUse.UntouchedStack));
             }
 
             claims.Add(new MemoryClaim(used, end, MemoryUse.Stack));
 
-            // Moves used down to the deepest page with content; false when the search had to stop before it was sure.
+            // Moves used down to the deepest page with content, and untouched up past other memory below; false when it had to stop before it was sure.
             bool SearchDown()
             {
-                var empty = 0;
-                for (var below = used; below > start && empty < UntouchedRun;)
+                var (below, empty) = (used, 0);
+                while (below > start && empty < UntouchedRun)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (searchBudget <= 0)
-                    {
-                        return false;
-                    }
-
-                    searchBudget -= PageSize;
                     below = below - start < PageSize ? start : below - PageSize;
-
-                    // A page a whole dump does not hold was never in memory; a dump cut short may have lost it.
-                    var got = read(below, page);
-                    if (got <= 0 && isCut)
+                    if (HasContent(below) is not { } content)
                     {
                         return false;
                     }
 
-                    if (page.AsSpan(0, Math.Clamp(got, 0, PageSize)).ContainsAnyExcept((byte)0))
+                    (used, empty) = content ? (below, 0) : (used, empty + 1);
+                }
+
+                while (below - start >= SampleStep)
+                {
+                    if (HasContent(below - SampleStep) is not { } content)
                     {
-                        (used, empty) = (below, 0);
+                        return false;
                     }
-                    else
+
+                    if (content)
                     {
-                        empty++;
+                        untouched = below;
+                        return true;
                     }
+
+                    below -= SampleStep;
                 }
 
                 return true;
             }
+
+            // Null when it cannot be told: the budget is spent, or a dump cut short may have lost the page. One a whole dump does not hold was never in memory.
+            bool? HasContent(ulong address)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (searchBudget <= 0)
+                {
+                    return null;
+                }
+
+                searchBudget -= PageSize;
+                var got = read(address, page);
+                return got <= 0 && isCut ? null : page.AsSpan(0, Math.Clamp(got, 0, PageSize)).ContainsAnyExcept((byte)0);
+            }
         }
 
-        return new StackCounts(found, bounded, notSearched, noRegion, tooLarge, shared);
+        return new StackCounts(found, bounded, other, notSearched, noRegion, tooLarge, shared);
     }
 
     private static MemoryUse UseOf(NativeHeapKind kind) => kind switch

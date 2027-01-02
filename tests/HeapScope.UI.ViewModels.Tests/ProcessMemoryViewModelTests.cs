@@ -216,9 +216,16 @@ public sealed class ProcessMemoryViewModelTests : IDisposable
     public Task A_baseline_closed_while_it_is_read_is_dropped() => _ui.RunCheckedAsync(async () =>
     {
         await OpenTwoAsync();
+        var earlier = Memory.Baseline;
+        Memory.Baseline = Memory.BaselineChoices[0];
+        await ShowAsync();
         var gate = _worker.Service.MemoryGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _snapshots.Tab = SnapshotTabs.Memory;
+        Memory.Baseline = earlier;
         var (memory, reading) = (Memory, Memory.LoadTask);
+
+        // The dump's own figures stand while its baseline is read.
+        (memory.HasParts, memory.CompareNote).ShouldBe((true, "Reading the dump to compare with..."));
+        memory.Parts.ShouldAllBe(p => p.Change == null);
 
         // Selected away and closed; its workspace is the other's baseline no more.
         _snapshots.Selected = _snapshots.Snapshots.Single(s => s.Handle.Path.EndsWith("a.dmp", StringComparison.Ordinal));
