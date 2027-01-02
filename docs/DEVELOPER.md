@@ -299,6 +299,8 @@ dotnet test --solution HeapScope.sln
   tall enough for the navigation, and crop the navigation, the list and Start lesson. `learn-capture`: press Start lesson, sort the processes by Kind so
   that the sample is the first row, select it, and crop from the page's title down to that row and left of the Command line column.
   Below and right of that are the real processes and folders of your machine: look at the crop before it goes into `docs/images/`.
+  The lesson pages (`docs/site/lesson-*.html`) and their pictures (`docs/images/lesson-*.png`) are made together with a lesson's video, from
+  the same text and screenshots, so a change to one goes to the others too. `training.html` lists the lessons and is written by hand.
 - Live smoke run: `HeapScope --smoke-live 1800` charts 1,800 made-up samples on the Live page as fast as it can
   (no process, no timeline file) and exits with the same codes as the other smoke runs.
   `HeapScope --smoke-live-process <pid>` (4.3) watches a real .NET process for 30 s, records its allocations and checks the
