@@ -100,7 +100,7 @@ img { max-width: 100%; height: auto; }
 html:has(.viewer[open]) { overflow: hidden; scrollbar-gutter: stable; }
 @media (max-width: 640px) { .viewer { padding: 60px 8px 8px; } }
 
-/* Six pages do not fit beside the name on a small screen: they go below it, and the bar scrolls away with the page. */
+/* Seven pages do not fit beside the name on a small screen: they go below it, and the bar scrolls away with the page. */
 @media (max-width: 860px) {
   html { scroll-padding-top: 20px; }
   .top { position: static; }
